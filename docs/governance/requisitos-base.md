@@ -567,6 +567,17 @@ Decisão 6 de 16/11/2026 e decisões de 27/11/2026 (sublote D).
 - **Reabertura.** Só o dono reabre, com motivo e auditoria.
 - **Validação:** `tests/scripts/smoke-l04-fechamento.js` e `tests/e2e/playwright/fechamento.spec.js`.
 
+### L04 — Caixa do turno por operador
+
+Decisões de 27/11/2026 (sublote E).
+
+- **Exigência.** Configuração da unidade, ligada por padrão e alterada só pelo dono: com ela ligada, venda e pagamento de mensalidade só são registrados com caixa aberto de quem recebe, e o recebimento fica vinculado ao caixa. Pagamento que vai para o caixa precisa informar o meio. Devoluções entram no caixa aberto de quem executa, se houver.
+- **Turno.** Cada pessoa tem no máximo um caixa aberto por unidade, aberto com o troco inicial. Sangria (retirada) e reforço (entrada de troco) exigem motivo; a sangria não passa do dinheiro disponível.
+- **Encerramento.** O operador informa o dinheiro contado e os totais da maquininha, do Pix e da transferência sem ver o esperado (contagem cega). O sistema grava esperado, informado e diferença por meio. Dinheiro esperado = troco + recebimentos + reforços − sangrias − devoluções.
+- **Conferência.** Financeiro, admin ou dono conferem a diferença com explicação; quem operou não confere o próprio caixa. Gestor, admin ou dono encerram o caixa esquecido de outra pessoa, com motivo.
+- **Fechamento.** Caixa aberto ou diferença não conferida no mês são divergências do fechamento mensal.
+- **Validação:** `tests/scripts/smoke-l04-caixa.js` e `tests/e2e/playwright/caixa.spec.js`.
+
 ## 15. Critérios de aceite do produto
 
 O produto pode ser considerado pronto para PostgreSQL/deploy de portfólio quando:
