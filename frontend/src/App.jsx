@@ -22,6 +22,8 @@ import EstornosVendaPage from "./pages/financeiro/EstornosVendaPage";
 import EstornosPagamentoPage from "./pages/financeiro/EstornosPagamentoPage";
 import EstornosBaixaPage from "./pages/financeiro/EstornosBaixaPage";
 import FechamentoMensalPage from "./pages/financeiro/FechamentoMensalPage";
+import CaixasPage from "./pages/financeiro/CaixasPage";
+import CaixaPage from "./pages/caixa/CaixaPage";
 import OnboardingTenantPage from "./pages/platform/OnboardingTenantPage";
 import PlanoAssociadosPage from "./pages/planos/associacoes/PlanoAssociadosPage";
 import PlanosPage from "./pages/planos/PlanosPage";
@@ -52,6 +54,7 @@ function App() {
               <Route path="/planos" element={<PlanosPage />} />
               <Route path="/produtos" element={<ProdutosPage />} />
               <Route path="/vendas-produtos" element={<VendasProdutosPage />} />
+              <Route path="/caixa" element={<RoleGate permission={UI_PERMISSIONS.CAIXA_OPERAR} fallback={<Navigate to="/dashboard" replace />}><CaixaPage /></RoleGate>} />
               <Route path="/planos/associacoes" element={<PlanoAssociadosPage />} />
               <Route path="/usuarios-internos" element={<UsuariosInternosPage />} />
               <Route path="/historico-atividades" element={<HistoricoAtividadesPage />} />
@@ -66,6 +69,7 @@ function App() {
                 <Route path="estornos-venda" element={<EstornosVendaPage />} />
                 <Route path="estornos-pagamento" element={<EstornosPagamentoPage />} />
                 <Route path="estornos-baixa" element={<EstornosBaixaPage />} />
+                <Route path="caixas" element={<CaixasPage />} />
                 <Route path="fechamento" element={<FechamentoMensalPage />} />
               </Route>
             </Route>

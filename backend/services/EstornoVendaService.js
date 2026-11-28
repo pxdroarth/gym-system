@@ -557,6 +557,8 @@ async function executar(estornoId, payload = {}, actor, scope) {
         tipo: VendaPagamentoService.TIPO.DEVOLUCAO,
         itens: devolucao.itens,
         referencia: devolucao.comprovante,
+        // L04 sublote E: devolucao no caixa aberto de quem executa, se houver.
+        caixaId: await require('./CaixaService').caixaParaDevolucao(tx, actor, scope),
         actor,
         scope,
         registradoEm: agora,

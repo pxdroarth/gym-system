@@ -101,15 +101,15 @@ function mesmosMeiosEValores(a, b) {
   return true;
 }
 
-async function registrarItens(tx, { venda, estornoId = null, tipo, itens, referencia = null, actor, scope, registradoEm }) {
+async function registrarItens(tx, { venda, estornoId = null, tipo, itens, referencia = null, actor, scope, registradoEm, caixaId = null }) {
   for (const item of itens) {
     await tx.run(
       `INSERT INTO venda_pagamento
         (tenant_id, unit_id, venda_id, venda_estorno_id, tipo, meio, valor_centavos, comprovante_referencia,
-         registrado_por, registrado_por_nome, registrado_em)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         registrado_por, registrado_por_nome, registrado_em, caixa_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [scope.tenant_id, scope.unit_id, venda.id, estornoId, tipo, item.meio, item.centavos, referencia,
-        actor?.id != null ? String(actor.id) : null, actor?.name || null, registradoEm]
+        actor?.id != null ? String(actor.id) : null, actor?.name || null, registradoEm, caixaId]
     );
   }
 }

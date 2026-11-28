@@ -73,6 +73,8 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
 
     const dataVenda = new Date().toISOString().slice(0, 10);
     await FechamentoMensalService.assertPeriodoEditavelPorData(dataVenda, 'venda de produto', tx, scope);
+    // L04 sublote E: venda vinculada ao caixa aberto de quem vende.
+    const caixaId = await require('./CaixaService').caixaParaRecebimento(tx, actor, scope);
 
     const valorTotal = deCentavos(totalCentavos);
     const venda = await tx.run(
@@ -109,6 +111,7 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
       venda: vendaCriada,
       tipo: VendaPagamentoService.TIPO.RECEBIMENTO,
       itens: pagamentos,
+      caixaId,
       actor,
       scope,
       registradoEm: new Date().toISOString(),

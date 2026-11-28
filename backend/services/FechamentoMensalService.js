@@ -172,6 +172,10 @@ async function analisarPeriodo(ano, mes, client = null, scope = null) {
 
   // L04 sublote D: chave estavel de cada divergencia (para a ressalva) e a
   // conferencia por meio do periodo.
+  // L04 sublote E: caixa aberto ou diferenca de caixa nao conferida no periodo.
+  if (scope?.tenant_id && scope?.unit_id) {
+    inconsistencias.push(...await require('./CaixaService').divergenciasDoPeriodo(db, inicio, fim, scope));
+  }
   for (const item of inconsistencias) item.chave = `${item.tipo}:${item.registro_id}`;
   const conferencia = scope?.tenant_id && scope?.unit_id
     ? await conferenciaDoPeriodo(db, inicio, fim, scope)
