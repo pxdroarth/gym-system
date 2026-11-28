@@ -166,6 +166,7 @@ export default function FinanceiroDashboard() {
             <div><dt>Mensalidades recebidas</dt><dd>{money(data.mensalidades_recebidas)}</dd></div>
             <div><dt>Vendas recebidas</dt><dd>{money(data.vendas_recebidas)}</dd></div>
             <div><dt>Receitas avulsas</dt><dd>{money(data.receitas_avulsas)}</dd></div>
+            <div><dt>Estornos e ajustes</dt><dd data-testid="estornos-ajustes">{money(data.estornos_ajustes?.liquido)}</dd></div>
             <div><dt>Lucro real</dt><dd>{money(data.lucro_real)}</dd></div>
             <div><dt>Despesas a pagar</dt><dd>{money(data.despesas_a_pagar)}</dd></div>
             <div><dt>Pressão de caixa</dt><dd>{money(Number(data.a_receber) - Number(data.despesas_a_pagar))}</dd></div>

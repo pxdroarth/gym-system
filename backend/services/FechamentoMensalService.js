@@ -44,6 +44,17 @@ async function obterFechamento(ano, mes, client = null, scope = null) {
   return db.get('SELECT * FROM fechamento_mensal WHERE ano = ? AND mes = ?', [ano, mes]);
 }
 
+// Consulta sem lancar: o periodo da data esta fechado na unidade?
+async function periodoFechadoPorData(data, client = null, scope = null) {
+  if (!scope?.tenant_id || !scope?.unit_id) {
+    throw new AppError('Escopo de rede/unidade obrigatorio para consultar fechamento', 500, 'FECHAMENTO_ESCOPO_OBRIGATORIO');
+  }
+  const { ano, mes } = periodoDeData(data);
+  const fechamento = await obterFechamento(ano, mes, client, scope);
+  return Boolean(fechamento
+    && [FECHAMENTO_STATUS.FECHADO, FECHAMENTO_STATUS.FECHADO_COM_INCONSISTENCIAS].includes(fechamento.status));
+}
+
 async function assertPeriodoEditavelPorData(data, operacao, client = null, scope = null) {
   // S1-P0 (FV-02c): o fechamento e por unidade. Sem escopo, a consulta
   // pegaria o fechamento de qualquer unidade do mes; por isso falha fechado.
@@ -381,6 +392,7 @@ module.exports = {
   listarResponsaveis,
   periodoDeData,
   assertPeriodoEditavelPorData,
+  periodoFechadoPorData,
   analisarPeriodo,
   fecharPeriodo,
   reabrirPeriodo,

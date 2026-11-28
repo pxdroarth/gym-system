@@ -81,9 +81,11 @@ router.get('/', async (req, res, next) => {
 
   try {
     const rows = await runQuery(`
-      SELECT cf.*, pc.nome AS plano_nome
+      SELECT cf.*, pc.nome AS plano_nome,
+             eb.data_operacao AS baixa_estornada_data, eb.ajuste_conta_id AS baixa_ajuste_conta_id
       FROM conta_financeira cf
       LEFT JOIN plano_contas pc ON cf.plano_contas_id = pc.id AND pc.tenant_id = cf.tenant_id
+      LEFT JOIN conta_baixa_estorno eb ON eb.id = cf.baixa_estorno_id AND eb.tenant_id = cf.tenant_id AND eb.unit_id = cf.unit_id
       ${where}
       ORDER BY cf.data_lancamento DESC, cf.id DESC
       LIMIT ? OFFSET ?
@@ -158,7 +160,7 @@ router.post('/estornos-baixa/:estornoId/autorizacao-externa', requirePermission(
 router.post('/estornos-baixa/:estornoId/aprovar', requirePermission(PERMISSIONS.CONTAS_BAIXA_ESTORNO_APROVAR),
   etapa((req, scope) => EstornoBaixaContaService.aprovar(req.params.estornoId, ator(req, scope), scope)));
 router.post('/estornos-baixa/:estornoId/executar', requirePermission(PERMISSIONS.CONTAS_BAIXA_ESTORNO_EXECUTAR),
-  etapa((req, scope) => EstornoBaixaContaService.executar(req.params.estornoId, ator(req, scope), scope)));
+  etapa((req, scope) => EstornoBaixaContaService.executar(req.params.estornoId, ator(req, scope), scope, req.body || {})));
 router.post('/:id/estornos-baixa', requirePermission(PERMISSIONS.CONTAS_BAIXA_ESTORNO_SOLICITAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);

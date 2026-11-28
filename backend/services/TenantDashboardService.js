@@ -31,7 +31,18 @@ async function resumoConsolidado(tenantId, unitIds) {
        COALESCE(SUM(CASE WHEN tipo = 'despesa' AND status = 'pendente' THEN valor ELSE 0 END), 0) AS despesas_pendentes
      FROM conta_financeira
      WHERE tenant_id = ? ${registroFiltro}
-       AND COALESCE(deleted_at, '') = ''`,
+       AND COALESCE(deleted_at, '') = ''
+       AND COALESCE(origem, '') <> 'ajuste_estorno_baixa'`,
+    [id, ...ids]
+  );
+
+  // L04 sublote G: ajustes de estorno de baixa ficam fora das receitas e
+  // despesas comuns, em "Estornos e ajustes", e entram no saldo.
+  const ajustes = await runGet(
+    `SELECT COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE -valor END), 0) AS liquido
+     FROM conta_financeira
+     WHERE tenant_id = ? ${registroFiltro}
+       AND COALESCE(deleted_at, '') = '' AND status = 'pago' AND origem = 'ajuste_estorno_baixa'`,
     [id, ...ids]
   );
 
@@ -61,6 +72,7 @@ async function resumoConsolidado(tenantId, unitIds) {
            AND cf.tipo = 'receita'
            AND cf.status = 'pago'
            AND COALESCE(cf.deleted_at, '') = ''
+           AND COALESCE(cf.origem, '') <> 'ajuste_estorno_baixa'
        ) AS receitas,
        (
          SELECT COALESCE(SUM(cf.valor), 0)
@@ -69,7 +81,15 @@ async function resumoConsolidado(tenantId, unitIds) {
            AND cf.tipo = 'despesa'
            AND cf.status = 'pago'
            AND COALESCE(cf.deleted_at, '') = ''
-       ) AS despesas
+           AND COALESCE(cf.origem, '') <> 'ajuste_estorno_baixa'
+       ) AS despesas,
+       (
+         SELECT COALESCE(SUM(CASE WHEN cf.tipo = 'receita' THEN cf.valor ELSE -cf.valor END), 0)
+         FROM conta_financeira cf
+         WHERE cf.unit_id = u.id AND cf.tenant_id = u.tenant_id
+           AND cf.status = 'pago' AND cf.origem = 'ajuste_estorno_baixa'
+           AND COALESCE(cf.deleted_at, '') = ''
+       ) AS estornos_ajustes
      FROM unit u
      WHERE u.tenant_id = ? ${unidadeFiltro.replace('AND id', 'AND u.id')}
      ORDER BY u.is_matriz DESC, u.nome COLLATE NOCASE`,
@@ -78,6 +98,7 @@ async function resumoConsolidado(tenantId, unitIds) {
 
   const receitas = number(financeiro?.receitas);
   const despesas = number(financeiro?.despesas);
+  const estornosAjustes = number(ajustes?.liquido);
 
   return {
     tenant,
@@ -91,7 +112,8 @@ async function resumoConsolidado(tenantId, unitIds) {
       receitas,
       despesas,
       despesas_pendentes: number(financeiro?.despesas_pendentes),
-      saldo: receitas - despesas,
+      estornos_ajustes: estornosAjustes,
+      saldo: Math.round((receitas - despesas + estornosAjustes) * 100) / 100,
     },
     unidades: porUnidade.map((unit) => ({
       ...unit,
@@ -100,7 +122,8 @@ async function resumoConsolidado(tenantId, unitIds) {
       vendas: number(unit.vendas),
       receitas: number(unit.receitas),
       despesas: number(unit.despesas),
-      saldo: number(unit.receitas) - number(unit.despesas),
+      estornos_ajustes: number(unit.estornos_ajustes),
+      saldo: Math.round((number(unit.receitas) - number(unit.despesas) + number(unit.estornos_ajustes)) * 100) / 100,
     })),
     read_only: true,
   };

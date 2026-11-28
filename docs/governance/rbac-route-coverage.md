@@ -131,6 +131,10 @@ Rotas em `/correcoes-meio`, sempre na unidade selecionada. Regras em [L04 — Co
 
 `platform_admin` e `operador_acesso` não recebem a permissão. Validação em [smoke-l04-correcao-meio.js](../../tests/scripts/smoke-l04-correcao-meio.js) e [correcao-meio.spec.js](../../tests/e2e/playwright/correcao-meio.spec.js).
 
+## L04 · Estorno de baixa em mês fechado
+
+Sem rota nova: `POST /contas-financeiras/estornos-baixa/:estornoId/executar` (permissão `contas:baixa_estorno_executar`; financeiro, admin e dono) passa a aceitar `valor_continua_devido`, `meio_ajuste` e `motivo_meio` quando o mês da conta ou da baixa está fechado. Nesse caso: sem `valor_continua_devido`, `400 VALOR_DEVIDO_OBRIGATORIO`; outro meio sem motivo, `400 MOTIVO_MEIO_OBRIGATORIO`; meio inválido, `400 BAIXA_MEIO_INVALIDO`; mês atual fechado, `423 PERIODO_FECHADO`. Conta com baixa já estornada por ajuste: `409 CONTA_BAIXA_JA_ESTORNADA` na solicitação e em `POST /correcoes-meio`. `GET /contas-financeiras/estornos-baixa` informa `modo_previsto` e `periodos_fechados` dos pedidos em aberto. Regras em [L04 — Estorno de baixa em mês fechado](requisitos-base.md#l04--estorno-de-baixa-em-mês-fechado). Validação em [smoke-l04-estorno-baixa-ajuste.js](../../tests/scripts/smoke-l04-estorno-baixa-ajuste.js) e [estorno-baixa-ajuste.spec.js](../../tests/e2e/playwright/estorno-baixa-ajuste.spec.js).
+
 ## Categorias encontradas
 
 ### 1. Públicas

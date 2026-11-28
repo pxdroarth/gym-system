@@ -107,7 +107,7 @@ try {
       'smoke-diagnostico-consistencia', 'smoke-l04-estorno-venda', 'smoke-l04-venda-pagamento',
       'smoke-l04-estorno-pagamento', 'smoke-l04-pendencias',
       'smoke-l04-estorno-baixa', 'smoke-l04-fechamento',
-      'smoke-l04-caixa', 'smoke-l04-correcao-meio'
+      'smoke-l04-caixa', 'smoke-l04-correcao-meio', 'smoke-l04-estorno-baixa-ajuste'
     )) {
       Invoke-Node "tests/scripts/$smoke.js" "--base-url=$baseUrl" '--db=backend/academia.sqlite'
     }

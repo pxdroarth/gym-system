@@ -588,6 +588,17 @@ Decisão 6 de 16/11/2026, decisão 3 de 27/11/2026 e decisões de 28/11/2026 (su
 - **Registro.** Cada correção grava antes, depois, motivo, evidência, caixas recalculados e quem corrigiu, além da auditoria.
 - **Validação:** `tests/scripts/smoke-l04-correcao-meio.js` e `tests/e2e/playwright/correcao-meio.spec.js`.
 
+### L04 — Estorno de baixa em mês fechado
+
+Decisão 5 de 16/11/2026 e decisões de 28/11/2026 (sublote G).
+
+- **Quando.** O fluxo de pedido segue o do sublote C (solicitar, autorizar, executar). Se o mês da conta ou o mês da baixa estiver fechado na execução, o estorno vira ajuste no mês atual; com os dois abertos, a conta volta a pendente como antes. O mês atual precisa estar aberto. A fila avisa o modo previsto.
+- **Baixa original.** Fica intacta no mês fechado (status, data, meio e valor) e ganha a marca de estornada, com a data do ajuste. Não aceita novo estorno nem correção do meio.
+- **Ajuste.** Lançamento `ajuste_estorno_baixa` pago na data de hoje, com o tipo invertido (despesa estornada vira entrada; receita estornada vira saída), vinculado ao pedido. O meio sugerido é o da baixa; quem executa pode trocar, com motivo.
+- **Valor devido.** Quem executa informa se o valor continua devido. Se sim, nasce uma conta pendente no mês atual, com a mesma descrição, tipo, valor e categoria, citando a original e o pedido.
+- **Relatórios.** O ajuste fica em "Estornos e ajustes", separado das receitas e despesas comuns, e entra no saldo do período: indicadores do Financeiro, conferência por meio do fechamento e painel da Rede. Estornos de pagamento e de venda seguem como estão.
+- **Validação:** `tests/scripts/smoke-l04-estorno-baixa-ajuste.js` e `tests/e2e/playwright/estorno-baixa-ajuste.spec.js`.
+
 ## 15. Critérios de aceite do produto
 
 O produto pode ser considerado pronto para PostgreSQL/deploy de portfólio quando:

@@ -383,6 +383,16 @@ node tests\scripts\smoke-l04-correcao-meio.js --base-url=http://localhost:3001 -
 
 Cobre a correção do meio de pagamento em caixa encerrado (recálculo, diferença zerada, histórico do recálculo, saída das divergências do fechamento e auditoria), a redistribuição dos meios de uma venda no mesmo total mantendo o caixa, a baixa de conta (troca de meio, registro sem meio com e sem evidência, conta pendente e conta derivada recusadas), as devoluções de estorno de pagamento e de venda, as recusas (recepção e gestor sem permissão, sem motivo, meio inválido, mesmo meio, tipo inválido, total diferente), o mês fechado (`423`), o histórico e o isolamento da Filial.
 
+## `smoke-l04-estorno-baixa-ajuste.js` (L04 · Estorno de baixa em mês fechado)
+
+Rode em base descartável semeada, com a API sobre ela. O smoke cria contas pagas com data em março e abril de 2021 (meses sem movimento), aprova os estornos, fecha esses meses e executa. Fecha e reabre o mês corrente para testar a trava. Ao final, reabre todos os meses que fechou.
+
+```cmd
+node tests\scripts\smoke-l04-estorno-baixa-ajuste.js --base-url=http://localhost:3001 --db=backend\academia.sqlite
+```
+
+Cobre a previsão do modo na fila, as recusas sem gravar (recepção, Filial, sem dizer se o valor continua devido, meio inválido, outro meio sem motivo, mês atual também fechado), o ajuste de uma despesa (baixa original intacta e marcada, ajuste invertido hoje no meio da baixa, vínculo ao pedido, auditoria, lista de contas), a conta estornada protegida (nova solicitação, correção do meio, ajuste derivado, repetição), a receita com valor devido em outro meio (nova conta pendente), a baixa sem meio, os números do mês atual (KPIs, conferência por meio, painel da Rede, com "Estornos e ajustes" fora das receitas e despesas e dentro do saldo), o mês fechado preservado e o mês aberto voltando a pendente como antes.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.

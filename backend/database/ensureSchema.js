@@ -436,6 +436,22 @@ async function ensureCorrecaoMeio() {
   await addColumnIfMissing('caixa_sessao', 'recalculos_json TEXT');
 }
 
+// L04 sublote G (decisao 5 de 16/11 e decisoes de 28/11/2026): estorno de
+// baixa com mes fechado vira ajuste no mes atual. A baixa original fica
+// intacta (so ganha a marca de estornada); o ajuste e um lancamento
+// 'ajuste_estorno_baixa' pago hoje, com o tipo invertido; se o valor continua
+// devido, nasce uma conta pendente no mes atual.
+async function ensureEstornoBaixaAjuste() {
+  await addColumnIfMissing('conta_baixa_estorno', 'modo TEXT');
+  await addColumnIfMissing('conta_baixa_estorno', 'ajuste_conta_id INTEGER');
+  await addColumnIfMissing('conta_baixa_estorno', 'nova_conta_id INTEGER');
+  await addColumnIfMissing('conta_baixa_estorno', 'ajuste_meio TEXT');
+  await addColumnIfMissing('conta_baixa_estorno', 'ajuste_meio_motivo TEXT');
+  await addColumnIfMissing('conta_baixa_estorno', 'valor_continua_devido INTEGER');
+  await addColumnIfMissing('conta_financeira', 'baixa_estorno_id INTEGER');
+  await addColumnIfMissing('conta_financeira', 'baixa_estornada_em TEXT');
+}
+
 // L04 sublote D: ressalva, conferencia por meio e autor do fechamento.
 async function ensureFechamentoRessalva() {
   await addColumnIfMissing('fechamento_mensal', 'ressalva_json TEXT');
@@ -1359,6 +1375,7 @@ async function ensureSchema() {
   await ensureFechamentoRessalva();
   await ensureCaixaTurno();
   await ensureCorrecaoMeio();
+  await ensureEstornoBaixaAjuste();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

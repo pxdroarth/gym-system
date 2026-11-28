@@ -24,6 +24,11 @@ import {
 // meio. O estorno devolve a conta a pendente: financeiro, admin ou dono
 // solicitam; admin ou dono aprovam (ou um operador registra a autorizacao dada
 // por WhatsApp ou e-mail); financeiro, admin ou dono executam.
+// Sublote G (decisao 5 de 16/11 e decisoes de 28/11/2026): com o mes da conta
+// ou da baixa fechado, a baixa original fica preservada e o estorno vira um
+// ajuste no mes atual, em "Estornos e ajustes"; quem executa diz se o valor
+// continua devido (nasce uma conta pendente) e pode trocar o meio do ajuste,
+// com motivo.
 
 export const MEIOS_BAIXA = [
   { value: "dinheiro", label: "Dinheiro" },
@@ -52,6 +57,9 @@ const MENSAGENS = {
   BAIXA_MEIO_INVALIDO: "Meio da baixa inválido.",
   DATA_AUTORIZACAO_INVALIDA: "Data da autorização inválida: informe uma data existente, a partir da data da baixa e até agora.",
   AUTOAPROVACAO_PROIBIDA: "Quem solicitou o estorno não pode autorizá-lo. Peça ao admin ou ao dono.",
+  CONTA_BAIXA_JA_ESTORNADA: "A baixa desta conta já foi estornada com ajuste no mês atual.",
+  VALOR_DEVIDO_OBRIGATORIO: "Informe se o valor continua devido.",
+  MOTIVO_MEIO_OBRIGATORIO: "Informe o motivo de usar outro meio no ajuste.",
 };
 export function mensagemEstornoBaixa(error) {
   return MENSAGENS[error?.response?.data?.code] || mensagemRecusaEstorno(error);
@@ -71,12 +79,23 @@ export function TextoBaixa({ conta }) {
   if (conta.status !== "pago") return null;
   const data = conta.data_baixa || conta.data_lancamento;
   const estimada = Number(conta.data_baixa_estimada) === 1 || !conta.data_baixa;
+  const estornada = Boolean(conta.baixa_estorno_id);
   return (
     <span className="block text-xs text-gray-500" data-testid={`baixa-${conta.id}`}>
-      Baixa {formatarData(data)}{estimada ? " (estimada)" : ""} · {rotuloMeioBaixa(conta.baixa_meio)}
+      <span className={estornada ? "line-through" : undefined}>
+        Baixa {formatarData(data)}{estimada ? " (estimada)" : ""} · {rotuloMeioBaixa(conta.baixa_meio)}
+      </span>
+      {estornada && (
+        <span className="block font-semibold text-amber-700" data-testid={`baixa-estornada-${conta.id}`}>
+          Baixa estornada · ajuste em {formatarData(conta.baixa_estornada_data || conta.baixa_estornada_em)}
+        </span>
+      )}
     </span>
   );
 }
+
+const MODO_AJUSTE = "ajuste";
+const mesAno = (m) => { const [a, mm] = String(m).split("-"); return `${mm}/${a}`; };
 
 // Confirmacao da baixa com o meio opcional.
 export function BaixaContaModal({ conta, onClose, onBaixada }) {
@@ -128,6 +147,7 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
   const [motivo, setMotivo] = useState("");
   const [externa, setExterna] = useState({ autorizador_id: "", canal: "whatsapp", quando: agoraLocal(), referencia: "" });
   const [confirmado, setConfirmado] = useState(false);
+  const [ajusteForm, setAjusteForm] = useState({ devido: "", meio: contaInicial.baixa_meio || "", motivoMeio: "" });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -164,6 +184,7 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
       toast.success(sucesso);
       setMotivo("");
       setConfirmado(false);
+      setAjusteForm({ devido: "", meio: conta.baixa_meio || "", motivoMeio: "" });
       setExterna({ autorizador_id: "", canal: "whatsapp", quando: agoraLocal(), referencia: "" });
       await carregar();
       onChanged?.();
@@ -182,6 +203,9 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
   const bloqueioTresContas = politica.contas_distintas && aberto?.status === "aprovada"
     && (mesmaConta(aberto.solicitado_por, meuId) || mesmaConta(aberto.aprovado_por, meuId));
   const contaPaga = conta.status === "pago";
+  const baixaEstornada = Boolean(conta.baixa_estorno_id);
+  const modoAjuste = aberto?.status === "aprovada" && aberto?.modo_previsto === MODO_AJUSTE;
+  const meioTrocado = (ajusteForm.meio || "") !== (conta.baixa_meio || "");
 
   function enviarExterna(event) {
     event.preventDefault();
@@ -205,7 +229,7 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
         <div className="sales-modal-summary__item">
           <div className="sales-modal-summary__label">Baixa</div>
           <div className="sales-modal-summary__value" data-testid="baixa-atual">
-            {contaPaga ? `${formatarData(conta.data_baixa || conta.data_lancamento)}${Number(conta.data_baixa_estimada) === 1 || !conta.data_baixa ? " (estimada)" : ""} · ${rotuloMeioBaixa(conta.baixa_meio)}` : "Conta pendente"}
+            {contaPaga ? `${formatarData(conta.data_baixa || conta.data_lancamento)}${Number(conta.data_baixa_estimada) === 1 || !conta.data_baixa ? " (estimada)" : ""} · ${rotuloMeioBaixa(conta.baixa_meio)}${baixaEstornada ? " · estornada com ajuste no mês atual" : ""}` : "Conta pendente"}
           </div>
         </div>
       </div>
@@ -231,6 +255,16 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
               </div>
               <div>Motivo: {p.motivo}</div>
               <div>Baixa estornada: {formatarData(p.data_baixa)}{Number(p.data_baixa_estimada) === 1 ? " (estimada)" : ""} · {rotuloMeioBaixa(p.baixa_meio)}</div>
+              {p.modo === MODO_AJUSTE && (
+                <div data-testid={`ajuste-${p.id}`}>
+                  Ajuste em {formatarData(p.data_operacao)} · {rotuloMeioBaixa(p.ajuste_meio)}
+                  {p.ajuste_meio_motivo ? ` (${p.ajuste_meio_motivo})` : ""}
+                  {Number(p.valor_continua_devido) === 1 ? ` · nova conta pendente #${p.nova_conta_id}` : " · valor não devido"}
+                </div>
+              )}
+              {p.modo_previsto === MODO_AJUSTE && p.status !== "executada" && (
+                <div className="text-amber-700">Mês fechado ({(p.periodos_fechados || []).map(mesAno).join(", ")}): a execução lança um ajuste no mês atual.</div>
+              )}
               <EtapasPedido p={p} />
             </li>
           ))}
@@ -241,7 +275,7 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
 
       {!carregando && (
         <div className="space-y-4">
-          {perm.solicitar && !aberto && contaPaga && (
+          {perm.solicitar && !aberto && contaPaga && !baixaEstornada && (
             <form className="space-y-2" onSubmit={(e) => {
               e.preventDefault();
               if (!motivo.trim()) return setErro("Informe o motivo do estorno.");
@@ -290,20 +324,61 @@ export function EstornoBaixaPainel({ conta: contaInicial, onChanged }) {
           {perm.executar && aberto?.status === "aprovada" && (
             <form noValidate className="space-y-3" aria-label="Executar estorno da baixa" onSubmit={(e) => {
               e.preventDefault();
-              if (!confirmado) return setErro("Confirme que a conta deve voltar a pendente.");
+              if (modoAjuste) {
+                if (!ajusteForm.devido) return setErro("Informe se o valor continua devido.");
+                if (meioTrocado && ajusteForm.motivoMeio.trim().length < 3) return setErro("Informe o motivo de usar outro meio no ajuste.");
+              }
+              if (!confirmado) return setErro(modoAjuste ? "Confirme o ajuste no mês atual." : "Confirme que a conta deve voltar a pendente.");
+              const dados = modoAjuste ? {
+                valor_continua_devido: ajusteForm.devido === "sim",
+                meio_ajuste: ajusteForm.meio || null,
+                ...(meioTrocado ? { motivo_meio: ajusteForm.motivoMeio.trim() } : {}),
+              } : {};
+              const sucesso = !modoAjuste ? "Baixa estornada: a conta voltou a pendente."
+                : ajusteForm.devido === "sim" ? "Ajuste lançado no mês atual e uma nova conta pendente foi criada."
+                  : "Ajuste lançado no mês atual em Estornos e ajustes.";
               return agir(async () => {
-        const r = await executarEstornoBaixa(aberto.id);
-        setConta((atual) => ({ ...atual, ...(r?.conta || { status: "pendente", data_baixa: null, baixa_meio: null }) }));
-        return r;
-      }, "Baixa estornada: a conta voltou a pendente.");
+                const r = await executarEstornoBaixa(aberto.id, dados);
+                setConta((atual) => ({ ...atual, ...(r?.conta || { status: "pendente", data_baixa: null, baixa_meio: null }) }));
+                return r;
+              }, sucesso);
             }}>
+              {modoAjuste ? (
+                <div className="space-y-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <p className="text-amber-800" data-testid="aviso-ajuste">
+                    O mês {(aberto.periodos_fechados || []).map(mesAno).join(" e ")} está fechado. A baixa original fica preservada e um ajuste
+                    de {formatarMoeda(conta.valor)} entra hoje em Estornos e ajustes.
+                  </p>
+                  <fieldset className="space-y-1">
+                    <legend className="font-semibold">O valor continua devido?</legend>
+                    <label className="flex items-center gap-2">
+                      <input type="radio" name="valor-devido" value="sim" checked={ajusteForm.devido === "sim"} onChange={() => setAjusteForm({ ...ajusteForm, devido: "sim" })} />
+                      Sim, criar uma conta pendente no mês atual
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input type="radio" name="valor-devido" value="nao" checked={ajusteForm.devido === "nao"} onChange={() => setAjusteForm({ ...ajusteForm, devido: "nao" })} />
+                      Não, só lançar o ajuste
+                    </label>
+                  </fieldset>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Select label="Meio do ajuste" value={ajusteForm.meio} onChange={(e) => setAjusteForm({ ...ajusteForm, meio: e.target.value })}>
+                      {!conta.baixa_meio && <option value="">Meio não registrado</option>}
+                      {MEIOS_BAIXA.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                    </Select>
+                    {meioTrocado && (
+                      <Input label="Motivo de usar outro meio" value={ajusteForm.motivoMeio} maxLength={500}
+                        onChange={(e) => setAjusteForm({ ...ajusteForm, motivoMeio: e.target.value })} />
+                    )}
+                  </div>
+                </div>
+              ) : null}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} />
-                Confirmo que a conta deve voltar a pendente e sair do realizado
+                {modoAjuste ? "Confirmo o ajuste no mês atual, preservando a baixa do mês fechado" : "Confirmo que a conta deve voltar a pendente e sair do realizado"}
               </label>
               {bloqueioTresContas && <p className="text-sm text-amber-700">Esta unidade exige três contas distintas: quem solicitou ou autorizou não executa.</p>}
               <div className="flex justify-end">
-                <Button type="submit" variant="danger" disabled={enviando || bloqueioTresContas}>{enviando ? "Executando..." : "Executar estorno da baixa"}</Button>
+                <Button type="submit" variant="danger" disabled={enviando || bloqueioTresContas}>{enviando ? "Executando..." : modoAjuste ? "Executar estorno com ajuste" : "Executar estorno da baixa"}</Button>
               </div>
             </form>
           )}

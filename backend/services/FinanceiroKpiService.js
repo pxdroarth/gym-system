@@ -106,6 +106,27 @@ async function obterDespesas(dataInicio, dataFim, scope) {
   };
 }
 
+// L04 sublote G: ajustes de estorno de baixa com mes fechado ficam em
+// "Estornos e ajustes", fora das receitas e despesas comuns, pela data do
+// ajuste. Entram no saldo do periodo.
+async function somarEstornosAjustes(dataInicio, dataFim, scope) {
+  const scoped = scopeSql(scope);
+  const row = await db.runGet(`
+    SELECT
+      COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END), 0) AS entradas,
+      COALESCE(SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END), 0) AS saidas
+    FROM conta_financeira
+    WHERE COALESCE(deleted_at, '') = ''
+      AND status = 'pago'
+      AND origem = 'ajuste_estorno_baixa'
+      AND DATE(data_lancamento) BETWEEN DATE(?) AND DATE(?)
+      ${scoped.clause}
+  `, [dataInicio, dataFim, ...scoped.params]);
+  const entradas = number(row?.entradas);
+  const saidas = number(row?.saidas);
+  return { entradas, saidas, liquido: Math.round((entradas - saidas) * 100) / 100 };
+}
+
 async function obterReceitasAReceber(dataInicio, dataFim, scope) {
   const scoped = scopeSql(scope);
   const row = await db.runGet(`
@@ -136,6 +157,7 @@ async function calcularKpisFinanceiros({ periodo = 'mensal', data_inicio, data_f
     receitasAvulsas,
     despesas,
     pendencias,
+    ajustes,
   ] = await Promise.all([
     somarPagamentoMensalidades(dataInicio, dataFim, scope),
     somarMensalidadesPagasLegadas(dataInicio, dataFim, scope),
@@ -143,11 +165,12 @@ async function calcularKpisFinanceiros({ periodo = 'mensal', data_inicio, data_f
     somarReceitasFinanceirasAvulsas(dataInicio, dataFim, scope),
     obterDespesas(dataInicio, dataFim, scope),
     obterReceitasAReceber(dataInicio, dataFim, scope),
+    somarEstornosAjustes(dataInicio, dataFim, scope),
   ]);
 
   const mensalidadesRecebidas = pagamentosMensalidades + mensalidadesLegadas;
   const receitaRealTotal = mensalidadesRecebidas + vendasRecebidas + receitasAvulsas;
-  const lucroReal = receitaRealTotal - despesas.pagas;
+  const lucroReal = Math.round((receitaRealTotal - despesas.pagas + ajustes.liquido) * 100) / 100;
 
   return {
     mensalidades_recebidas: mensalidadesRecebidas,
@@ -166,6 +189,7 @@ async function calcularKpisFinanceiros({ periodo = 'mensal', data_inicio, data_f
       data_fim: dataFim,
     },
     receitas_avulsas: receitasAvulsas,
+    estornos_ajustes: ajustes,
   };
 }
 
