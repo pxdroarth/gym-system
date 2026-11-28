@@ -353,6 +353,64 @@ async function ensureFechamentoMensal() {
   }
 }
 
+// L04 sublote E (decisoes de 27/11/2026): caixa do turno por operador, com
+// sangria e reforco, vinculo dos recebimentos e devolucoes ao caixa e a
+// exigencia por unidade (padrao: exige caixa aberto para receber).
+async function ensureCaixaTurno() {
+  await runExecute(`
+    CREATE TABLE IF NOT EXISTS caixa_sessao (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      unit_id INTEGER NOT NULL,
+      operador_id TEXT NOT NULL,
+      operador_nome TEXT,
+      operador_papel TEXT,
+      status TEXT NOT NULL CHECK (status IN ('aberto', 'encerrado')),
+      troco_inicial_centavos INTEGER NOT NULL DEFAULT 0 CHECK (troco_inicial_centavos >= 0),
+      data_operacao TEXT NOT NULL,
+      aberto_em TEXT NOT NULL,
+      encerrado_em TEXT,
+      encerrado_por TEXT,
+      encerrado_por_nome TEXT,
+      encerramento_motivo TEXT,
+      observacao TEXT,
+      resultado_json TEXT,
+      tem_diferenca INTEGER,
+      diferenca_total_centavos INTEGER,
+      conferido_em TEXT,
+      conferido_por TEXT,
+      conferido_por_nome TEXT,
+      conferencia_explicacao TEXT
+    )
+  `);
+  await runExecute(`
+    CREATE UNIQUE INDEX IF NOT EXISTS uidx_caixa_sessao_aberto
+    ON caixa_sessao (tenant_id, unit_id, operador_id) WHERE status = 'aberto'
+  `);
+  await runExecute('CREATE INDEX IF NOT EXISTS idx_caixa_sessao_periodo ON caixa_sessao (tenant_id, unit_id, data_operacao)');
+  await runExecute(`
+    CREATE TABLE IF NOT EXISTS caixa_movimento (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      unit_id INTEGER NOT NULL,
+      caixa_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('sangria', 'reforco')),
+      valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+      motivo TEXT NOT NULL,
+      registrado_por TEXT NOT NULL,
+      registrado_por_nome TEXT,
+      registrado_em TEXT NOT NULL,
+      FOREIGN KEY (caixa_id) REFERENCES caixa_sessao(id)
+    )
+  `);
+  await addColumnIfMissing('pagamento', 'caixa_id INTEGER');
+  await addColumnIfMissing('venda_pagamento', 'caixa_id INTEGER');
+  await addColumnIfMissing('pagamento_devolucao', 'caixa_id INTEGER');
+  await runExecute('CREATE INDEX IF NOT EXISTS idx_pagamento_caixa ON pagamento (caixa_id)');
+  await runExecute('CREATE INDEX IF NOT EXISTS idx_venda_pagamento_caixa ON venda_pagamento (caixa_id)');
+  await addColumnIfMissing('unit', 'caixa_obrigatorio INTEGER NOT NULL DEFAULT 1');
+}
+
 // L04 sublote D: ressalva, conferencia por meio e autor do fechamento.
 async function ensureFechamentoRessalva() {
   await addColumnIfMissing('fechamento_mensal', 'ressalva_json TEXT');
@@ -1274,6 +1332,7 @@ async function ensureSchema() {
   await ensureAlunoContato();
   await ensureEstornoBaixaConta();
   await ensureFechamentoRessalva();
+  await ensureCaixaTurno();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

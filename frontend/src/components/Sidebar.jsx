@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDollarSign,
+  Wallet,
   FileClock,
   Link2,
   Package,
@@ -29,6 +30,7 @@ export const menu = [
   { to: "/alunos", label: "Alunos", icon: Users, permission: UI_PERMISSIONS.NAV_ALUNOS },
   { to: "/produtos", label: "Produtos", icon: Package, permission: UI_PERMISSIONS.NAV_PRODUTOS },
   { to: "/vendas-produtos", label: "Vendas", icon: ShoppingCart, permission: UI_PERMISSIONS.NAV_VENDAS },
+  { to: "/caixa", label: "Caixa", icon: Wallet, permission: UI_PERMISSIONS.CAIXA_OPERAR },
   { to: "/planos", label: "Planos", icon: CalendarDays, permission: UI_PERMISSIONS.NAV_PLANOS },
   { to: "/planos/associacoes", label: "Associações", icon: Link2, permission: UI_PERMISSIONS.NAV_ASSOCIACOES },
   {
@@ -42,6 +44,7 @@ export const menu = [
       { to: "/financeiro/estornos-venda", label: "Estornos de venda" },
       { to: "/financeiro/estornos-pagamento", label: "Estornos de pagamento" },
       { to: "/financeiro/estornos-baixa", label: "Estornos de baixa" },
+      { to: "/financeiro/caixas", label: "Caixas" },
       { to: "/financeiro/fechamento", label: "Fechamento mensal" },
     ],
   },

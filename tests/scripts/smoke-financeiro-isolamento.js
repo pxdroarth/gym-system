@@ -122,12 +122,18 @@ async function popular(a) {
   a.aluno = dado(r)?.id;
   r = await req('POST', '/mensalidades', { token: t, unit, body: { aluno_id: a.aluno, plano_id: a.plano, vencimento: `${hoje.slice(0, 8)}10`, valor_cobrado: 80 } });
   a.mensalidade = dado(r)?.id;
+  // L04 sublote E: unidade nova nasce exigindo caixa aberto para receber. Este
+  // smoke trata de isolamento financeiro, entao o dono desliga a exigencia.
+  r = await req('GET', '/caixa/politica', { token: t, unit });
+  a.caixaObrigatorioNaCriacao = r.j?.caixa_obrigatorio;
+  await req('PATCH', '/caixa/politica', { token: t, unit, body: { caixa_obrigatorio: false } });
   r = await req('POST', '/pagamentos', { token: t, unit, body: { mensalidade_id: a.mensalidade, valor_pago: 80, data_pagamento: hoje } });
   a.pagamento = r.j?.id;
   r = await req('POST', '/vendas-produtos', { token: t, unit, body: { produto_id: a.produto, quantidade: 2, pagamentos: [{ meio: 'dinheiro', valor: 60 }] } });
   a.venda = r.j?.id;
   const faltando = ['categoria', 'conta', 'ativo', 'orcamento', 'produto', 'plano', 'aluno', 'mensalidade', 'pagamento', 'venda'].filter((k) => !a[k]);
   check(`setup ${a.tag}: categoria, conta, ativo, orcamento, produto, plano, aluno, mensalidade, pagamento e venda`, faltando.length === 0, faltando.length ? `faltando: ${faltando.join(',')}` : '');
+  check(`setup ${a.tag}: unidade nova nasce exigindo caixa aberto`, a.caixaObrigatorioNaCriacao === true, a.caixaObrigatorioNaCriacao);
 }
 
 const fotoConta = (id) => q1('SELECT * FROM conta_financeira WHERE id = ?', [id]).then(JSON.stringify);

@@ -161,6 +161,10 @@ async function main() {
     )).lastID;
 
     await tx.run('UPDATE plano_contas SET tenant_id = ? WHERE tenant_id IS NULL', [tenantId]);
+    // L04 sublote E: a base de desenvolvimento roda sem exigir caixa aberto, para
+    // os cenarios anteriores ao caixa do turno. Os testes do caixa ligam a
+    // exigencia na Matriz e a desligam ao final. Unidades reais nascem com 1.
+    await tx.run('UPDATE unit SET caixa_obrigatorio = 0 WHERE tenant_id = ?', [tenantId]);
 
     for (let i = 0; i < USERS.length; i += 1) {
       const user = USERS[i];

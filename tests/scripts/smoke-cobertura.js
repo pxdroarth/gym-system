@@ -221,8 +221,10 @@ async function createFixtures() {
   );
   created.tenantId = tenant.lastID;
 
+  // L04 sublote E: unidade nova exige caixa aberto por padrao; este smoke trata
+  // de cobertura de planos, entao a unidade de teste nasce sem a exigencia.
   const unit = await runExecute(
-    'INSERT INTO unit (tenant_id, nome, codigo, status, is_matriz, created_at, updated_at) VALUES (?, ?, ?, ?, 1, datetime(\'now\'), datetime(\'now\'))',
+    'INSERT INTO unit (tenant_id, nome, codigo, status, is_matriz, caixa_obrigatorio, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 0, datetime(\'now\'), datetime(\'now\'))',
     [created.tenantId, `${PREFIX}Unidade_${RUN_ID}`, `${PREFIX}UNIT_${RUN_ID}`, 'ativa']
   );
   created.unitId = unit.lastID;

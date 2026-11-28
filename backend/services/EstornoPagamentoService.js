@@ -398,14 +398,16 @@ async function executar(estornoId, payload = {}, actor, scope) {
     await tx.run('UPDATE mensalidade SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [novoStatus, mensalidade.id]);
 
     if (devolucao.itens) {
+      // L04 sublote E: devolucao no caixa aberto de quem executa, se houver.
+      const caixaDevolucao = await require('./CaixaService').caixaParaDevolucao(tx, actor, scope);
       for (const item of devolucao.itens) {
         await tx.run(
           `INSERT INTO pagamento_devolucao
             (tenant_id, unit_id, pagamento_id, pagamento_estorno_id, meio, valor_centavos, comprovante_referencia,
-             registrado_por, registrado_por_nome, registrado_em)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             registrado_por, registrado_por_nome, registrado_em, caixa_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [scope.tenant_id, scope.unit_id, pagamento.id, id, item.meio, item.centavos, devolucao.comprovante,
-            String(actor.id), actor.name || null, agora]
+            String(actor.id), actor.name || null, agora, caixaDevolucao]
         );
       }
     }

@@ -105,6 +105,21 @@ Rotas em `/fechamento-mensal` (atrás de `financeiro:acessar`), sempre na unidad
 
 Validação em [smoke-l04-fechamento.js](../../tests/scripts/smoke-l04-fechamento.js) e [fechamento.spec.js](../../tests/e2e/playwright/fechamento.spec.js).
 
+## L04 · Caixa do turno
+
+Rotas em `/caixa`, sempre na unidade selecionada. Regras em [L04 — Caixa do turno por operador](requisitos-base.md#l04--caixa-do-turno-por-operador).
+
+| Rota | Permissão | Papéis e recusas |
+|---|---|---|
+| `GET /atual`, `POST /abrir` (`troco_inicial`), `POST /:id/movimentos` (`tipo` `sangria`/`reforco`, `valor`, `motivo`) | `caixa:operar` | Recepção, gestor, financeiro, admin e dono. Segundo caixa da mesma pessoa: `409 CAIXA_JA_ABERTO`; movimento no caixa de outra pessoa: `403 CAIXA_DE_OUTRO_OPERADOR`; sangria acima do dinheiro disponível: `422 SANGRIA_ACIMA_DO_DISPONIVEL`. |
+| `POST /:id/encerrar` (`contagem` com os cinco meios; `motivo` quando o caixa é de outra pessoa) | `caixa:operar` e, para o caixa de outra pessoa, `caixa:encerrar_outros` | Gestor, admin e dono encerram caixas de outras pessoas. Contagem incompleta: `400 CAIXA_CONTAGEM_OBRIGATORIA`; já encerrado: `409 CAIXA_ENCERRADO`. |
+| `POST /:id/conferir` (`explicacao`) | `caixa:conferir` | Financeiro, admin e dono. Quem operou: `403 CAIXA_AUTOCONFERENCIA`; sem diferença: `409 CAIXA_SEM_DIFERENCA`; repetição: `409 CAIXA_JA_CONFERIDO`. |
+| `GET /` (filtros `status` `aberto`/`encerrado`/`pendentes`, `data`) e `GET /:id` | `caixa:operar` | Quem tem `caixa:conferir` ou `caixa:encerrar_outros` vê os caixas da unidade; os demais, só os próprios (caixa de outra pessoa: `404`). |
+| `GET /politica` / `PATCH /politica` (`caixa_obrigatorio`) | `caixa:operar` / papel `owner` | Demais na alteração: `403 PERMISSAO_NEGADA`. Auditado. |
+| `POST /pagamentos`, contratação em `/planos` e `POST /vendas-produtos` | (rotas existentes) | Com a exigência ligada e sem caixa aberto de quem recebe: `409 CAIXA_FECHADO`, sem gravar. Pagamento sem meio indo para o caixa: `400 FORMA_PAGAMENTO_OBRIGATORIA`. |
+
+`platform_admin` e `operador_acesso` não recebem as permissões de caixa. Validação em [smoke-l04-caixa.js](../../tests/scripts/smoke-l04-caixa.js) e [caixa.spec.js](../../tests/e2e/playwright/caixa.spec.js).
+
 ## Categorias encontradas
 
 ### 1. Públicas

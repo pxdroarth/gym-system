@@ -776,14 +776,22 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
   const valor = deCentavos(valorCentavos);
   const tenantFinal = tenantId || mensalidade.tenant_id || null;
   const unitFinal = unitId || mensalidade.unit_id || null;
+  // L04 sublote E: recebimento vinculado ao caixa aberto de quem recebe; com a
+  // exigencia da unidade ligada, sem caixa aberto o pagamento e recusado.
+  const caixaId = scope?.tenant_id && scope?.unit_id
+    ? await require('./CaixaService').caixaParaRecebimento(tx, actor, scope)
+    : null;
+  if (caixaId && !meioPagamento) {
+    throw new AppError('Informe o meio do pagamento para registrar no caixa', 400, 'FORMA_PAGAMENTO_OBRIGATORIA');
+  }
   const insert = await tx.run(
     `INSERT INTO pagamento
       (mensalidade_id, data_pagamento, valor_pago, valor_previsto, tenant_id, unit_id,
-       chave_idempotencia, idempotencia_hash, created_at, created_by, forma_pagamento)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`,
+       chave_idempotencia, idempotencia_hash, created_at, created_by, forma_pagamento, caixa_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?)`,
     [
       mensalidade.id, dataPagamentoFinal, valor, Number(mensalidade.valor_cobrado || 0), tenantFinal, unitFinal,
-      chave, hash, actor?.id || null, meioPagamento,
+      chave, hash, actor?.id || null, meioPagamento, caixaId,
     ]
   );
   const pagamentoId = insert.lastID;

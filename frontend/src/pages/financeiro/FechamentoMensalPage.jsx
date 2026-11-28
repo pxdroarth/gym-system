@@ -26,6 +26,8 @@ const TIPOS = {
   venda_sem_entrada_financeira: "Venda sem entrada no financeiro",
   lancamento_financeiro_orfao: "Lançamento sem registro de origem",
   venda_com_produto_orfao: "Venda de produto inexistente",
+  caixa_aberto: "Caixa ainda aberto",
+  caixa_diferenca_nao_conferida: "Diferença de caixa sem conferência",
 };
 
 function formatarMoeda(valor) {

@@ -363,6 +363,16 @@ node tests\scripts\smoke-l04-fechamento.js --base-url=http://localhost:3001 --db
 
 Cobre a soma por meio (pagamento estornado fora da entrada, devolução em outro meio na saída, venda, baixas a receber e a pagar), o que entrou sem meio registrado, o isolamento da Filial, o bloqueio por divergência sem gravar, as recusas da ressalva (motivo, evidência, valor, responsável ausente ou sem acesso ao Financeiro), o Financeiro sem permissão de fechar, o fechamento com ressalva e sua auditoria, a trava de lançamentos no mês fechado, o histórico, a reabertura só pelo dono com motivo e o fechamento normal sem divergência.
 
+## `smoke-l04-caixa.js` (L04 · Caixa do turno por operador)
+
+Rode em base descartável semeada, com a API sobre ela. A base de desenvolvimento não exige caixa; o smoke liga a exigência na Matriz, abre, movimenta, encerra e confere caixas, registra pagamentos, uma venda e uma devolução e, ao final, desliga a exigência e deixa os caixas do smoke encerrados e conferidos.
+
+```cmd
+node tests\scripts\smoke-l04-caixa.js --base-url=http://localhost:3001 --db=backend\academia.sqlite
+```
+
+Cobre a política só do dono, a recusa de pagamento e venda sem caixa (sem gravar nem baixar estoque), abertura e caixa duplicado, pagamento sem meio recusado com caixa, vínculo dos recebimentos, contagem cega no caixa atual, sangria acima do disponível, sem motivo ou no caixa de outra pessoa, devolução no caixa de quem executa, contagem incompleta, encerramento com diferença por meio (troco, recebimentos, reforço, sangria), recebimento após encerrar, reflexo no fechamento mensal, conferência (papel, explicação, repetição e autoconferência), caixa esquecido encerrado pelo gestor com motivo e auditoria, listagem por papel e isolamento da Filial.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.
