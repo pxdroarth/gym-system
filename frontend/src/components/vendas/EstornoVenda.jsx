@@ -17,7 +17,9 @@ import {
   registrarAutorizacaoExternaEstornoVenda,
   solicitarEstornoVenda,
 } from "../../services/vendaProdutoService";
+import { BotaoCorrigirMeio } from "../financeiro/CorrigirMeio";
 import {
+  MEIOS as MEIOS_VENDA,
   ConferenciaMeios,
   ValoresPorMeio,
   centavosDe,
@@ -401,6 +403,11 @@ export function EstornoVendaModal({ venda, onClose, onChanged }) {
                     {p.devolucao_motivo && <div>Motivo da troca de meio: {p.devolucao_motivo}</div>}
                     {p.devolucao_comprovante && <div>Comprovante: {p.devolucao_comprovante}</div>}
                     {p.devolucao_confirmada_em && <div>Devolução confirmada pelo operador em {formatarHorario(p.devolucao_confirmada_em)}</div>}
+                    <BotaoCorrigirMeio rotulo="Corrigir meio da devolução" tipo="devolucao_venda" registroId={p.id}
+                      titulo={`Corrigir meio da devolução do pedido #${p.id}`} meios={MEIOS_VENDA}
+                      itensAtuais={p.conferencia.devolucoes.filter((d) => d.venda_estorno_id === p.id).map((d) => ({ meio: d.meio, valor: d.valor }))}
+                      totalCentavos={p.conferencia.devolucoes.filter((d) => d.venda_estorno_id === p.id).reduce((s, d) => s + centavosDe(d.valor), 0)}
+                      onCorrigido={carregar} />
                   </div>
                 )}
               </li>

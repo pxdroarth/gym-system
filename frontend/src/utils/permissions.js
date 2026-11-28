@@ -64,6 +64,8 @@ export const UI_PERMISSIONS = Object.freeze({
   CAIXA_OPERAR: "caixa:operar",
   CAIXA_ENCERRAR_OUTROS: "caixa:encerrar_outros",
   CAIXA_CONFERIR: "caixa:conferir",
+  // Correcao do meio registrado (L04 sublote F): financeiro, admin e dono.
+  MEIO_CORRIGIR: "financeiro:corrigir_meio",
   TENANT_CONSOLIDADO_VISUALIZAR: "tenant:consolidado_visualizar",
   PLATFORM_ONBOARDING_GERENCIAR: "platform-onboarding:gerenciar",
 });
@@ -88,6 +90,7 @@ const ESTORNO_VENDA = [
   UI_PERMISSIONS.CAIXA_OPERAR,
   UI_PERMISSIONS.CAIXA_ENCERRAR_OUTROS,
   UI_PERMISSIONS.CAIXA_CONFERIR,
+  UI_PERMISSIONS.MEIO_CORRIGIR,
 ];
 
 const ROLE_UI_PERMISSIONS = Object.freeze({
@@ -150,6 +153,7 @@ const ROLE_UI_PERMISSIONS = Object.freeze({
     UI_PERMISSIONS.CONTAS_BAIXA_ESTORNO_EXECUTAR,
     UI_PERMISSIONS.CAIXA_OPERAR,
     UI_PERMISSIONS.CAIXA_CONFERIR,
+    UI_PERMISSIONS.MEIO_CORRIGIR,
     UI_PERMISSIONS.NAV_DASHBOARD,
     UI_PERMISSIONS.NAV_FINANCEIRO,
     UI_PERMISSIONS.FINANCEIRO_VISUALIZAR,

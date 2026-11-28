@@ -13,7 +13,8 @@ import Select from "../../components/ui/Select";
 import Table from "../../components/ui/Table";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
 import ContaFinanceiraModal from "./modals/ContaFinanceiraModal";
-import { BaixaContaModal, EstornoBaixaModal, TextoBaixa, usePermissoesEstornoBaixa } from "../../components/financeiro/EstornoBaixaConta";
+import { BaixaContaModal, EstornoBaixaModal, MEIOS_BAIXA, TextoBaixa, usePermissoesEstornoBaixa } from "../../components/financeiro/EstornoBaixaConta";
+import { BotaoCorrigirMeio } from "../../components/financeiro/CorrigirMeio";
 
 const perPage = 10;
 
@@ -213,6 +214,10 @@ export default function ContasFinanceirasPage() {
                     </td>
                     <td>
                       <div className="flex gap-2 flex-wrap">
+                        {conta.status === "pago" && (
+                          <BotaoCorrigirMeio tipo="baixa_conta" registroId={conta.id} titulo={`Corrigir meio da baixa: ${conta.descricao}`}
+                            meios={MEIOS_BAIXA} atual={conta.baixa_meio || null} onCorrigido={() => carregar(page)} />
+                        )}
                         {conta.status === "pago" && permEstornoBaixa.algum && (
                           <Button size="sm" variant="ghost" onClick={() => setContaEstorno(conta)}>
                             Estorno da baixa
