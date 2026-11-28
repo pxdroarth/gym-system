@@ -154,6 +154,7 @@ function publicar(caixa, { incluirEsperado }) {
     conferido_por: caixa.conferido_por,
     conferido_por_nome: caixa.conferido_por_nome,
     conferencia_explicacao: caixa.conferencia_explicacao,
+    recalculos: json(caixa.recalculos_json) || [],
   };
   if (incluirEsperado && caixa.status === STATUS.ENCERRADO) base.resultado = json(caixa.resultado_json);
   return base;
@@ -390,6 +391,46 @@ async function definirPolitica(obrigatorio, actor, scope) {
   });
 }
 
+// L04 sublote F: correcao de meio num caixa ja encerrado. Refaz esperado e
+// diferenca com os registros atuais e a contagem informada no encerramento; o
+// resultado anterior fica em recalculos_json. Caixa aberto nao precisa (o
+// esperado e calculado na hora). Devolve null quando nao ha o que recalcular.
+async function recalcularEncerrado(tx, caixaId, { motivo, actor }, scope) {
+  const caixa = await tx.get('SELECT * FROM caixa_sessao WHERE id = ? AND tenant_id = ? AND unit_id = ?', [caixaId, scope.tenant_id, scope.unit_id]);
+  if (!caixa || caixa.status !== STATUS.ENCERRADO) return null;
+  const anterior = json(caixa.resultado_json);
+  if (!anterior?.meios) return null;
+  const contado = Object.fromEntries(anterior.meios.map((m) => [m.meio, paraCentavos(m.contado) ?? 0]));
+  const { porMeio } = await esperadoDoCaixa(tx, caixa);
+  const meios = MEIOS_VALORES.map((meio) => {
+    const dif = (contado[meio] || 0) - porMeio[meio].esperado;
+    return { meio, rotulo: MEIOS[meio], esperado: deCentavos(porMeio[meio].esperado), contado: deCentavos(contado[meio] || 0), diferenca: deCentavos(dif), _dif: dif };
+  });
+  const temDiferenca = meios.some((m) => m._dif !== 0);
+  const difTotal = meios.reduce((s, m) => s + m._dif, 0);
+  const resultado = { ...anterior, meios: meios.map(({ _dif, ...m }) => m) };
+  const historico = json(caixa.recalculos_json) || [];
+  historico.push({
+    em: new Date().toISOString(),
+    motivo,
+    por: actor?.id != null ? String(actor.id) : null,
+    por_nome: actor?.name || null,
+    resultado_anterior: anterior,
+    diferenca_anterior: caixa.diferenca_total_centavos == null ? null : deCentavos(Number(caixa.diferenca_total_centavos)),
+    conferido_antes: Boolean(caixa.conferido_em),
+  });
+  await tx.run(
+    'UPDATE caixa_sessao SET resultado_json = ?, tem_diferenca = ?, diferenca_total_centavos = ?, recalculos_json = ? WHERE id = ?',
+    [JSON.stringify(resultado), temDiferenca ? 1 : 0, difTotal, JSON.stringify(historico), caixa.id]
+  );
+  return {
+    caixa_id: caixa.id,
+    diferenca_anterior: caixa.diferenca_total_centavos == null ? null : deCentavos(Number(caixa.diferenca_total_centavos)),
+    diferenca_nova: deCentavos(difTotal),
+    tem_diferenca: temDiferenca,
+  };
+}
+
 // Divergencias de caixa do periodo para o fechamento mensal.
 async function divergenciasDoPeriodo(db, inicio, fim, scope) {
   const rows = await db.all(
@@ -427,4 +468,5 @@ module.exports = {
   obterPolitica,
   definirPolitica,
   divergenciasDoPeriodo,
+  recalcularEncerrado,
 };

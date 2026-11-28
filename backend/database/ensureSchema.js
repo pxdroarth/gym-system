@@ -411,6 +411,31 @@ async function ensureCaixaTurno() {
   await addColumnIfMissing('unit', 'caixa_obrigatorio INTEGER NOT NULL DEFAULT 1');
 }
 
+// L04 sublote F (decisoes de 28/11/2026): correcao do meio registrado, com o
+// antes e o depois, motivo, evidencia e os caixas recalculados.
+async function ensureCorrecaoMeio() {
+  await runExecute(`
+    CREATE TABLE IF NOT EXISTS correcao_meio (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      unit_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('pagamento', 'venda', 'baixa_conta', 'devolucao_pagamento', 'devolucao_venda')),
+      registro_id INTEGER NOT NULL,
+      antes_json TEXT,
+      depois_json TEXT,
+      motivo TEXT NOT NULL,
+      evidencia TEXT,
+      caixas_recalculados_json TEXT,
+      registrado_por TEXT NOT NULL,
+      registrado_por_nome TEXT,
+      registrado_por_papel TEXT,
+      registrado_em TEXT NOT NULL
+    )
+  `);
+  await runExecute('CREATE INDEX IF NOT EXISTS idx_correcao_meio_registro ON correcao_meio (tenant_id, unit_id, tipo, registro_id)');
+  await addColumnIfMissing('caixa_sessao', 'recalculos_json TEXT');
+}
+
 // L04 sublote D: ressalva, conferencia por meio e autor do fechamento.
 async function ensureFechamentoRessalva() {
   await addColumnIfMissing('fechamento_mensal', 'ressalva_json TEXT');
@@ -1333,6 +1358,7 @@ async function ensureSchema() {
   await ensureEstornoBaixaConta();
   await ensureFechamentoRessalva();
   await ensureCaixaTurno();
+  await ensureCorrecaoMeio();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

@@ -16,6 +16,7 @@ import {
   origemAutorizacao,
 } from "../vendas/EstornoVenda";
 import { ValoresPorMeio, centavosDe, linhaVazia, paraApi, situacaoPagamento } from "../vendas/PagamentoPorMeio";
+import { BotaoCorrigirMeio } from "../financeiro/CorrigirMeio";
 import {
   aprovarEstornoPagamento,
   executarEstornoPagamento,
@@ -229,6 +230,10 @@ export function EstornoPagamentoPainel({ pagamento, onChanged }) {
                   ) : <div>Devolução sem meio registrado (pagamento anterior ao registro por meio).</div>}
                   {p.devolucao_motivo && <div>Motivo da troca de meio: {p.devolucao_motivo}</div>}
                   {p.devolucao_comprovante && <div>Comprovante: {p.devolucao_comprovante}</div>}
+                  <BotaoCorrigirMeio rotulo="Corrigir meio da devolução" tipo="devolucao_pagamento" registroId={p.id}
+                    titulo={`Corrigir meio da devolução do pedido #${p.id}`} meios={MEIOS_PAGAMENTO}
+                    itensAtuais={(p.devolucoes || []).map((d) => ({ meio: d.meio, valor: d.valor }))}
+                    totalCentavos={centavosDe(p.valor_estornado)} onCorrigido={carregar} />
                   {p.status_mensalidade_depois && <div>Mensalidade após o estorno: {STATUS_MENSALIDADE[p.status_mensalidade_depois] || p.status_mensalidade_depois}</div>}
                   {p.devolucao_confirmada_em && <div>Devolução confirmada pelo operador em {formatarHorario(p.devolucao_confirmada_em)}</div>}
                 </div>
@@ -386,6 +391,8 @@ export function PagamentosMensalidadeModal({ mensalidade, pagamentos, onClose, o
                   <td>{rotuloMeioPagamento(p.forma_pagamento)}</td>
                   <td>{p.estornado_em ? <Badge tone="red">Estornado</Badge> : <EstornoBadge status={p.estorno_status} />}</td>
                   <td>
+                    <BotaoCorrigirMeio tipo="pagamento" registroId={p.id} titulo={`Corrigir meio do pagamento #${p.id}`}
+                      meios={MEIOS_PAGAMENTO} atual={p.forma_pagamento || null} onCorrigido={onChanged} />
                     {perm.algum && (
                       <Button size="sm" variant="secondary" onClick={() => setSelecionado(p)}>Estorno</Button>
                     )}

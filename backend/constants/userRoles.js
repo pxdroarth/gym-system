@@ -71,6 +71,8 @@ const PERMISSIONS = Object.freeze({
   CAIXA_OPERAR: 'caixa:operar',
   CAIXA_ENCERRAR_OUTROS: 'caixa:encerrar_outros',
   CAIXA_CONFERIR: 'caixa:conferir',
+  // Correcao do meio registrado (L04, sublote F): financeiro, admin e dono.
+  MEIO_CORRIGIR: 'financeiro:corrigir_meio',
   ALUNOS_CONTATO_REGISTRAR: 'alunos:contato_registrar',
   ACESSO_LIBERACAO_MANUAL: 'acesso:liberacao_manual',
   ACESSO_CREDENCIAIS_VISUALIZAR: 'acesso:credenciais_visualizar',
@@ -121,6 +123,7 @@ const ESTORNO_VENDA_PERMISSIONS = [
   PERMISSIONS.CAIXA_OPERAR,
   PERMISSIONS.CAIXA_ENCERRAR_OUTROS,
   PERMISSIONS.CAIXA_CONFERIR,
+  PERMISSIONS.MEIO_CORRIGIR,
 ];
 
 const ROLE_PERMISSIONS = Object.freeze({
@@ -170,6 +173,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.CONTAS_BAIXA_ESTORNO_EXECUTAR,
     PERMISSIONS.CAIXA_OPERAR,
     PERMISSIONS.CAIXA_CONFERIR,
+    PERMISSIONS.MEIO_CORRIGIR,
   ],
   [USER_ROLES.RECEPCAO]: [
     PERMISSIONS.VENDAS_REGISTRAR,

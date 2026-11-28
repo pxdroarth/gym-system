@@ -120,6 +120,17 @@ Rotas em `/caixa`, sempre na unidade selecionada. Regras em [L04 — Caixa do tu
 
 `platform_admin` e `operador_acesso` não recebem as permissões de caixa. Validação em [smoke-l04-caixa.js](../../tests/scripts/smoke-l04-caixa.js) e [caixa.spec.js](../../tests/e2e/playwright/caixa.spec.js).
 
+## L04 · Correção do meio registrado
+
+Rotas em `/correcoes-meio`, sempre na unidade selecionada. Regras em [L04 — Correção do meio registrado](requisitos-base.md#l04--correção-do-meio-registrado).
+
+| Rota | Permissão | Papéis e recusas |
+|---|---|---|
+| `POST /` (`tipo` `pagamento`/`venda`/`baixa_conta`/`devolucao_pagamento`/`devolucao_venda`, `registro_id`, `meio` ou `pagamentos` na venda, `motivo`, `evidencia`) | `financeiro:corrigir_meio` | Financeiro, admin e dono. Demais: `403`. Sem motivo: `400 MOTIVO_OBRIGATORIO`; meio inválido: `400 MEIO_INVALIDO`; registro sem meio sem evidência: `400 EVIDENCIA_OBRIGATORIA`; mesmo meio: `409 MEIO_SEM_ALTERACAO`; total da venda diferente: `422 TOTAL_DIFERENTE`; conta pendente: `409 CONTA_NAO_BAIXADA`; conta derivada: `409 CONTA_FINANCEIRA_DERIVADA_PROTEGIDA`; mês fechado: `423 PERIODO_FECHADO`; registro de outra unidade: `404`. |
+| `GET /` (filtros `tipo`, `registro_id`) | `financeiro:corrigir_meio` | Histórico das correções da unidade. |
+
+`platform_admin` e `operador_acesso` não recebem a permissão. Validação em [smoke-l04-correcao-meio.js](../../tests/scripts/smoke-l04-correcao-meio.js) e [correcao-meio.spec.js](../../tests/e2e/playwright/correcao-meio.spec.js).
+
 ## Categorias encontradas
 
 ### 1. Públicas

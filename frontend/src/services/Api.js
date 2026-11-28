@@ -222,6 +222,12 @@ export async function registrarPagamento(payload, chaveIdempotencia = null) {
   return response.data;
 }
 
+// ---------- Correcao do meio registrado (L04, sublote F) ----------
+export async function corrigirMeio(dados) {
+  const response = await api.post("/correcoes-meio", dados);
+  return response.data;
+}
+
 // ---------- Pendencias por estorno e contato com o aluno (L04, sublote B) ----------
 export async function fetchPendencias(params = {}) {
   const response = await api.get("/pendencias", { params });

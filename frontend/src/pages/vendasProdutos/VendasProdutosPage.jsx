@@ -20,7 +20,8 @@ import useAuth from "../../hooks/useAuth";
 import { falhaSemConfirmacao } from "../../utils/tentativaPagamento";
 import { UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
 import { EstornoBadge, EstornoVendaModal, usePermissoesEstorno } from "../../components/vendas/EstornoVenda";
-import { ValoresPorMeio, linhaVazia, paraApi, paraCentavos, resumoMeios, situacaoPagamento } from "../../components/vendas/PagamentoPorMeio";
+import { MEIOS as MEIOS_VENDA, ValoresPorMeio, linhaVazia, paraApi, paraCentavos, resumoMeios, situacaoPagamento } from "../../components/vendas/PagamentoPorMeio";
+import { BotaoCorrigirMeio } from "../../components/financeiro/CorrigirMeio";
 
 function formatarMoeda(valor) {
   return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -310,6 +311,9 @@ export default function VendasProdutosPage() {
                       {venda.pagamento_registrado
                         ? resumoMeios(venda.meios)
                         : <span className="text-gray-500">Meio não registrado</span>}
+                      <BotaoCorrigirMeio tipo="venda" registroId={venda.id} titulo={`Corrigir meio da venda #${venda.id}`} meios={MEIOS_VENDA}
+                        itensAtuais={venda.pagamento_registrado ? (venda.meios || []).filter((m) => Number(m.recebido) > 0).map((m) => ({ meio: m.meio, valor: m.recebido })) : []}
+                        totalCentavos={Math.round(valorBruto(venda) * 100)} onCorrigido={carregarVendas} />
                     </td>
                     <td>{new Date(venda.data_venda).toLocaleString("pt-BR")}</td>
                   </tr>

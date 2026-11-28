@@ -578,6 +578,16 @@ Decisões de 27/11/2026 (sublote E).
 - **Fechamento.** Caixa aberto ou diferença não conferida no mês são divergências do fechamento mensal.
 - **Validação:** `tests/scripts/smoke-l04-caixa.js` e `tests/e2e/playwright/caixa.spec.js`.
 
+### L04 — Correção do meio registrado
+
+Decisão 6 de 16/11/2026, decisão 3 de 27/11/2026 e decisões de 28/11/2026 (sublote F).
+
+- **Alcance.** Pagamento de mensalidade, venda (os meios são redistribuídos no mesmo total), baixa de conta manual e devoluções de estorno de pagamento e de venda. Conta derivada de pagamento ou venda não é corrigida pela baixa: corrige-se a origem.
+- **Quem e quando.** Financeiro, admin e dono corrigem diretamente, com motivo, só com o mês do registro aberto. A correção troca por um meio válido e nunca apaga o meio; registro sem meio pode receber um, com evidência obrigatória.
+- **Caixa.** Se o registro está num caixa encerrado, o caixa é recalculado: o resultado anterior fica no histórico do caixa; se a diferença zera, o caixa sai das pendências do fechamento; a conferência existente é mantida, com a nota do recálculo.
+- **Registro.** Cada correção grava antes, depois, motivo, evidência, caixas recalculados e quem corrigiu, além da auditoria.
+- **Validação:** `tests/scripts/smoke-l04-correcao-meio.js` e `tests/e2e/playwright/correcao-meio.spec.js`.
+
 ## 15. Critérios de aceite do produto
 
 O produto pode ser considerado pronto para PostgreSQL/deploy de portfólio quando:

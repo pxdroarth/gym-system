@@ -373,6 +373,16 @@ node tests\scripts\smoke-l04-caixa.js --base-url=http://localhost:3001 --db=back
 
 Cobre a política só do dono, a recusa de pagamento e venda sem caixa (sem gravar nem baixar estoque), abertura e caixa duplicado, pagamento sem meio recusado com caixa, vínculo dos recebimentos, contagem cega no caixa atual, sangria acima do disponível, sem motivo ou no caixa de outra pessoa, devolução no caixa de quem executa, contagem incompleta, encerramento com diferença por meio (troco, recebimentos, reforço, sangria), recebimento após encerrar, reflexo no fechamento mensal, conferência (papel, explicação, repetição e autoconferência), caixa esquecido encerrado pelo gestor com motivo e auditoria, listagem por papel e isolamento da Filial.
 
+## `smoke-l04-correcao-meio.js` (L04 · Correção do meio registrado)
+
+Rode em base descartável semeada, com a API sobre ela. O smoke liga a exigência de caixa na Matriz para testar o recálculo e, ao final, desliga a exigência e deixa os caixas do smoke encerrados e conferidos. Usa julho de 2032 para o teste de mês fechado e reabre esse mês.
+
+```cmd
+node tests\scripts\smoke-l04-correcao-meio.js --base-url=http://localhost:3001 --db=backend\academia.sqlite
+```
+
+Cobre a correção do meio de pagamento em caixa encerrado (recálculo, diferença zerada, histórico do recálculo, saída das divergências do fechamento e auditoria), a redistribuição dos meios de uma venda no mesmo total mantendo o caixa, a baixa de conta (troca de meio, registro sem meio com e sem evidência, conta pendente e conta derivada recusadas), as devoluções de estorno de pagamento e de venda, as recusas (recepção e gestor sem permissão, sem motivo, meio inválido, mesmo meio, tipo inválido, total diferente), o mês fechado (`423`), o histórico e o isolamento da Filial.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.
