@@ -23,7 +23,7 @@ Na raiz do repositório, com Node 24.22.3, dependências instaladas no backend e
 ./tests/scripts/smoke-sqlite.ps1 -Playwright -PlaywrightFiles estorno-baixa.spec.js
 
 # Suíte crítica, igual à execução automática do PR
-./tests/scripts/smoke-sqlite.ps1 -Playwright -PlaywrightFiles auth.spec.js,vendas.spec.js,vendas-pagamento.spec.js,estorno-pagamento.spec.js,pendencias.spec.js,estorno-baixa.spec.js,fechamento.spec.js,caixa.spec.js,correcao-meio.spec.js,estorno-baixa-ajuste.spec.js
+./tests/scripts/smoke-sqlite.ps1 -Playwright -PlaywrightFiles auth.spec.js,vendas.spec.js,vendas-pagamento.spec.js,estorno-pagamento.spec.js,pendencias.spec.js,estorno-baixa.spec.js,fechamento.spec.js,caixa.spec.js,correcao-meio.spec.js,estorno-baixa-ajuste.spec.js,jornada-piloto.spec.js
 
 # Suíte completa
 ./tests/scripts/smoke-sqlite.ps1 -Playwright
@@ -35,7 +35,12 @@ O relatório local fica em `tests/e2e/playwright-report/`. Em caso de falha, os 
 
 ## Pull requests
 
-**Playwright E2E**, no workflow **Node 24**, executa automaticamente `auth.spec.js`, `vendas.spec.js`, `vendas-pagamento.spec.js`, `estorno-pagamento.spec.js`, `pendencias.spec.js`, `estorno-baixa.spec.js`, `fechamento.spec.js`, `caixa.spec.js`, `correcao-meio.spec.js` e `estorno-baixa-ajuste.spec.js` em PRs abertos, reabertos ou atualizados que estejam prontos para revisão. O evento `ready_for_review` inicia a execução quando o PR sai do rascunho, inclusive sem novo push. O job faz checkout do SHA de origem do PR recebido no evento e verifica o `HEAD` antes de instalar as dependências. Em **Details**, confira a etapa **Verify checked-out commit** e o resultado dos testes para o commit atual. O job **validate** continua executando os smokes de API e o build nos PRs.
+**Playwright E2E**, no workflow **Node 24**, executa automaticamente `auth.spec.js`, `vendas.spec.js`, `vendas-pagamento.spec.js`, `estorno-pagamento.spec.js`, `pendencias.spec.js`, `estorno-baixa.spec.js`, `fechamento.spec.js`, `caixa.spec.js`, `correcao-meio.spec.js`, `estorno-baixa-ajuste.spec.js` e `jornada-piloto.spec.js` em PRs abertos, reabertos ou atualizados que estejam prontos para revisão. O evento `ready_for_review` inicia a execução quando o PR sai do rascunho, inclusive sem novo push. O job faz checkout do SHA de origem do PR recebido no evento e verifica o `HEAD` antes de instalar as dependências. Em **Details**, confira a etapa **Verify checked-out commit** e o resultado dos testes para o commit atual. O job **validate** continua executando os smokes de API e o build nos PRs.
+
+## Homologação do piloto (L05)
+
+- `jornada-piloto.spec.js` percorre a operação de uma unidade como uma história contínua, pela tela e com o perfil de cada passo. A recepção abre o caixa, cadastra o aluno, emite a cobrança padrão e recebe em Pix, registra a entrada (permitida), vende em dois meios e encerra o caixa sem diferença. O gestor pede o estorno, o admin aprova e o financeiro executa; o acesso é bloqueado, a recepção vê o aviso e a nova entrada é negada. O financeiro confere o mês por meio. Liga a exigência de caixa no início e a desliga ao final. Roda nos PRs.
+- `varredura.spec.js` abre todas as rotas com cada perfil (dono, admin, gestor, financeiro, recepção, operador de acesso). Falha com erro de JavaScript na página ou resposta 5xx e grava em `tests/e2e/results/varredura.json` os erros de console, as recusas 403 e os redirecionamentos para revisão. Leva cerca de 2 minutos e roda na rodada completa.
 
 ## Rodada completa antes do merge
 
