@@ -8,6 +8,9 @@
 //   devolucoes de estorno pela data operacional do estorno;
 // - contas manuais: baixas de contas a receber (entrada) e a pagar (saida)
 //   pela data da baixa.
+// - estornos e ajustes (sublote G): ajustes de estorno de baixa lancados no
+//   mes atual quando o mes da baixa ja estava fechado, pela data do ajuste,
+//   separados das contas comuns.
 // O que entrou sem meio registrado (vendas, pagamentos e baixas anteriores ao
 // registro por meio) aparece separado, sem meio atribuido.
 const { deCentavos } = require('../utils/dinheiro');
@@ -25,7 +28,7 @@ const centavosSql = (coluna) => `CAST(ROUND(${coluna} * 100) AS INTEGER)`;
 
 async function conferenciaDoPeriodo(db, inicio, fim, scope) {
   const escopo = [scope.tenant_id, scope.unit_id];
-  const [vendas, pagamentos, devolucoes, contas, semMeioVendas, semMeioPagamentos, semMeioContas] = await Promise.all([
+  const [vendas, pagamentos, devolucoes, contas, semMeioVendas, semMeioPagamentos, semMeioContas, ajustes, semMeioAjustes] = await Promise.all([
     db.all(
       `SELECT p.meio,
               SUM(CASE WHEN p.tipo = 'recebimento' THEN p.valor_centavos ELSE 0 END) AS entrada,
@@ -88,6 +91,26 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
          AND DATE(COALESCE(data_baixa, data_lancamento)) BETWEEN DATE(?) AND DATE(?)`,
       [...escopo, inicio, fim]
     ),
+    db.all(
+      `SELECT baixa_meio AS meio,
+              SUM(CASE WHEN tipo = 'receita' THEN ${centavosSql('valor')} ELSE 0 END) AS entrada,
+              SUM(CASE WHEN tipo = 'despesa' THEN ${centavosSql('valor')} ELSE 0 END) AS saida
+       FROM conta_financeira
+       WHERE tenant_id = ? AND unit_id = ? AND deleted_at IS NULL AND origem = 'ajuste_estorno_baixa'
+         AND status = 'pago' AND baixa_meio IS NOT NULL
+         AND DATE(data_baixa) BETWEEN DATE(?) AND DATE(?)
+       GROUP BY baixa_meio`,
+      [...escopo, inicio, fim]
+    ),
+    db.get(
+      `SELECT COUNT(*) AS quantidade,
+              COALESCE(SUM(CASE WHEN tipo = 'receita' THEN ${centavosSql('valor')} ELSE -${centavosSql('valor')} END), 0) AS centavos
+       FROM conta_financeira
+       WHERE tenant_id = ? AND unit_id = ? AND deleted_at IS NULL AND origem = 'ajuste_estorno_baixa'
+         AND status = 'pago' AND baixa_meio IS NULL
+         AND DATE(COALESCE(data_baixa, data_lancamento)) BETWEEN DATE(?) AND DATE(?)`,
+      [...escopo, inicio, fim]
+    ),
   ]);
 
   const por = (lista, meio, campo) => Number(lista.find((l) => l.meio === meio)?.[campo] || 0);
@@ -99,9 +122,11 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
       mensalidades_saida: por(devolucoes, meio, 'saida'),
       contas_entrada: por(contas, meio, 'entrada'),
       contas_saida: por(contas, meio, 'saida'),
+      ajustes_entrada: por(ajustes, meio, 'entrada'),
+      ajustes_saida: por(ajustes, meio, 'saida'),
     };
-    const entrada = c.vendas_entrada + c.mensalidades_entrada + c.contas_entrada;
-    const saida = c.vendas_saida + c.mensalidades_saida + c.contas_saida;
+    const entrada = c.vendas_entrada + c.mensalidades_entrada + c.contas_entrada + c.ajustes_entrada;
+    const saida = c.vendas_saida + c.mensalidades_saida + c.contas_saida + c.ajustes_saida;
     return {
       meio,
       rotulo: MEIOS[meio],
@@ -123,7 +148,14 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
       vendas: semMeio(semMeioVendas),
       mensalidades: semMeio(semMeioPagamentos),
       contas: semMeio(semMeioContas),
+      ajustes: semMeio(semMeioAjustes),
     },
+    estornos_ajustes: (() => {
+      const e = meios.reduce((t, m) => t + Math.round(Number(m.ajustes_entrada) * 100), 0);
+      const sa = meios.reduce((t, m) => t + Math.round(Number(m.ajustes_saida) * 100), 0);
+      const semMeioCentavos = Number(semMeioAjustes?.centavos || 0);
+      return { entrada: deCentavos(e), saida: deCentavos(sa), liquido: deCentavos(e - sa + semMeioCentavos) };
+    })(),
   };
 }
 

@@ -204,7 +204,7 @@ export default function ContasFinanceirasPage() {
                   <tr key={conta.id} data-conta-id={conta.id}>
                     <td className="font-semibold">{conta.descricao}</td>
                     <td>{tipoBadge(conta.tipo)}</td>
-                    <td className="font-semibold">{formatarMoeda(conta.valor)}</td>
+                    <td className={`font-semibold${conta.baixa_estorno_id ? " line-through text-gray-500" : ""}`}>{formatarMoeda(conta.valor)}</td>
                     <td>{conta.plano_nome || "-"}</td>
                     <td>{statusBadge(conta.status)}<TextoBaixa conta={conta} /></td>
                     <td>
@@ -214,7 +214,7 @@ export default function ContasFinanceirasPage() {
                     </td>
                     <td>
                       <div className="flex gap-2 flex-wrap">
-                        {conta.status === "pago" && (
+                        {conta.status === "pago" && !conta.baixa_estorno_id && (
                           <BotaoCorrigirMeio tipo="baixa_conta" registroId={conta.id} titulo={`Corrigir meio da baixa: ${conta.descricao}`}
                             meios={MEIOS_BAIXA} atual={conta.baixa_meio || null} onCorrigido={() => carregar(page)} />
                         )}

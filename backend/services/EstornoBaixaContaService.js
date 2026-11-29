@@ -43,6 +43,8 @@ const MEIOS_BAIXA = Object.freeze({
   boleto: 'Boleto',
 });
 const MEIOS_BAIXA_VALORES = Object.freeze(Object.keys(MEIOS_BAIXA));
+const MODO = Object.freeze({ PENDENTE: 'volta_pendente', AJUSTE: 'ajuste' });
+const ORIGEM_AJUSTE = 'ajuste_estorno_baixa';
 
 function normalizarMeioBaixa(valor) {
   if (valor === undefined || valor === null || valor === '') return null;
@@ -110,6 +112,7 @@ function exigirContaBaixada(conta) {
     throw new AppError('Lancamento derivado deve ser estornado pelo fluxo de origem.', 409, 'CONTA_FINANCEIRA_DERIVADA_PROTEGIDA');
   }
   if (conta.reversao_controlada_id) throw new AppError('Conta ja possui reversao controlada', 409, 'CONTA_JA_REVERTIDA');
+  if (conta.baixa_estorno_id) throw new AppError('A baixa desta conta ja foi estornada com ajuste no mes atual', 409, 'CONTA_BAIXA_JA_ESTORNADA');
   if (conta.status !== 'pago') throw new AppError('A conta nao esta baixada (paga)', 409, 'CONTA_NAO_BAIXADA');
 }
 
@@ -259,10 +262,39 @@ async function registrarAutorizacaoExterna(estornoId, payload = {}, actor, scope
   });
 }
 
-async function executar(estornoId, actor, scope) {
+// Periodos que impedem a volta a pendente: mes da conta (o realizado e
+// apurado por ele) e mes da baixa. Com algum deles fechado, o estorno vira
+// ajuste no mes atual (sublote G).
+async function periodosFechadosDaConta(tx, conta, scope) {
+  const baixa = dataDaBaixa(conta);
+  const datas = [conta.data_lancamento];
+  if (baixa.data && mesDe(baixa.data) !== mesDe(conta.data_lancamento)) datas.push(baixa.data);
+  const fechados = [];
+  for (const data of datas) {
+    if (data && await FechamentoMensalService.periodoFechadoPorData(data, tx, scope)) fechados.push(mesDe(data));
+  }
+  return fechados;
+}
+
+function lerDadosDoAjuste(payload, conta) {
+  const devido = payload.valor_continua_devido;
+  if (typeof devido !== 'boolean') {
+    throw new AppError('Informe se o valor continua devido', 400, 'VALOR_DEVIDO_OBRIGATORIO');
+  }
+  const original = conta.baixa_meio || null;
+  const meio = payload.meio_ajuste === undefined ? original : normalizarMeioBaixa(payload.meio_ajuste);
+  const motivoMeio = String(payload.motivo_meio || '').trim();
+  if (meio !== original && motivoMeio.length < 3) {
+    throw new AppError('Informe o motivo de usar outro meio no ajuste', 400, 'MOTIVO_MEIO_OBRIGATORIO');
+  }
+  return { devido, meio, motivoMeio: meio !== original ? motivoMeio : null };
+}
+
+async function executar(estornoId, actor, scope, payload = {}) {
   scope = exigirEscopo(scope);
   exigirPermissao(actor, PERMISSIONS.CONTAS_BAIXA_ESTORNO_EXECUTAR);
   const id = exigirId(estornoId, 'ESTORNO_ID_INVALIDO');
+  payload = payload || {};
 
   return runTransaction(async (tx) => {
     const estorno = await obterEstorno(tx, id, scope);
@@ -274,35 +306,78 @@ async function executar(estornoId, actor, scope) {
     const conta = await obterConta(tx, estorno.conta_id, scope);
     exigirContaBaixada(conta);
 
-    // Periodos: mes da conta (o realizado e apurado por ele) e mes da baixa.
     const baixa = dataDaBaixa(conta);
-    const datas = [[conta.data_lancamento, 'estorno de baixa de conta (mes da conta)']];
-    if (baixa.data && mesDe(baixa.data) !== mesDe(conta.data_lancamento)) {
-      datas.push([baixa.data, 'estorno de baixa de conta (mes da baixa)']);
-    }
-    for (const [data, operacao] of datas) {
-      await FechamentoMensalService.assertPeriodoEditavelPorData(data, operacao, tx, scope);
-    }
-
+    const fechados = await periodosFechadosDaConta(tx, conta, scope);
+    const modo = fechados.length ? MODO.AJUSTE : MODO.PENDENTE;
     const agora = new Date().toISOString();
     const dataEstorno = dataLocal.dataLocalISO();
+    let ajuste = null;
+    let novaConta = null;
+    let dados = null;
+
+    if (modo === MODO.AJUSTE) {
+      await FechamentoMensalService.assertPeriodoEditavelPorData(dataEstorno, 'ajuste de estorno de baixa (mes atual)', tx, scope);
+      dados = lerDadosDoAjuste(payload, conta);
+    }
+
     const consumo = await tx.run(
       `UPDATE conta_baixa_estorno
        SET status = ?, executado_por = ?, executado_por_nome = ?, executado_por_papel = ?, executado_em = ?,
-           data_operacao = ?, contas_distintas_exigidas = ?
+           data_operacao = ?, contas_distintas_exigidas = ?, modo = ?
        WHERE id = ? AND status = ?`,
-      [STATUS.EXECUTADA, String(actor.id), actor.name || null, actor.role, agora, dataEstorno, contasDistintas ? 1 : 0, id, STATUS.APROVADA]
+      [STATUS.EXECUTADA, String(actor.id), actor.name || null, actor.role, agora, dataEstorno, contasDistintas ? 1 : 0, modo, id, STATUS.APROVADA]
     );
     if (consumo.changes !== 1) throw new AppError('Aprovacao ja consumida', 409, 'ESTORNO_JA_EXECUTADO');
 
-    const volta = await tx.run(
-      `UPDATE conta_financeira
-       SET status = 'pendente', pago = 0, data_baixa = NULL, data_baixa_estimada = NULL, baixa_meio = NULL,
-           baixa_por = NULL, baixa_por_nome = NULL, baixa_em = NULL, updated_at = datetime('now')
-       WHERE id = ? AND status = 'pago' AND reversao_controlada_id IS NULL`,
-      [conta.id]
-    );
-    if (volta.changes !== 1) throw new AppError('A conta nao esta baixada (paga)', 409, 'CONTA_NAO_BAIXADA');
+    if (modo === MODO.PENDENTE) {
+      const volta = await tx.run(
+        `UPDATE conta_financeira
+         SET status = 'pendente', pago = 0, data_baixa = NULL, data_baixa_estimada = NULL, baixa_meio = NULL,
+             baixa_por = NULL, baixa_por_nome = NULL, baixa_em = NULL, updated_at = datetime('now')
+         WHERE id = ? AND status = 'pago' AND reversao_controlada_id IS NULL AND baixa_estorno_id IS NULL`,
+        [conta.id]
+      );
+      if (volta.changes !== 1) throw new AppError('A conta nao esta baixada (paga)', 409, 'CONTA_NAO_BAIXADA');
+    } else {
+      // A baixa original fica como esta no mes fechado; so ganha a marca.
+      const marca = await tx.run(
+        `UPDATE conta_financeira SET baixa_estorno_id = ?, baixa_estornada_em = ?
+         WHERE id = ? AND status = 'pago' AND reversao_controlada_id IS NULL AND baixa_estorno_id IS NULL`,
+        [id, agora, conta.id]
+      );
+      if (marca.changes !== 1) throw new AppError('A baixa desta conta ja foi estornada', 409, 'CONTA_BAIXA_JA_ESTORNADA');
+      const valor = deCentavos(centavos(conta.valor));
+      const rAjuste = await tx.run(
+        `INSERT INTO conta_financeira
+          (descricao, tipo, valor, data_lancamento, status, pago, plano_contas_id, observacao, origem, origem_id,
+           tenant_id, unit_id, data_baixa, data_baixa_estimada, baixa_meio, baixa_por, baixa_por_nome, baixa_em, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'pago', 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+        [`Estorno da baixa: ${conta.descricao}`, conta.tipo === 'receita' ? 'despesa' : 'receita', valor, dataEstorno,
+          conta.plano_contas_id || null,
+          `Ajuste do estorno da baixa da conta #${conta.id} (pedido #${id}); baixa original em ${baixa.data || '-'} preservada no periodo fechado ${fechados.join(', ')}`,
+          ORIGEM_AJUSTE, id, scope.tenant_id, scope.unit_id, dataEstorno, dados.meio, String(actor.id), actor.name || null, agora]
+      );
+      ajuste = await tx.get('SELECT * FROM conta_financeira WHERE id = ?', [rAjuste.lastID]);
+      if (dados.devido) {
+        const hoje = dataEstorno;
+        const vencimento = conta.data_vencimento && String(conta.data_vencimento).slice(0, 10) >= hoje ? conta.data_vencimento : hoje;
+        const rNova = await tx.run(
+          `INSERT INTO conta_financeira
+            (descricao, tipo, valor, data_lancamento, status, pago, plano_contas_id, observacao, data_vencimento, origem,
+             tenant_id, unit_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'pendente', 0, ?, ?, ?, 'conta_financeira', ?, ?, datetime('now'), datetime('now'))`,
+          [conta.descricao, conta.tipo, valor, hoje, conta.plano_contas_id || null,
+            `Reaberta pelo estorno da baixa da conta #${conta.id} (pedido #${id})`, vencimento, scope.tenant_id, scope.unit_id]
+        );
+        novaConta = await tx.get('SELECT * FROM conta_financeira WHERE id = ?', [rNova.lastID]);
+      }
+      await tx.run(
+        `UPDATE conta_baixa_estorno
+         SET ajuste_conta_id = ?, nova_conta_id = ?, ajuste_meio = ?, ajuste_meio_motivo = ?, valor_continua_devido = ?
+         WHERE id = ?`,
+        [ajuste.id, novaConta?.id || null, dados.meio, dados.motivoMeio, dados.devido ? 1 : 0, id]
+      );
+    }
 
     const estornoDepois = await tx.get('SELECT * FROM conta_baixa_estorno WHERE id = ?', [id]);
     const contaDepois = await tx.get('SELECT * FROM conta_financeira WHERE id = ?', [conta.id]);
@@ -310,9 +385,14 @@ async function executar(estornoId, actor, scope) {
     await auditoria(tx, {
       actor: responsavel, action: 'executar_estorno_baixa_conta', estornoId: id, scope,
       before: { estorno, conta },
-      after: { estorno: estornoDepois, conta: contaDepois },
+      after: { estorno: estornoDepois, conta: contaDepois, ajuste, nova_conta: novaConta },
       metadata: {
         conta_id: conta.id,
+        modo,
+        periodos_fechados: fechados,
+        ajuste: ajuste ? { conta_id: ajuste.id, tipo: ajuste.tipo, data: dataEstorno, meio: dados.meio, motivo_meio: dados.motivoMeio } : null,
+        valor_continua_devido: dados ? dados.devido : null,
+        nova_conta_id: novaConta?.id || null,
         motivo: estorno.motivo,
         valor: deCentavos(centavos(conta.valor)),
         tipo_conta: conta.tipo,
@@ -335,7 +415,7 @@ async function executar(estornoId, actor, scope) {
         executor: { id: String(actor.id), papel: actor.role, em: agora },
       },
     });
-    return { estorno: estornoDepois, conta: contaDepois };
+    return { estorno: estornoDepois, conta: contaDepois, modo, ajuste, nova_conta: novaConta };
   });
 }
 
@@ -354,8 +434,9 @@ async function listar(scope, filtros = {}) {
     where += ' AND e.conta_id = ?';
     params.push(Number(filtros.conta_id));
   }
-  return runQuery(
-    `SELECT e.*, c.descricao AS conta_descricao, c.data_lancamento AS conta_data, c.status AS conta_status
+  const linhas = await runQuery(
+    `SELECT e.*, c.descricao AS conta_descricao, c.data_lancamento AS conta_data, c.status AS conta_status,
+            c.data_baixa AS conta_data_baixa, c.tipo AS conta_tipo
      FROM conta_baixa_estorno e
      JOIN conta_financeira c ON c.id = e.conta_id AND c.tenant_id = e.tenant_id AND c.unit_id = e.unit_id
      ${where}
@@ -363,6 +444,18 @@ async function listar(scope, filtros = {}) {
      LIMIT 200`,
     params
   );
+  // Pedidos em aberto: avisa se a execucao vai virar ajuste no mes atual.
+  for (const linha of linhas) {
+    if (linha.status !== STATUS.SOLICITADA && linha.status !== STATUS.APROVADA) continue;
+    const fechados = await periodosFechadosDaConta(
+      null,
+      { data_lancamento: linha.conta_data, data_baixa: linha.conta_data_baixa || linha.data_baixa },
+      scope
+    );
+    linha.periodos_fechados = fechados;
+    linha.modo_previsto = fechados.length ? MODO.AJUSTE : MODO.PENDENTE;
+  }
+  return linhas;
 }
 
 async function listarAutorizadores(scope, actor) {
@@ -413,6 +506,8 @@ async function definirPolitica(contasDistintas, actor, scope) {
 }
 
 module.exports = {
+  MODO,
+  ORIGEM_AJUSTE,
   MEIOS_BAIXA,
   MEIOS_BAIXA_VALORES,
   normalizarMeioBaixa,

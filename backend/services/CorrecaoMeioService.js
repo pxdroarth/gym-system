@@ -155,6 +155,7 @@ const TRATADORES = {
       throw new AppError('Lancamento derivado: corrija o meio no registro de origem', 409, 'CONTA_FINANCEIRA_DERIVADA_PROTEGIDA');
     }
     if (c.status !== 'pago') throw new AppError('A conta nao esta baixada (paga)', 409, 'CONTA_NAO_BAIXADA');
+    if (c.baixa_estorno_id) throw new AppError('A baixa desta conta foi estornada com ajuste no mes atual', 409, 'CONTA_BAIXA_JA_ESTORNADA');
     const meio = meioValido(payload.meio, MEIOS_BAIXA);
     if (c.baixa_meio === meio) throw new AppError('A baixa ja esta com esse meio', 409, 'MEIO_SEM_ALTERACAO');
     const dataBaixa = c.data_baixa || c.data_lancamento;

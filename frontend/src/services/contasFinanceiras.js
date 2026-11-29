@@ -44,8 +44,8 @@ export async function registrarAutorizacaoExternaEstornoBaixa(estornoId, dados) 
   return data;
 }
 
-export async function executarEstornoBaixa(estornoId) {
-  const { data } = await api.post(`/contas-financeiras/estornos-baixa/${estornoId}/executar`);
+export async function executarEstornoBaixa(estornoId, dados = {}) {
+  const { data } = await api.post(`/contas-financeiras/estornos-baixa/${estornoId}/executar`, dados);
   return data;
 }
 

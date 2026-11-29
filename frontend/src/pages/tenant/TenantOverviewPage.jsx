@@ -108,6 +108,7 @@ export default function TenantOverviewPage() {
                       <th>Vendas</th>
                       <th>Receitas</th>
                       <th>Despesas</th>
+                      <th>Estornos e ajustes</th>
                       <th>Saldo</th>
                     </tr>
                   </thead>
@@ -123,6 +124,7 @@ export default function TenantOverviewPage() {
                         <td>{unit.vendas}</td>
                         <td>{moeda(unit.receitas)}</td>
                         <td>{moeda(unit.despesas)}</td>
+                        <td>{moeda(unit.estornos_ajustes)}</td>
                         <td>{moeda(unit.saldo)}</td>
                       </tr>
                     ))}

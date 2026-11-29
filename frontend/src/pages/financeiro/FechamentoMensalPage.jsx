@@ -85,7 +85,7 @@ export default function FechamentoMensalPage() {
   const conf = analise?.conferencia;
   const semMeio = conf?.sem_meio_registrado;
   const totalSemMeio = useMemo(() => (semMeio
-    ? semMeio.vendas.quantidade + semMeio.mensalidades.quantidade + semMeio.contas.quantidade : 0), [semMeio]);
+    ? semMeio.vendas.quantidade + semMeio.mensalidades.quantidade + semMeio.contas.quantidade + (semMeio.ajustes?.quantidade || 0) : 0), [semMeio]);
 
   async function agir(acao, sucesso) {
     if (enviando) return;
@@ -168,7 +168,7 @@ export default function FechamentoMensalPage() {
             <div className="ui-table-wrap">
               <table className="ui-table" aria-label="Conferência por meio do mês">
                 <thead>
-                  <tr><th>Meio</th><th>Vendas</th><th>Mensalidades</th><th>Contas</th><th>Entrou</th><th>Saiu</th><th>Líquido</th></tr>
+                  <tr><th>Meio</th><th>Vendas</th><th>Mensalidades</th><th>Contas</th><th>Estornos e ajustes</th><th>Entrou</th><th>Saiu</th><th>Líquido</th></tr>
                 </thead>
                 <tbody>
                   {conf.meios.map((m) => (
@@ -177,13 +177,14 @@ export default function FechamentoMensalPage() {
                       <td>{formatarMoeda(m.vendas_entrada)}{m.vendas_saida ? <span className="block text-xs text-gray-500">devolvido {formatarMoeda(m.vendas_saida)}</span> : null}</td>
                       <td>{formatarMoeda(m.mensalidades_entrada)}{m.mensalidades_saida ? <span className="block text-xs text-gray-500">devolvido {formatarMoeda(m.mensalidades_saida)}</span> : null}</td>
                       <td>{formatarMoeda(m.contas_entrada)}{m.contas_saida ? <span className="block text-xs text-gray-500">pago {formatarMoeda(m.contas_saida)}</span> : null}</td>
+                      <td>{formatarMoeda(m.ajustes_entrada)}{m.ajustes_saida ? <span className="block text-xs text-gray-500">saída {formatarMoeda(m.ajustes_saida)}</span> : null}</td>
                       <td>{formatarMoeda(m.entrada)}</td>
                       <td>{formatarMoeda(m.saida)}</td>
                       <td className="font-semibold">{formatarMoeda(m.liquido)}</td>
                     </tr>
                   ))}
                   <tr data-meio="total">
-                    <td className="font-semibold">Total</td><td /><td /><td />
+                    <td className="font-semibold">Total</td><td /><td /><td /><td />
                     <td>{formatarMoeda(conf.total.entrada)}</td>
                     <td>{formatarMoeda(conf.total.saida)}</td>
                     <td className="font-semibold">{formatarMoeda(conf.total.liquido)}</td>
@@ -197,7 +198,8 @@ export default function FechamentoMensalPage() {
               Sem meio registrado (registros anteriores ao controle por meio):
               {" "}{semMeio.vendas.quantidade} venda(s) {formatarMoeda(semMeio.vendas.valor)},
               {" "}{semMeio.mensalidades.quantidade} pagamento(s) {formatarMoeda(semMeio.mensalidades.valor)},
-              {" "}{semMeio.contas.quantidade} baixa(s) {formatarMoeda(semMeio.contas.valor)}.
+              {" "}{semMeio.contas.quantidade} baixa(s) {formatarMoeda(semMeio.contas.valor)}
+              {semMeio.ajustes?.quantidade ? `, ${semMeio.ajustes.quantidade} ajuste(s) ${formatarMoeda(semMeio.ajustes.valor)}` : ""}.
             </p>
           )}
         </section>
