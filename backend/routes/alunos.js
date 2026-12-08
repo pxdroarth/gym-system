@@ -355,7 +355,7 @@ router.put('/:id', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res
 
       if (mudouPlanoComDependentes) {
         await FechamentoMensalService.assertPeriodoEditavelPorData(
-          new Date().toISOString().slice(0, 10),
+          dataLocalISO(),
           'mudanca de plano com dependentes',
           tx,
           scope

@@ -55,7 +55,7 @@ async function somarVendasRecebidas(dataInicio, dataFim, scope) {
     SELECT COALESCE(SUM(COALESCE(valor_total, quantidade * preco_unitario)), 0) AS total
     FROM venda_produto
     WHERE COALESCE(deleted_at, '') = ''
-      AND DATE(data_venda) BETWEEN DATE(?) AND DATE(?)
+      AND COALESCE(data_operacao, DATE(data_venda)) BETWEEN DATE(?) AND DATE(?)
       ${scoped.clause}
   `, [dataInicio, dataFim, ...scoped.params]);
 

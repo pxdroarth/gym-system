@@ -113,6 +113,8 @@ try {
       Invoke-Node "tests/scripts/$smoke.js" "--base-url=$baseUrl" '--db=backend/academia.sqlite'
     }
     Invoke-Node 'tests/scripts/smoke-l04-estorno-venda-datas.js'
+    # FIN-11 e FIN-12: sobe a propria API com relogio simulado em 2027; roda por ultimo.
+    Invoke-Node 'tests/scripts/smoke-fin-11-12-datas.js'
   } finally {
     Pop-Location
   }

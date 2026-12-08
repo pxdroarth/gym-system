@@ -70,8 +70,21 @@ function instanteDeHorarioLocal(texto, timeZone = fusoDaOperacao()) {
   return instante;
 }
 
+// Dia no fuso da operacao de um instante gravado em UTC pelo SQLite
+// ('AAAA-MM-DD HH:MM:SS', com ou sem T/Z). Data pura volta como esta.
+// Devolve null se o texto nao for reconhecido.
+function dataLocalDeTimestampUtc(valor, timeZone = fusoDaOperacao()) {
+  const texto = String(valor || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) return texto;
+  const m = texto.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/i);
+  if (!m) return null;
+  const instante = new Date(`${m[1]}T${m[2]}${m[3] || 'Z'}`);
+  return Number.isNaN(instante.getTime()) ? null : dataLocalISO(instante, timeZone);
+}
+
 module.exports = {
   FUSO_PADRAO,
+  dataLocalDeTimestampUtc,
   fusoDaOperacao,
   dataLocalISO,
   instanteDeHorarioLocal,

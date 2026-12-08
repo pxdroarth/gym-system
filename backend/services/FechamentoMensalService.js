@@ -5,17 +5,16 @@ const { FECHAMENTO_STATUS } = require('../constants/domainStates');
 const { PERMISSIONS, ROLE_PERMISSIONS, roleHasPermission } = require('../constants/userRoles');
 const { USER_SCOPE_STATUS } = require('../constants/scope');
 const { conferenciaDoPeriodo } = require('./ConferenciaMeiosService');
+const { dataLocalISO } = require('../utils/dataLocal');
 
 function clientOrDefault(client) {
   return client || { all: runQuery, get: runGet, run: runExecute };
 }
 
+// Ano e mes de 'AAAA-MM-DD...'. Sem data, o mes de hoje no fuso da academia.
 function periodoDeData(data) {
-  const d = data ? new Date(`${String(data).slice(0, 10)}T12:00:00`) : new Date();
-  return {
-    ano: d.getFullYear(),
-    mes: d.getMonth() + 1,
-  };
+  const texto = String(data || dataLocalISO()).slice(0, 10);
+  return { ano: Number(texto.slice(0, 4)), mes: Number(texto.slice(5, 7)) };
 }
 
 function validarPeriodo(ano, mes) {
@@ -29,7 +28,7 @@ function validarPeriodo(ano, mes) {
 
 function intervaloPeriodo(ano, mes) {
   const ini = `${ano}-${String(mes).padStart(2, '0')}-01`;
-  const fim = new Date(ano, mes, 0).toISOString().slice(0, 10);
+  const fim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
   return { inicio: ini, fim };
 }
 
@@ -120,7 +119,7 @@ async function analisarPeriodo(ano, mes, client = null, scope = null) {
     `SELECT v.id, v.produto_id, v.valor_total
      FROM venda_produto v
      LEFT JOIN conta_financeira cf ON cf.origem = 'venda_produto' AND cf.origem_id = v.id
-     WHERE DATE(v.data_venda) BETWEEN DATE(?) AND DATE(?)
+     WHERE COALESCE(v.data_operacao, DATE(v.data_venda)) BETWEEN DATE(?) AND DATE(?)
        AND v.deleted_at IS NULL
        AND cf.id IS NULL
        ${scope?.tenant_id && scope?.unit_id ? 'AND v.tenant_id = ? AND v.unit_id = ?' : ''}`,
@@ -165,7 +164,7 @@ async function analisarPeriodo(ano, mes, client = null, scope = null) {
     `SELECT v.id, v.produto_id
      FROM venda_produto v
      LEFT JOIN produto p ON p.id = v.produto_id
-     WHERE DATE(v.data_venda) BETWEEN DATE(?) AND DATE(?)
+     WHERE COALESCE(v.data_operacao, DATE(v.data_venda)) BETWEEN DATE(?) AND DATE(?)
        AND v.deleted_at IS NULL
        AND v.produto_id IS NOT NULL
        AND p.id IS NULL

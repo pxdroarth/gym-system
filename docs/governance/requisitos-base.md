@@ -596,6 +596,14 @@ Lacunas FIN-01 e FIN-03 do diagnóstico do financeiro de 03/12/2026, confirmadas
 - **FIN-03.** As receitas automáticas vão para a categoria de receita da própria Rede: "Mensalidades" (mensalidades e pagamentos) e "Vendas de produtos" (vendas), criadas pelo sistema quando faltarem. Antes usavam os ids fixos 1 e 2 do plano de contas, de uma única Rede e de despesa ("Aluguel" e "Água" na base de desenvolvimento). Ao iniciar, a API corrige a categoria dos lançamentos antigos; valor, data e situação não mudam.
 - **Validação:** `tests/scripts/smoke-fin-telas-batem.js`, `tests/scripts/smoke-l04-fechamento.js`, `tests/scripts/smoke-l04-integridade.js` e `tests/e2e/playwright/jornada-piloto.spec.js`.
 
+### FIN-11 e FIN-12 — Dia no fuso da academia e cobrança com vencimento em mês fechado
+
+Achados do L07.1; decisões do dono de 07/12/2026.
+
+- **FIN-11.** Todo "hoje" de regra de negócio segue o fuso da academia (`APP_TIMEZONE`, padrão `America/Sao_Paulo`), e não o UTC: trava de período em vendas, estornos, mudança de plano e de vínculo; data de emissão manual de cobrança; cobertura; diagnóstico de consistência; e os períodos dos indicadores (diário, semanal, mensal, trimestre, semestre e anual). A venda passa a ter `data_operacao` (o dia da venda no fuso da academia), usada pela conferência, pelo fechamento, pelos indicadores, pelo filtro de vendas e pelo lançamento da receita; `data_venda` continua guardando o instante em UTC. Ao iniciar, a API preenche `data_operacao` das vendas antigas a partir do próprio `data_venda`. Uma venda às 22h30 do último dia do mês fica nesse mês.
+- **FIN-12.** Na cobrança padrão, se o vencimento proposto cai num mês já fechado, a cobrança vence no primeiro dia do primeiro mês aberto. O ciclo coberto (início e fim) e o dia de vencimento do aluno não mudam. A prévia mostra o vencimento ajustado e informa o original (`vencimento_original`). Se nenhum mês até hoje estiver aberto, a emissão continua recusada (`423 PERIODO_FECHADO`).
+- **Validação:** `tests/scripts/smoke-fin-11-12-datas.js`; regressão do `smoke-sqlite.ps1`.
+
 ### L04 — Estorno de baixa em mês fechado
 
 Decisão 5 de 16/11/2026 e decisões de 28/11/2026 (sublote G).

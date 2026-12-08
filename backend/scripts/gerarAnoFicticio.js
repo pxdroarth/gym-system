@@ -333,7 +333,7 @@ async function vender(u, dia) {
   const pagamentos = dividir
     ? [{ meio: 'dinheiro', valor: reais(Math.round(total / 2)) }, { meio: m1 === 'dinheiro' ? 'pix' : m1, valor: reais(total - Math.round(total / 2)) }]
     : [{ meio: m1, valor: reais(total) }];
-  // Ate 20h59: a venda ainda define o dia em UTC (FIN-11).
+  // Vendas das 7h as 20h59 (horario de funcionamento simulado).
   relogio(dia, `${String(entre(7, 20)).padStart(2, '0')}:${String(entre(0, 59)).padStart(2, '0')}`);
   const r = await req('POST', '/vendas-produtos', { s: cfg.recepcao, unit: gabarito.unidades[u].id, idem: true, body: { produto_id: produto.id, quantidade, pagamentos } });
   if (r.s === 400 && r.code === 'ESTOQUE_INSUFICIENTE') return null;

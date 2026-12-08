@@ -20,17 +20,17 @@ router.get('/', async (req, res, next) => {
 
   let filtros = 'WHERE vp.deleted_at IS NULL AND vp.tenant_id = ? AND vp.unit_id = ?';
   if (data_inicial) {
-    filtros += ' AND DATE(vp.data_venda) >= DATE(?)';
+    filtros += ' AND COALESCE(vp.data_operacao, DATE(vp.data_venda)) >= DATE(?)';
     params.push(data_inicial);
   }
   if (data_final) {
-    filtros += ' AND DATE(vp.data_venda) <= DATE(?)';
+    filtros += ' AND COALESCE(vp.data_operacao, DATE(vp.data_venda)) <= DATE(?)';
     params.push(data_final);
   }
 
   try {
     const vendas = await runQuery(`
-      SELECT vp.id, vp.produto_id, vp.produto_nome, vp.quantidade, vp.preco_unitario, vp.valor_total, vp.data_venda,
+      SELECT vp.id, vp.produto_id, vp.produto_nome, vp.quantidade, vp.preco_unitario, vp.valor_total, vp.data_venda, vp.data_operacao,
              vp.reversao_controlada_id,
              (SELECT e.status FROM venda_estorno e WHERE e.venda_id = vp.id AND e.tenant_id = vp.tenant_id AND e.unit_id = vp.unit_id
               ORDER BY CASE e.status WHEN 'executada' THEN 0 WHEN 'aprovada' THEN 1 WHEN 'solicitada' THEN 2 ELSE 3 END, e.id DESC LIMIT 1) AS estorno_status,
@@ -67,8 +67,8 @@ router.get('/conferencia-meios', async (req, res, next) => {
     const params = [scope.tenant_id, scope.unit_id];
     let filtro = '';
     const data = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    if (data(req.query.data_inicial)) { filtro += ' AND DATE(vp.data_venda) >= DATE(?)'; params.push(data(req.query.data_inicial)); }
-    if (data(req.query.data_final)) { filtro += ' AND DATE(vp.data_venda) <= DATE(?)'; params.push(data(req.query.data_final)); }
+    if (data(req.query.data_inicial)) { filtro += ' AND COALESCE(vp.data_operacao, DATE(vp.data_venda)) >= DATE(?)'; params.push(data(req.query.data_inicial)); }
+    if (data(req.query.data_final)) { filtro += ' AND COALESCE(vp.data_operacao, DATE(vp.data_venda)) <= DATE(?)'; params.push(data(req.query.data_final)); }
     const linhas = await runQuery(`
       SELECT p.meio,
              SUM(CASE WHEN p.tipo = 'recebimento' THEN p.valor_centavos ELSE 0 END) AS recebido,

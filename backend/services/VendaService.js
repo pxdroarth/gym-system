@@ -5,6 +5,7 @@ const FechamentoMensalService = require('./FechamentoMensalService');
 const FinanceiroService = require('./FinanceiroService');
 const VendaPagamentoService = require('./VendaPagamentoService');
 const { paraCentavos, deCentavos } = require('../utils/dinheiro');
+const { dataLocalISO } = require('../utils/dataLocal');
 
 const camposVenda = 'id, produto_id, produto_nome, quantidade, preco_unitario, valor_total, tenant_id, unit_id';
 
@@ -71,12 +72,11 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
     VendaPagamentoService.exigirQuitacao(totalCentavos, pagamentos);
     const precoUnit = deCentavos(precoCentavos);
 
-    // data_venda passa a ser gravada pela aplicacao, no mesmo formato UTC do
-    // antigo DEFAULT CURRENT_TIMESTAMP, para seguir o relogio de negocio (L07.1).
-    // A data do dia continua em UTC: ver FIN-11 (vendas entre 21h e meia-noite
-    // no horario da academia caem no dia seguinte).
+    // data_venda guarda o instante em UTC, no formato do antigo DEFAULT
+    // CURRENT_TIMESTAMP. O dia da venda (trava do mes, lancamento e
+    // data_operacao) segue o fuso da academia (FIN-11).
     const agoraVenda = new Date();
-    const dataVenda = agoraVenda.toISOString().slice(0, 10);
+    const dataVenda = dataLocalISO(agoraVenda);
     const dataHoraVenda = agoraVenda.toISOString().replace('T', ' ').slice(0, 19);
     await FechamentoMensalService.assertPeriodoEditavelPorData(dataVenda, 'venda de produto', tx, scope);
     // L04 sublote E: venda vinculada ao caixa aberto de quem vende.
@@ -85,9 +85,9 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
     const valorTotal = deCentavos(totalCentavos);
     const venda = await tx.run(
       `INSERT INTO venda_produto (produto_id, produto_nome, quantidade, preco_unitario, valor_total, tenant_id, unit_id,
-                                 chave_idempotencia, idempotencia_payload, data_venda)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [produtoId, produto.nome, qtd, precoUnit, valorTotal, tenant_id, unit_id, chave, dadosRequisicao, dataHoraVenda]
+                                 chave_idempotencia, idempotencia_payload, data_venda, data_operacao)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [produtoId, produto.nome, qtd, precoUnit, valorTotal, tenant_id, unit_id, chave, dadosRequisicao, dataHoraVenda, dataVenda]
     );
 
     await tx.run(

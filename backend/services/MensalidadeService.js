@@ -42,9 +42,9 @@ function buildDueDate(day, baseDateStr) {
   const base = new Date(`${baseDateStr}T12:00:00`);
   const year = base.getFullYear();
   const month = base.getMonth();
-  const maxDay = new Date(year, month + 1, 0).getDate();
+  const maxDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const safeDay = Math.min(Math.max(Number(day) || 1, 1), maxDay);
-  return new Date(year, month, safeDay).toISOString().slice(0, 10);
+  return new Date(Date.UTC(year, month, safeDay)).toISOString().slice(0, 10);
 }
 
 async function validarAlunoCobravel(alunoId, scope = null, client = null) {
@@ -159,7 +159,7 @@ async function criarMensalidade(payload = {}, scope = null, client = null) {
     : await db.get('SELECT * FROM plano WHERE id = ?', [planoIdFinal]);
   if (!plano) throw new AppError('Plano nao encontrado', 400, 'PLANO_NAO_ENCONTRADO');
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = dataLocalISO();
   const venc = isISODate(vencimento) ? vencimento : buildDueDate(aluno.dia_vencimento, hoje);
   const inicioCiclo = isISODate(data_inicio) ? data_inicio : startOfCycle(venc);
   const dataFim = addDays(inicioCiclo, Math.max(0, Number(plano.duracao_em_dias || 30) - 1));
@@ -215,6 +215,19 @@ function vencimentoAncorado(data, dia, deslocamento = 0) {
   const ultimoDia = new Date(Date.UTC(ano, mes + deslocamento, 0)).getUTCDate();
   return new Date(Date.UTC(ano, mes - 1 + deslocamento, Math.min(dia, ultimoDia)))
     .toISOString().slice(0, 10);
+}
+
+// FIN-12 (decisao do dono, 07/12/2026): se o vencimento proposto cai num mes
+// ja fechado, a cobranca vence no primeiro dia do primeiro mes aberto. O ciclo
+// coberto (data_inicio e data_fim) e o dia de vencimento do aluno nao mudam.
+// Se nenhum mes ate hoje estiver aberto, mantem a data e a emissao recusa (423).
+async function vencimentoEmPeriodoAberto(vencimento, hoje, tx, scope) {
+  let data = vencimento;
+  while (data <= hoje && await FechamentoMensalService.periodoFechadoPorData(data, tx, scope)) {
+    const [ano, mes] = data.split('-').map(Number);
+    data = new Date(Date.UTC(ano, mes, 1)).toISOString().slice(0, 10);
+  }
+  return data <= hoje ? data : vencimento;
 }
 
 async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, descontoManual } = {}) {
@@ -304,10 +317,12 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
   const base = Math.round(paraCentavos(calculo.valor_base) * dias / diasCiclo);
   const valor = Math.round(paraCentavos(calculo.valor_cobrado) * dias / diasCiclo);
   if (valor <= 0) throw new AppError('Valor da cobranca invalido', 400, 'VALOR_COBRADO_INVALIDO');
+  const vencimento = await vencimentoEmPeriodoAberto(inicio, hoje, tx, scope);
 
   return {
     preview: {
-      ...calculo, data_fim: fimCiclo, vencimento: inicio, duracao_dias: dias, politica, proximo_vencimento: proximoVencimento,
+      ...calculo, data_fim: fimCiclo, vencimento, duracao_dias: dias, politica, proximo_vencimento: proximoVencimento,
+      ...(vencimento !== inicio ? { vencimento_original: inicio, vencimento_ajustado_por: 'mes_fechado' } : {}),
       valor_base: deCentavos(base), valor_cobrado: deCentavos(valor),
       desconto_aplicado: deCentavos(base - valor), saldo_em_aberto: deCentavos(valor),
     },

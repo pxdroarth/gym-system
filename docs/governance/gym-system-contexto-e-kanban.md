@@ -69,7 +69,7 @@ O dono aprovou o L01, integrado em `ba5e23c`. O L02 foi concluído e integrado �
 | L05 | Homologação do piloto de uma unidade | L01–L04 | Em execução: jornada e varredura integradas (`a995a01`, PR #15); correção FIN-01 e FIN-03 integrada (`62bf067`, PR #16) | Fluxo de cadastro ao fechamento demonstrado com dados fictícios e perfis da operação. |
 | L06 | Modelo da matrícula única e unidade do contrato | L05, GS-02 | Fila | Identidade única dentro de cada rede e vínculo explícito do contrato à unidade. |
 | L07 | Migração dos cadastros existentes | L06 | Fila | Conflitos revisáveis e totais, vínculos e histórico reconciliados em ensaio. |
-| L07.1 | Histórico fictício de 12 meses para desenvolvimento | L04 e L06 | Integrado (`62bf067`, PR #16); aguarda decisão de FIN-11 e FIN-12 | Carga reproduzível com cadastros e operações datados durante os 12 meses. Vendas, pagamentos, estoque e caixa conciliáveis por unidade. |
+| L07.1 | Histórico fictício de 12 meses para desenvolvimento | L04 e L06 | Integrado (`62bf067`, PR #16); achados FIN-11 e FIN-12 em revisão | Carga reproduzível com cadastros e operações datados durante os 12 meses. Vendas, pagamentos, estoque e caixa conciliáveis por unidade. |
 | L08 | Unidades do plano e direitos por ciclo | L06, regra de vigência | Fila | Cobertura do titular e dependentes segue as unidades e o ciclo aprovados. |
 | L09 | Visita à filial e aceite multiunidade | L07–L08 | Fila | Uma mensalidade no caixa da unidade do contrato e visita na unidade autorizada. |
 | L10 | Base dos conectores | L05, contratos das categorias | Fila | Plugins registrados por categoria, com configuração e credenciais no escopo correto: serviços da internet na API central e equipamentos na API local de acesso (ADR-002). Ordem: Acesso, Pagamentos, Mensagens e Fiscal. |
@@ -306,7 +306,7 @@ Ampliar o gerador de desenvolvimento para criar 12 meses consecutivos de registr
 
 - **Estado (07/12/2026):** **integrado** junto com a correção FIN (`62bf067`, PR #16). `smoke-l071-gabarito` 368/368 também no Windows do dono. Gerador `backend/scripts/gerarAnoFicticio.js`, conferência `tests/scripts/smoke-l071-gabarito.js` e guia [l07-1-dados-ficticios.md](l07-1-dados-ficticios.md).
 - **Evidência:** ano completo (dez/2025 a nov/2026) gerado com 370 alunos, 3.810 pagamentos, 3.280 vendas, 28.674 acessos, 708 caixas e 24 fechamentos, todos autoconferidos; `smoke-l071-gabarito` 368/368; o smoke falha em 4 pontos quando o gabarito é adulterado.
-- **Achados para decisão:** FIN-11 (dia calculado em UTC) e FIN-12 (cobrança do ciclo seguinte recusada quando o vencimento cai em mês fechado; 2 casos no ano).
+- **Achados FIN-11 e FIN-12 (07/12/2026):** o dono decidiu usar o fuso da academia em todo "hoje" de regra de negócio (FIN-11) e, quando o vencimento da cobrança padrão cai em mês fechado, vencer no primeiro dia aberto, sem mudar o ciclo nem o dia de vencimento do aluno (FIN-12). **Em revisão**, sem commit. Evidências (Node 24.22.3, bases descartáveis): `smoke-fin-11-12-datas` 16/16 (no código anterior, 6/16: venda das 22h30 de 31/01 caía em fevereiro e a emissão era recusada com 423); regressão dos 23 smokes do `smoke-sqlite.ps1` sem falha e sem 500 inesperado; gerador do L07.1 em 5% de dez/2025 a fev/2026 com `smoke-l071-gabarito` 97/97.
 
 ## Decisões de arquitetura de 20/11/2026
 

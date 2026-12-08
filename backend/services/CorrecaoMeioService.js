@@ -126,7 +126,7 @@ const TRATADORES = {
     );
     const antes = atuais.map((r) => ({ meio: r.meio, centavos: r.valor_centavos }));
     if (atuais.length && mesmaDistribuicao(antes, novos)) throw new AppError('A venda ja esta com esses meios', 409, 'MEIO_SEM_ALTERACAO');
-    await exigirMesAberto(tx, v.data_venda, 'correcao do meio da venda', scope);
+    await exigirMesAberto(tx, v.data_operacao || v.data_venda, 'correcao do meio da venda', scope);
     const modelo = atuais[0] || {};
     await tx.run("DELETE FROM venda_pagamento WHERE venda_id = ? AND tipo = 'recebimento' AND tenant_id = ? AND unit_id = ?", [v.id, scope.tenant_id, scope.unit_id]);
     for (const item of novos) {

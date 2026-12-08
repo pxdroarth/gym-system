@@ -1,3 +1,4 @@
+const { dataLocalISO } = require('../utils/dataLocal');
 const CRITICIDADE = Object.freeze({
   CRITICO: 'critico',
   ALTO: 'alto',
@@ -10,7 +11,7 @@ const DEFAULT_EXAMPLE_LIMIT = 5;
 const BLOCKING_CRITICIDADES = Object.freeze([CRITICIDADE.CRITICO, CRITICIDADE.ALTO]);
 
 function hojeISO() {
-  return new Date().toISOString().slice(0, 10);
+  return dataLocalISO();
 }
 
 function normalizeLimit(value) {
