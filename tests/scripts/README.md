@@ -393,6 +393,16 @@ node tests\scripts\smoke-l04-estorno-baixa-ajuste.js --base-url=http://localhost
 
 Cobre a previsão do modo na fila, as recusas sem gravar (recepção, Filial, sem dizer se o valor continua devido, meio inválido, outro meio sem motivo, mês atual também fechado), o ajuste de uma despesa (baixa original intacta e marcada, ajuste invertido hoje no meio da baixa, vínculo ao pedido, auditoria, lista de contas), a conta estornada protegida (nova solicitação, correção do meio, ajuste derivado, repetição), a receita com valor devido em outro meio (nova conta pendente), a baixa sem meio, os números do mês atual (KPIs, conferência por meio, painel da Rede, com "Estornos e ajustes" fora das receitas e despesas e dentro do saldo), o mês fechado preservado e o mês aberto voltando a pendente como antes.
 
+## `smoke-fin-telas-batem.js` (FIN-01 e FIN-03 · Telas do financeiro coerentes)
+
+Rode em base descartável semeada, com a API sobre ela. No mês corrente da Matriz, registra um pagamento de mensalidade em Pix estornado e devolvido em Pix, uma venda em dinheiro e Pix e duas baixas de conta. O dinheiro que de fato ficou na unidade é R$ 25,00.
+
+```cmd
+node tests\scripts\smoke-fin-telas-batem.js --base-url=http://localhost:3001 --db=backend\academia.sqlite
+```
+
+Exige a mesma variação de R$ 25,00 na conferência por meio do fechamento, nos indicadores do Financeiro (lucro do mês) e no painel da Rede (saldo). Confere também que as receitas automáticas de mensalidade e de venda estão na categoria de receita da própria Rede ("Mensalidades" e "Vendas de produtos"), que nenhum lançamento antigo ficou com categoria de despesa, de outra Rede ou sem categoria, e que cada Rede tem uma única categoria de cada. No código anterior à correção, o smoke falha em 5 pontos (conferência em −R$ 75,00 contra +R$ 25,00 nas outras telas, e receitas em "Aluguel" ou sem categoria).
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.
