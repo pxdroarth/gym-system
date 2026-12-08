@@ -184,7 +184,7 @@ Encontrados ao gerar o ano fictício (ver [l07-1-dados-ficticios.md](l07-1-dados
 
 ### 4.3. Ordem de correção proposta
 
-1. **Imediato (pilha atual):** corrigir FIN-01 na conferência; corrigir FIN-03 (categoria da própria rede); criar o teste "as telas batem entre si", que roda a jornada do piloto e exige o mesmo número na conferência, nos indicadores, no painel da Rede e na soma dos caixas. **Em revisão desde 07/12/2026** na branch `fin-01-03-conferencia-categoria`, com o `smoke-fin-telas-batem`. A FIN-03 também cobria a receita de venda, que usava o id fixo 2 ("Água", de despesa, na base de desenvolvimento).
+1. **Imediato (pilha atual):** corrigir FIN-01 na conferência; corrigir FIN-03 (categoria da própria rede); criar o teste "as telas batem entre si", que roda a jornada do piloto e exige o mesmo número na conferência, nos indicadores, no painel da Rede e na soma dos caixas. **Integrado em 07/12/2026** (`62bf067`, PR #16), com o `smoke-fin-telas-batem`. A FIN-03 também cobria a receita de venda, que usava o id fixo 2 ("Água", de despesa, na base de desenvolvimento).
 2. **Na migração para o PostgreSQL (L13):** livro-razão de movimentos imutáveis em centavos inteiros, com data de caixa e data de competência; todos os relatórios derivados dele; estorno como movimento de saída, nunca como despesa. Resolve FIN-01, FIN-02, FIN-04, FIN-05 e FIN-06. Fazer antes da migração obrigaria a refazer o trabalho.
 3. **Com o plugin de pagamentos (L10 a L12):** FIN-07 (taxa, repasse e parcelamento do cartão).
 4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 depende da decisão do dono.
