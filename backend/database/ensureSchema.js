@@ -1,4 +1,5 @@
 const { runQuery, runGet, runExecute } = require('../dbHelper');
+const { dataLocalDeTimestampUtc } = require('../utils/dataLocal');
 const { USER_ROLES, USER_STATUS } = require('../constants/userRoles');
 const { hashPassword } = require('../utils/passwordHash');
 const { DEFAULT_TENANT, DEFAULT_UNIT, TENANT_STATUS, UNIT_STATUS, USER_SCOPE_STATUS } = require('../constants/scope');
@@ -450,6 +451,23 @@ async function ensureEstornoBaixaAjuste() {
   await addColumnIfMissing('conta_baixa_estorno', 'valor_continua_devido INTEGER');
   await addColumnIfMissing('conta_financeira', 'baixa_estorno_id INTEGER');
   await addColumnIfMissing('conta_financeira', 'baixa_estornada_em TEXT');
+}
+
+// FIN-11 (07/12/2026): data_venda guarda o instante da venda em UTC (como o
+// antigo DEFAULT CURRENT_TIMESTAMP). data_operacao guarda o dia da venda no fuso
+// da academia, e e por ela que conferencia, fechamento e relatorios filtram.
+// Vendas antigas recebem o dia calculado do proprio data_venda. Idempotente.
+async function ensureVendaDataOperacao() {
+  if (!(await tableExists('venda_produto'))) return;
+  await addColumnIfMissing('venda_produto', 'data_operacao TEXT');
+  const pendentes = await runQuery(
+    'SELECT id, data_venda FROM venda_produto WHERE data_operacao IS NULL AND data_venda IS NOT NULL'
+  );
+  for (const venda of pendentes) {
+    const dia = dataLocalDeTimestampUtc(venda.data_venda);
+    if (dia) await runExecute('UPDATE venda_produto SET data_operacao = ? WHERE id = ? AND data_operacao IS NULL', [dia, venda.id]);
+  }
+  await runExecute('CREATE INDEX IF NOT EXISTS idx_venda_produto_data_operacao ON venda_produto (tenant_id, unit_id, data_operacao)');
 }
 
 // FIN-03 (03/12/2026): lancamentos automaticos de mensalidade e de venda
@@ -1427,6 +1445,7 @@ async function ensureSchema() {
   await ensureCorrecaoMeio();
   await ensureEstornoBaixaAjuste();
   await corrigirCategoriaReceitasAutomaticas();
+  await ensureVendaDataOperacao();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

@@ -1,5 +1,6 @@
 const AppError = require('../errors/AppError');
 const { runGet } = require('../dbHelper');
+const { dataLocalISO } = require('../utils/dataLocal');
 const { MENSALIDADE_STATUS } = require('../constants/domainStates');
 const {
   TIPO_COBRANCA,
@@ -19,7 +20,7 @@ function isISODate(value) {
 }
 
 function hojeISO() {
-  return new Date().toISOString().slice(0, 10);
+  return dataLocalISO();
 }
 
 function addDays(dateStr, days) {

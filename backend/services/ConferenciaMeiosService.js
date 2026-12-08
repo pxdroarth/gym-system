@@ -41,7 +41,7 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
        FROM venda_pagamento p
        JOIN venda_produto vp ON vp.id = p.venda_id AND vp.tenant_id = p.tenant_id AND vp.unit_id = p.unit_id
        WHERE vp.deleted_at IS NULL AND vp.tenant_id = ? AND vp.unit_id = ?
-         AND DATE(vp.data_venda) BETWEEN DATE(?) AND DATE(?)
+         AND COALESCE(vp.data_operacao, DATE(vp.data_venda)) BETWEEN DATE(?) AND DATE(?)
        GROUP BY p.meio`,
       [...escopo, inicio, fim]
     ),
@@ -77,7 +77,7 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
       `SELECT COUNT(*) AS quantidade, COALESCE(SUM(${centavosSql('vp.valor_total')}), 0) AS centavos
        FROM venda_produto vp
        WHERE vp.deleted_at IS NULL AND vp.tenant_id = ? AND vp.unit_id = ?
-         AND DATE(vp.data_venda) BETWEEN DATE(?) AND DATE(?)
+         AND COALESCE(vp.data_operacao, DATE(vp.data_venda)) BETWEEN DATE(?) AND DATE(?)
          AND NOT EXISTS (SELECT 1 FROM venda_pagamento p WHERE p.venda_id = vp.id AND p.tipo = 'recebimento')`,
       [...escopo, inicio, fim]
     ),

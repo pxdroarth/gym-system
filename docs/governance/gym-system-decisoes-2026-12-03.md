@@ -173,14 +173,14 @@ Diagnóstico feito na `main` em `a995a01`. O dono revisou os itens e confirmou q
 | FIN-09 | **Contas a pagar básicas.** | Sem fornecedor, parcelas, recorrência (aluguel lançado à mão todo mês), anexo de comprovante e relatório de vencidas por faixa de atraso. |
 | FIN-10 | **Atraso sem encargos.** | A tolerância zero bloqueia a entrada, mas não há multa nem juros. Decisão de negócio pendente do dono: cobrar ou não encargos por atraso. |
 
-### 4.2.1. Achados do L07.1 (07/12/2026, diagnóstico do Claude, a validar pelo dono)
+### 4.2.1. Achados do L07.1 (07/12/2026, diagnóstico do Claude; regras decididas pelo dono no mesmo dia)
 
 Encontrados ao gerar o ano fictício (ver [l07-1-dados-ficticios.md](l07-1-dados-ficticios.md)).
 
-| ID | Lacuna | Evidência | Efeito | Decisão pendente |
+| ID | Lacuna | Evidência | Efeito | Decisão |
 | --- | --- | --- | --- | --- |
-| FIN-11 | O "hoje" do negócio é calculado em UTC em vários pontos, e não no horário da academia. | `VendaService.js` (data da venda), `CoberturaService`, `ConsistencyDiagnosticService`, `MensalidadeService.js:162`, `ReversaoControladaService.js:97` e `:389`, `VinculoService`, `routes/alunos.js:358` | Depois das 21h (horário de Brasília), a operação cai no dia seguinte; no último dia do mês, cai no mês seguinte e pode ir para um período já fechado ou ficar fora da conferência do caixa do dia. | Adotar `dataLocal.dataLocalISO()` (fuso da unidade) em todos os pontos. |
-| FIN-12 | Cobrança do ciclo seguinte recusada quando o vencimento proposto cai em mês fechado. | `POST /mensalidades/padrao` responde `423 PERIODO_FECHADO`; 2 casos no ano gerado (gabarito, `achados.cobranca_bloqueada_mes_fechado`) | Aluno que quita com atraso depois do fechamento fica sem a cobrança seguinte, e a recepção não tem como emitir. | Regra: emitir com vencimento no primeiro dia aberto, permitir a emissão em mês fechado como lançamento do mês atual, ou exigir reabertura. |
+| FIN-11 | O "hoje" do negócio é calculado em UTC em vários pontos, e não no horário da academia. | `VendaService.js` (data da venda), `CoberturaService`, `ConsistencyDiagnosticService`, `MensalidadeService.js:162`, `ReversaoControladaService.js:97` e `:389`, `VinculoService`, `routes/alunos.js:358` | Depois das 21h (horário de Brasília), a operação cai no dia seguinte; no último dia do mês, cai no mês seguinte e pode ir para um período já fechado ou ficar fora da conferência do caixa do dia. | **Decidido pelo dono (07/12/2026):** usar o fuso da academia em todos os pontos. |
+| FIN-12 | Cobrança do ciclo seguinte recusada quando o vencimento proposto cai em mês fechado. | `POST /mensalidades/padrao` responde `423 PERIODO_FECHADO`; 2 casos no ano gerado (gabarito, `achados.cobranca_bloqueada_mes_fechado`) | Aluno que quita com atraso depois do fechamento fica sem a cobrança seguinte, e a recepção não tem como emitir. | **Decidido pelo dono (07/12/2026):** vencer no primeiro dia do primeiro mês aberto, sem mudar o ciclo nem o dia de vencimento do aluno. |
 
 ### 4.3. Ordem de correção proposta
 
@@ -188,4 +188,4 @@ Encontrados ao gerar o ano fictício (ver [l07-1-dados-ficticios.md](l07-1-dados
 2. **Na migração para o PostgreSQL (L13):** livro-razão de movimentos imutáveis em centavos inteiros, com data de caixa e data de competência; todos os relatórios derivados dele; estorno como movimento de saída, nunca como despesa. Resolve FIN-01, FIN-02, FIN-04, FIN-05 e FIN-06. Fazer antes da migração obrigaria a refazer o trabalho.
 3. **Com o plugin de pagamentos (L10 a L12):** FIN-07 (taxa, repasse e parcelamento do cartão).
 4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 depende da decisão do dono.
-5. **Antes do piloto:** FIN-11 e FIN-12, conforme a decisão do dono.
+5. **Antes do piloto:** FIN-11 e FIN-12. **Em revisão desde 07/12/2026**, com o `smoke-fin-11-12-datas`.

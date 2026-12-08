@@ -403,6 +403,19 @@ node tests\scripts\smoke-fin-telas-batem.js --base-url=http://localhost:3001 --d
 
 Exige a mesma variação de R$ 25,00 na conferência por meio do fechamento, nos indicadores do Financeiro (lucro do mês) e no painel da Rede (saldo). Confere também que as receitas automáticas de mensalidade e de venda estão na categoria de receita da própria Rede ("Mensalidades" e "Vendas de produtos"), que nenhum lançamento antigo ficou com categoria de despesa, de outra Rede ou sem categoria, e que cada Rede tem uma única categoria de cada. No código anterior à correção, o smoke falha em 5 pontos (conferência em −R$ 75,00 contra +R$ 25,00 nas outras telas, e receitas em "Aluguel" ou sem categoria).
 
+## `smoke-fin-11-12-datas.js` (FIN-11 e FIN-12 · Dia no fuso da academia e vencimento em mês fechado)
+
+Rode em base descartável semeada, **sem** a API no ar: o smoke sobe a própria API (porta 3391, ou `--porta=`) com o relógio do Node simulado em janeiro e fevereiro de 2027, fora das datas do seed.
+
+```cmd
+node tests\scripts\smoke-fin-11-12-datas.js
+```
+
+- **FIN-11:** uma venda às 22h30 de 31/01/2027, no horário da academia (01/02 em UTC), fica com `data_operacao` 31/01, aparece no filtro de vendas do dia 31, entra na conferência de janeiro e não na de fevereiro, soma nos indicadores de janeiro e fecha o caixa do turno sem diferença. O `data_venda` continua guardando o instante em UTC.
+- **FIN-12:** aluno com vencimento no dia 25 quita a primeira cobrança em janeiro. Em 03/02, com janeiro fechado, a cobrança do ciclo 25/01 a 24/02 é emitida com vencimento em 01/02 (primeiro dia aberto); a prévia informa `vencimento_original` 25/01, e o ciclo e o dia de vencimento do aluno não mudam. Com o mês aberto, nada é ajustado.
+
+No código anterior à correção, o smoke falha em 10 dos 16 pontos (a venda vai para fevereiro e a emissão é recusada com `423 PERIODO_FECHADO`). No `smoke-sqlite.ps1` roda por último, porque fecha janeiro de 2027 na base.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.

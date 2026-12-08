@@ -2,6 +2,7 @@ const { runQuery, runGet, runExecute, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
 const FechamentoMensalService = require('./FechamentoMensalService');
+const { dataLocalISO } = require('../utils/dataLocal');
 const { VINCULO_STATUS } = require('../constants/domainStates');
 
 function clientOrDefault(client) {
@@ -103,7 +104,7 @@ async function criarVinculo(payload = {}, actor, scope = null) {
   }
 
   return runTransaction(async (tx) => {
-    await FechamentoMensalService.assertPeriodoEditavelPorData(new Date().toISOString().slice(0, 10), 'alteracao de vinculo', tx, scope);
+    await FechamentoMensalService.assertPeriodoEditavelPorData(dataLocalISO(), 'alteracao de vinculo', tx, scope);
 
     const aluno = scope?.tenant_id && scope?.unit_id
       ? await tx.get('SELECT * FROM aluno WHERE id = ? AND tenant_id = ? AND unit_id = ?', [alunoId, scope.tenant_id, scope.unit_id])
@@ -208,7 +209,7 @@ async function encerrarVinculo(id, actor, scope = null) {
   if (!vinculoId) throw new AppError('ID invalido', 400, 'VINCULO_ID_INVALIDO');
 
   return runTransaction(async (tx) => {
-    await FechamentoMensalService.assertPeriodoEditavelPorData(new Date().toISOString().slice(0, 10), 'alteracao de vinculo', tx, scope);
+    await FechamentoMensalService.assertPeriodoEditavelPorData(dataLocalISO(), 'alteracao de vinculo', tx, scope);
 
     const before = scope?.tenant_id && scope?.unit_id
       ? await tx.get('SELECT * FROM plano_associado WHERE id = ? AND tenant_id = ? AND unit_id = ?', [vinculoId, scope.tenant_id, scope.unit_id])

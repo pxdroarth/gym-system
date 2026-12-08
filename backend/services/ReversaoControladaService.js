@@ -2,6 +2,7 @@ const { runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
 const FechamentoMensalService = require('./FechamentoMensalService');
+const { dataLocalISO } = require('../utils/dataLocal');
 const { MENSALIDADE_STATUS } = require('../constants/domainStates');
 const { PERMISSIONS, roleHasPermission } = require('../constants/userRoles');
 
@@ -94,7 +95,7 @@ async function criarLancamentoInverso(tx, { reversao, lancamento, descricao, dat
       descricao,
       tipoInverso(lancamento.tipo),
       Number(lancamento.valor || 0),
-      dataLancamento || new Date().toISOString().slice(0, 10),
+      dataLancamento || dataLocalISO(),
       'pago',
       categoria,
       `Reversao controlada de ${lancamento.origem || 'conta'} ${lancamento.origem_id || lancamento.id}`,
@@ -213,7 +214,7 @@ async function reverterVenda(vendaId, payload = {}, actor, scope = null) {
     if (!venda || venda.deleted_at) throw new AppError('Venda nao encontrada', 404, 'VENDA_NAO_ENCONTRADA');
     if (venda.reversao_controlada_id) throw new AppError('Venda ja possui reversao controlada', 409, 'VENDA_JA_REVERTIDA');
 
-    await FechamentoMensalService.assertPeriodoEditavelPorData(venda.data_venda, 'reversao de venda', tx, scope);
+    await FechamentoMensalService.assertPeriodoEditavelPorData(venda.data_operacao || venda.data_venda, 'reversao de venda', tx, scope);
 
     const produtoAntes = venda.produto_id
       ? (scope?.tenant_id && scope?.unit_id
@@ -386,7 +387,7 @@ async function estornarPagamento(pagamentoId, payload = {}, actor, scope = null)
 
     // Fechamento: o periodo do pagamento original e o periodo de hoje (data
     // do lancamento inverso) precisam estar abertos.
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = dataLocalISO();
     await FechamentoMensalService.assertPeriodoEditavelPorData(pagamento.data_pagamento || hoje, 'estorno de pagamento', tx, scope);
     await FechamentoMensalService.assertPeriodoEditavelPorData(hoje, 'estorno de pagamento', tx, scope);
 

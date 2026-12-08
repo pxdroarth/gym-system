@@ -1,59 +1,51 @@
 // backend/routes/helpers/periodoHelper.js
+//
+// FIN-11: o "hoje" vem do fuso da academia (dataLocal), e as contas de
+// calendario usam Date.UTC, para o resultado nao depender do fuso do servidor.
+const { dataLocalISO } = require('../../utils/dataLocal');
 
-function obterIntervaloPorPeriodo(periodo, data_inicio, data_fim) {
-  const hoje = new Date();
-  let dataInicio, dataFim;
+function iso(ano, mes0, dia) {
+  return new Date(Date.UTC(ano, mes0, dia)).toISOString().slice(0, 10);
+}
+
+function dataValida(valor) {
+  const texto = String(valor || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+  const [a, m, d] = texto.split('-').map(Number);
+  return iso(a, m - 1, d) === texto ? texto : null;
+}
+
+function obterIntervaloPorPeriodo(periodo, data_inicio, data_fim, hojeISO = dataLocalISO()) {
+  const [ano, mes, dia] = hojeISO.split('-').map(Number);
+  const m0 = mes - 1;
+  const fimDoMes = iso(ano, m0 + 1, 0);
 
   switch (periodo) {
     case 'diario':
-      dataInicio = dataFim = hoje;
-      break;
+      return { dataInicio: hojeISO, dataFim: hojeISO };
     case 'semanal': {
-      const diaSemana = hoje.getDay();
-      dataInicio = new Date(hoje);
-      dataInicio.setDate(hoje.getDate() - diaSemana);
-      dataFim = new Date(hoje);
-      dataFim.setDate(hoje.getDate() + (6 - diaSemana));
-      break;
+      const diaSemana = new Date(Date.UTC(ano, m0, dia)).getUTCDay();
+      return { dataInicio: iso(ano, m0, dia - diaSemana), dataFim: iso(ano, m0, dia + (6 - diaSemana)) };
+    }
+    case 'trimestre':
+      return { dataInicio: iso(ano, m0 - 2, 1), dataFim: fimDoMes };
+    case 'semestre':
+      return { dataInicio: iso(ano, m0 - 5, 1), dataFim: fimDoMes };
+    case 'anual':
+      return { dataInicio: iso(ano, 0, 1), dataFim: iso(ano, 11, 31) };
+    case 'personalizado':
+    case 'intervalo_datas': {
+      // Recebe do frontend (YYYY-MM-DD); sem as duas datas, usa o mes atual.
+      const inicio = dataValida(data_inicio);
+      const fim = dataValida(data_fim);
+      if (inicio && fim) return { dataInicio: inicio, dataFim: fim };
+      return { dataInicio: iso(ano, m0, 1), dataFim: fimDoMes };
     }
     case 'mensal':
     case 'mes_atual':
     default:
-      dataInicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-      dataFim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-      break;
-    case 'trimestre':
-      dataInicio = new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1);
-      dataFim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-      break;
-    case 'semestre':
-      dataInicio = new Date(hoje.getFullYear(), hoje.getMonth() - 5, 1);
-      dataFim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-      break;
-    case 'anual':
-      dataInicio = new Date(hoje.getFullYear(), 0, 1);
-      dataFim = new Date(hoje.getFullYear(), 11, 31);
-      break;
-    case 'personalizado':
-    case 'intervalo_datas':
-      // Recebe do frontend (YYYY-MM-DD)
-      if (!data_inicio || !data_fim) {
-        dataInicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-        dataFim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-        break;
-      }
-      dataInicio = new Date(data_inicio);
-      dataFim = new Date(data_fim);
-      break;
+      return { dataInicio: iso(ano, m0, 1), dataFim: fimDoMes };
   }
-
-  // Converte para yyyy-MM-dd
-  const format = (date) => date.toISOString().split('T')[0];
-
-  return {
-    dataInicio: format(dataInicio),
-    dataFim: format(dataFim)
-  };
 }
 
 module.exports = { obterIntervaloPorPeriodo };

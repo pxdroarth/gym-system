@@ -1,6 +1,7 @@
 const { runQuery, runGet, runExecute, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const FechamentoMensalService = require('./FechamentoMensalService');
+const { dataLocalISO } = require('../utils/dataLocal');
 
 function clientOrDefault(client) {
   return client || { all: runQuery, get: runGet, run: runExecute };
@@ -268,7 +269,7 @@ async function sincronizarLancamentosVendas(scope, client = null, summary = crea
   );
   for (const v of vendas) {
     summary.vendasProcessadas += 1;
-    const dataLancamento = v.data_venda || new Date().toISOString().slice(0, 10);
+    const dataLancamento = v.data_operacao || v.data_venda || dataLocalISO();
     const canSync = await isPeriodoEditavel(
       dataLancamento,
       'sincronizacao financeira de venda',
