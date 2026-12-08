@@ -55,16 +55,40 @@ async function categoriaDaRede(planoContasId, tenantId, client = null, tipo = nu
   return row ? row.id : null;
 }
 
+// FIN-03 (03/12/2026): receitas automaticas ficam na categoria de receita da
+// propria Rede. Antes, mensalidades e vendas apontavam para os ids fixos 1 e 2
+// do plano de contas (na base de desenvolvimento, "Aluguel" e "Agua", ambas de
+// despesa, e de uma unica Rede). Sem a categoria na Rede, ela e criada.
+const CATEGORIA_PADRAO_POR_ORIGEM = Object.freeze({
+  mensalidade: 'Mensalidades',
+  pagamento_mensalidade: 'Mensalidades',
+  venda_produto: 'Vendas de produtos',
+});
+
+async function categoriaPadraoDaRede(nome, tenantId, client = null) {
+  if (!nome || !tenantId) return null;
+  const db = clientOrDefault(client);
+  const existente = await db.get(
+    "SELECT id FROM plano_contas WHERE tenant_id = ? AND tipo = 'receita' AND nome = ? ORDER BY id LIMIT 1",
+    [tenantId, nome]
+  );
+  if (existente) return existente.id;
+  const r = await db.run(
+    `INSERT INTO plano_contas (nome, tipo, descricao, tenant_id)
+     VALUES (?, 'receita', ?, ?)`,
+    [nome, `Categoria criada pelo sistema para as receitas de ${nome.toLowerCase()}`, tenantId]
+  );
+  return r.lastID;
+}
+
 async function upsertLancamentoFinanceiro(lancamento, client = null) {
   const db = clientOrDefault(client);
+  const padrao = CATEGORIA_PADRAO_POR_ORIGEM[lancamento.origem];
   lancamento = {
     ...lancamento,
-    plano_contas_id: await categoriaDaRede(
-      lancamento.plano_contas_id,
-      lancamento.tenant_id,
-      db,
-      lancamento.origem === 'venda_produto' ? lancamento.tipo : null
-    ),
+    plano_contas_id: padrao && lancamento.tipo === 'receita'
+      ? await categoriaPadraoDaRede(padrao, lancamento.tenant_id, db)
+      : await categoriaDaRede(lancamento.plano_contas_id, lancamento.tenant_id, db, null),
   };
   const hasScope = Boolean(lancamento.tenant_id && lancamento.unit_id);
   const existente = hasScope
@@ -147,7 +171,6 @@ async function reconciliarLancamentoAgregadoMensalidade(m, client = null, { oper
   const base = {
     descricao: `Mensalidade ${m.id}`,
     tipo: 'receita',
-    plano_contas_id: 1,
     origem: 'mensalidade',
     origem_id: m.id,
     tenant_id: m.tenant_id,
@@ -263,7 +286,6 @@ async function sincronizarLancamentosVendas(scope, client = null, summary = crea
       valor: Number(v.valor_total || (Number(v.quantidade || 0) * Number(v.preco_unitario || 0))),
       data_lancamento: dataLancamento,
       status: 'pago',
-      plano_contas_id: 2,
       origem: 'venda_produto',
       origem_id: v.id,
       tenant_id: v.tenant_id,
@@ -284,7 +306,9 @@ async function sincronizarFinanceiro(scope, client = null) {
 }
 
 module.exports = {
+  CATEGORIA_PADRAO_POR_ORIGEM,
   categoriaDaRede,
+  categoriaPadraoDaRede,
   upsertLancamentoFinanceiro,
   reconciliarLancamentoAgregadoMensalidade,
   sincronizarFinanceiro,

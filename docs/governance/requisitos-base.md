@@ -561,7 +561,7 @@ Decisões de 20/11 e 26/11/2026 (sublote C). Vale para contas manuais; lançamen
 
 Decisão 6 de 16/11/2026 e decisões de 27/11/2026 (sublote D).
 
-- **Conferência.** Para cada meio (dinheiro, Pix, cartão de crédito e de débito, transferência, boleto), o mês mostra o que entrou e saiu: vendas (recebimentos e devoluções, pela data da venda), mensalidades (pagamentos não estornados, pela data do pagamento; devoluções de estorno, pela data do estorno) e contas manuais (baixas a receber e a pagar, pela data da baixa). O que entrou sem meio registrado aparece à parte, sem meio atribuído.
+- **Conferência.** Para cada meio (dinheiro, Pix, cartão de crédito e de débito, transferência, boleto), o mês mostra o que entrou e saiu: vendas (recebimentos e devoluções, pela data da venda), mensalidades (todos os pagamentos, inclusive os estornados, pela data do pagamento, porque o dinheiro entrou; as devoluções de estorno saem pela data do estorno — correção FIN-01 de 07/12/2026) e contas manuais (baixas a receber e a pagar, pela data da baixa). O que entrou sem meio registrado aparece à parte, sem meio atribuído.
 - **Divergências.** Mensalidade paga sem lançamento, venda sem entrada, lançamento sem origem e venda de produto inexistente. Com divergência, o mês não fecha.
 - **Ressalva.** Dono ou admin pode fechar com ressalva, informando motivo, evidência, valor opcional e um responsável pelo acompanhamento com acesso ao Financeiro. A ressalva, as divergências e a conferência do momento ficam gravadas no fechamento e na auditoria. As diferenças de caixa do turno entram nessa regra no sublote E.
 - **Reabertura.** Só o dono reabre, com motivo e auditoria.
@@ -587,6 +587,14 @@ Decisão 6 de 16/11/2026, decisão 3 de 27/11/2026 e decisões de 28/11/2026 (su
 - **Caixa.** Se o registro está num caixa encerrado, o caixa é recalculado: o resultado anterior fica no histórico do caixa; se a diferença zera, o caixa sai das pendências do fechamento; a conferência existente é mantida, com a nota do recálculo.
 - **Registro.** Cada correção grava antes, depois, motivo, evidência, caixas recalculados e quem corrigiu, além da auditoria.
 - **Validação:** `tests/scripts/smoke-l04-correcao-meio.js` e `tests/e2e/playwright/correcao-meio.spec.js`.
+
+### FIN-01 e FIN-03 — Telas do financeiro coerentes e categoria das receitas automáticas
+
+Lacunas FIN-01 e FIN-03 do diagnóstico do financeiro de 03/12/2026, confirmadas pelo dono; correção decidida em 07/12/2026.
+
+- **FIN-01.** Na conferência por meio do fechamento, o pagamento estornado continua na entrada (o dinheiro entrou) e a devolução sai na data do estorno. Antes o estorno era descontado duas vezes. A conferência, os indicadores do Financeiro e o painel da Rede mostram a mesma variação para a mesma operação. Nos indicadores, o estorno de pagamento ou de venda segue como contrapartida em despesas, conforme a decisão do sublote G; a separação definitiva fica para o livro-razão do L13 (FIN-05).
+- **FIN-03.** As receitas automáticas vão para a categoria de receita da própria Rede: "Mensalidades" (mensalidades e pagamentos) e "Vendas de produtos" (vendas), criadas pelo sistema quando faltarem. Antes usavam os ids fixos 1 e 2 do plano de contas, de uma única Rede e de despesa ("Aluguel" e "Água" na base de desenvolvimento). Ao iniciar, a API corrige a categoria dos lançamentos antigos; valor, data e situação não mudam.
+- **Validação:** `tests/scripts/smoke-fin-telas-batem.js`, `tests/scripts/smoke-l04-fechamento.js`, `tests/scripts/smoke-l04-integridade.js` e `tests/e2e/playwright/jornada-piloto.spec.js`.
 
 ### L04 — Estorno de baixa em mês fechado
 

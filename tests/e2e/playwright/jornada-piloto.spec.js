@@ -227,6 +227,8 @@ test.describe('Jornada do piloto de uma unidade', () => {
         const din = conf.conferencia.meios.find((m) => m.meio === 'dinheiro');
         const dinAntes = confAntes.meios.find((m) => m.meio === 'dinheiro');
         expect(centavos(pix.vendas_entrada) - centavos(pixAntes.vendas_entrada), 'venda em Pix').toBe(3000);
+        // FIN-01: o pagamento estornado continua na entrada; a devolução é a saída.
+        expect(centavos(pix.mensalidades_entrada) - centavos(pixAntes.mensalidades_entrada), 'pagamento em Pix, mesmo estornado').toBe(centavos(valorPlano));
         expect(centavos(pix.mensalidades_saida) - centavos(pixAntes.mensalidades_saida), 'devolução em Pix').toBe(centavos(valorPlano));
         expect(centavos(din.vendas_entrada) - centavos(dinAntes.vendas_entrada), 'venda em dinheiro').toBe(2000);
         const daJornada = conf.inconsistencias.filter((i) => JSON.stringify(i).includes(String(alunoId)) || JSON.stringify(i).includes(nome));

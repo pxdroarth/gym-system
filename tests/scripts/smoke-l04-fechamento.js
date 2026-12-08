@@ -97,7 +97,8 @@ const cent = (v) => Math.round(Number(v || 0) * 100);
   r = await situacao();
   const depois = r.j.analise.conferencia;
   const delta = (m, campo) => cent(meio(depois, m)[campo]) - cent(meio(antes, m)[campo]);
-  check('Pix: pagamento estornado nao conta como entrada; despesa de R$ 25 sai', delta('pix', 'mensalidades_entrada') === 0 && delta('pix', 'contas_saida') === 2500, [delta('pix', 'mensalidades_entrada'), delta('pix', 'contas_saida')]);
+  // FIN-01: o pagamento estornado continua na entrada (o dinheiro entrou); a devolucao e a saida.
+  check('Pix: pagamento estornado continua na entrada (R$ 30); despesa de R$ 25 sai', delta('pix', 'mensalidades_entrada') === 3000 && delta('pix', 'contas_saida') === 2500, [delta('pix', 'mensalidades_entrada'), delta('pix', 'contas_saida')]);
   check('Debito: R$ 20 de mensalidade', delta('cartao_debito', 'mensalidades_entrada') === 2000);
   check('Dinheiro: R$ 15 de venda entram e R$ 30 de devolucao saem', delta('dinheiro', 'vendas_entrada') === 1500 && delta('dinheiro', 'mensalidades_saida') === 3000, [delta('dinheiro', 'vendas_entrada'), delta('dinheiro', 'mensalidades_saida')]);
   check('Transferencia: R$ 40 de conta a receber', delta('transferencia', 'contas_entrada') === 4000);

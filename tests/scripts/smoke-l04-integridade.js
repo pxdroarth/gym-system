@@ -164,10 +164,16 @@ async function main() {
   check('recepcao registra venda cujo corpo da resposta sera descartado', antesPerda.status, 201);
   await antesPerda.body.cancel();
   const depois = await estado();
-  check('uma venda, uma baixa, uma receita sem categoria de despesa e uma auditoria', depois, {
+  // FIN-03 (03/12/2026): a receita da venda vai para a categoria de receita
+  // "Vendas de produtos" da propria Rede, nunca para um id fixo do plano de contas.
+  const [catVendas] = await all(
+    "SELECT id FROM plano_contas WHERE tenant_id = ? AND tipo = 'receita' AND nome = 'Vendas de produtos'", [matriz.tenant_id]
+  );
+  check('categoria "Vendas de produtos" da rede existe', Boolean(catVendas?.id), true);
+  check('uma venda, uma baixa, uma receita na categoria de vendas da rede e uma auditoria', depois, {
     estoque: 0,
     vendas: [{ id: depois.vendas[0]?.id }],
-    receitas: [{ tipo: 'receita', valor: 75, status: 'pago', plano_contas_id: null, tenant_id: matriz.tenant_id, unit_id: matriz.id }],
+    receitas: [{ tipo: 'receita', valor: 75, status: 'pago', plano_contas_id: catVendas.id, tenant_id: matriz.tenant_id, unit_id: matriz.id }],
     auditorias: 1,
   });
 
@@ -195,18 +201,18 @@ async function main() {
     check('chave concorrente cria uma venda', respostas.map((r) => r.status).sort(), [200, 201]);
     check('chave concorrente devolve a mesma venda', respostas[0].json.id, respostas[1].json.id);
     let atual = await estado();
-    check('categoria de receita de outra rede descartada e sem baixa duplicada',
-      [atual.estoque, atual.vendas.length, atual.receitas.map((r) => r.plano_contas_id), atual.auditorias], [3, 2, [null, null], 2]);
+    check('categoria 2 de receita de outra rede nao e usada e sem baixa duplicada',
+      [atual.estoque, atual.vendas.length, atual.receitas.map((r) => r.plano_contas_id), atual.auditorias], [3, 2, [catVendas.id, catVendas.id], 2]);
 
     await run("UPDATE plano_contas SET tenant_id = ? WHERE id = 2", [matriz.tenant_id]);
     check('venda com categoria compativel da rede', (await request('POST', rotaVendas, { ...concorrente, key: randomUUID() })).status, 201);
     atual = await estado();
-    check('categoria compativel atribuida', atual.receitas.map((r) => r.plano_contas_id), [null, null, 2]);
+    check('mesmo com a categoria 2 de receita da rede, a venda usa "Vendas de produtos"', atual.receitas.map((r) => r.plano_contas_id), [catVendas.id, catVendas.id, catVendas.id]);
   } finally {
     await run('UPDATE plano_contas SET tipo = ?, tenant_id = ? WHERE id = 2', [categoria.tipo, categoria.tenant_id]);
   }
   check('sincronizacao financeira da unidade', (await request('POST', '/dashboard/financeiro/sincronizar', naMatriz)).status, 200);
-  check('sincronizacao tambem descarta categoria de despesa', (await estado()).receitas.map((r) => r.plano_contas_id), [null, null, null]);
+  check('sincronizacao mantem a categoria de vendas da rede', (await estado()).receitas.map((r) => r.plano_contas_id), [catVendas.id, catVendas.id, catVendas.id]);
   console.log(`[smoke-l04-integridade] ${total}/${total} verificacoes OK`);
 }
 

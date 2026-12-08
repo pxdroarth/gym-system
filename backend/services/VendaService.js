@@ -71,7 +71,13 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
     VendaPagamentoService.exigirQuitacao(totalCentavos, pagamentos);
     const precoUnit = deCentavos(precoCentavos);
 
-    const dataVenda = new Date().toISOString().slice(0, 10);
+    // data_venda passa a ser gravada pela aplicacao, no mesmo formato UTC do
+    // antigo DEFAULT CURRENT_TIMESTAMP, para seguir o relogio de negocio (L07.1).
+    // A data do dia continua em UTC: ver FIN-11 (vendas entre 21h e meia-noite
+    // no horario da academia caem no dia seguinte).
+    const agoraVenda = new Date();
+    const dataVenda = agoraVenda.toISOString().slice(0, 10);
+    const dataHoraVenda = agoraVenda.toISOString().replace('T', ' ').slice(0, 19);
     await FechamentoMensalService.assertPeriodoEditavelPorData(dataVenda, 'venda de produto', tx, scope);
     // L04 sublote E: venda vinculada ao caixa aberto de quem vende.
     const caixaId = await require('./CaixaService').caixaParaRecebimento(tx, actor, scope);
@@ -79,9 +85,9 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
     const valorTotal = deCentavos(totalCentavos);
     const venda = await tx.run(
       `INSERT INTO venda_produto (produto_id, produto_nome, quantidade, preco_unitario, valor_total, tenant_id, unit_id,
-                                 chave_idempotencia, idempotencia_payload)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [produtoId, produto.nome, qtd, precoUnit, valorTotal, tenant_id, unit_id, chave, dadosRequisicao]
+                                 chave_idempotencia, idempotencia_payload, data_venda)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [produtoId, produto.nome, qtd, precoUnit, valorTotal, tenant_id, unit_id, chave, dadosRequisicao, dataHoraVenda]
     );
 
     await tx.run(
@@ -99,7 +105,6 @@ async function registrarVenda(payload = {}, actor, scope = null, chave = null) {
       valor: valorTotal,
       data_lancamento: dataVenda,
       status: 'pago',
-      plano_contas_id: 2,
       origem: 'venda_produto',
       origem_id: venda.lastID,
       tenant_id,

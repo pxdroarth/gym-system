@@ -802,7 +802,6 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
     valor,
     data_lancamento: dataPagamentoFinal,
     status: 'pago',
-    plano_contas_id: 1,
     origem: 'pagamento_mensalidade',
     origem_id: pagamentoId,
     tenant_id: tenantFinal,

@@ -56,6 +56,8 @@ pnpm-debug.log*
 backend/*.sqlite
 backend/*.sqlite-shm
 backend/*.sqlite-wal
+# L07.1: gabarito gerado junto com a base ficticia
+backend/*.gabarito.json
 
 # =========================
 # Sistema operacional / editor

@@ -4,8 +4,13 @@
 // periodo, a partir dos registros que guardam o meio:
 // - vendas: recebimentos e devolucoes (venda_pagamento), pela data da venda,
 //   como na conferencia do caixa de vendas;
-// - mensalidades: pagamentos nao estornados pela data do pagamento e
-//   devolucoes de estorno pela data operacional do estorno;
+// - mensalidades: todos os pagamentos pela data do pagamento (entrada) e as
+//   devolucoes de estorno pela data operacional do estorno (saida). FIN-01
+//   (03/12/2026): o pagamento estornado continua na entrada, porque o dinheiro
+//   entrou; a devolucao e a saida. Antes ele saia da entrada e a devolucao
+//   tambem era subtraida, contando o estorno duas vezes. Assim a conferencia
+//   bate com a soma dos caixas e um estorno posterior nao altera a entrada de
+//   um mes ja conferido;
 // - contas manuais: baixas de contas a receber (entrada) e a pagar (saida)
 //   pela data da baixa.
 // - estornos e ajustes (sublote G): ajustes de estorno de baixa lancados no
@@ -43,7 +48,7 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
     db.all(
       `SELECT p.forma_pagamento AS meio, SUM(${centavosSql('p.valor_pago')}) AS entrada
        FROM pagamento p
-       WHERE p.tenant_id = ? AND p.unit_id = ? AND p.estornado_em IS NULL AND p.forma_pagamento IS NOT NULL
+       WHERE p.tenant_id = ? AND p.unit_id = ? AND p.forma_pagamento IS NOT NULL
          AND DATE(p.data_pagamento) BETWEEN DATE(?) AND DATE(?)
        GROUP BY p.forma_pagamento`,
       [...escopo, inicio, fim]
@@ -79,7 +84,7 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
     db.get(
       `SELECT COUNT(*) AS quantidade, COALESCE(SUM(${centavosSql('valor_pago')}), 0) AS centavos
        FROM pagamento
-       WHERE tenant_id = ? AND unit_id = ? AND estornado_em IS NULL AND forma_pagamento IS NULL
+       WHERE tenant_id = ? AND unit_id = ? AND forma_pagamento IS NULL
          AND DATE(data_pagamento) BETWEEN DATE(?) AND DATE(?)`,
       [...escopo, inicio, fim]
     ),

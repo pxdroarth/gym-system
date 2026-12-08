@@ -452,6 +452,56 @@ async function ensureEstornoBaixaAjuste() {
   await addColumnIfMissing('conta_financeira', 'baixa_estornada_em TEXT');
 }
 
+// FIN-03 (03/12/2026): lancamentos automaticos de mensalidade e de venda
+// gravados com categoria de outra Rede, de despesa ou sem categoria passam para
+// a categoria de receita da propria Rede ("Mensalidades" ou "Vendas de
+// produtos", criada se faltar). Muda so a categoria; valor, data e status ficam.
+// Idempotente: depois da primeira execucao nao encontra mais nada a corrigir.
+async function corrigirCategoriaReceitasAutomaticas() {
+  if (!(await tableExists('plano_contas')) || !(await tableExists('conta_financeira'))) return;
+  if (!(await columnExists('plano_contas', 'tenant_id'))) return;
+  const grupos = [
+    ['Mensalidades', ['mensalidade', 'pagamento_mensalidade']],
+    ['Vendas de produtos', ['venda_produto']],
+  ];
+  for (const [nome, origens] of grupos) {
+    const marcas = origens.map(() => '?').join(', ');
+    const redes = await runQuery(
+      `SELECT DISTINCT cf.tenant_id
+       FROM conta_financeira cf
+       WHERE cf.tenant_id IS NOT NULL AND cf.tipo = 'receita' AND cf.origem IN (${marcas})
+         AND NOT EXISTS (
+           SELECT 1 FROM plano_contas pc
+           WHERE pc.id = cf.plano_contas_id AND pc.tenant_id = cf.tenant_id AND pc.tipo = 'receita'
+         )`,
+      origens
+    );
+    for (const { tenant_id: tenantId } of redes) {
+      let categoria = await runGet(
+        "SELECT id FROM plano_contas WHERE tenant_id = ? AND tipo = 'receita' AND nome = ? ORDER BY id LIMIT 1",
+        [tenantId, nome]
+      );
+      if (!categoria) {
+        const r = await runExecute(
+          "INSERT INTO plano_contas (nome, tipo, descricao, tenant_id) VALUES (?, 'receita', ?, ?)",
+          [nome, `Categoria criada pelo sistema para as receitas de ${nome.toLowerCase()}`, tenantId]
+        );
+        categoria = { id: r.lastID };
+      }
+      await runExecute(
+        `UPDATE conta_financeira
+         SET plano_contas_id = ?
+         WHERE tenant_id = ? AND tipo = 'receita' AND origem IN (${marcas})
+           AND NOT EXISTS (
+             SELECT 1 FROM plano_contas pc
+             WHERE pc.id = conta_financeira.plano_contas_id AND pc.tenant_id = conta_financeira.tenant_id AND pc.tipo = 'receita'
+           )`,
+        [categoria.id, tenantId, ...origens]
+      );
+    }
+  }
+}
+
 // L04 sublote D: ressalva, conferencia por meio e autor do fechamento.
 async function ensureFechamentoRessalva() {
   await addColumnIfMissing('fechamento_mensal', 'ressalva_json TEXT');
@@ -1376,6 +1426,7 @@ async function ensureSchema() {
   await ensureCaixaTurno();
   await ensureCorrecaoMeio();
   await ensureEstornoBaixaAjuste();
+  await corrigirCategoriaReceitasAutomaticas();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);
