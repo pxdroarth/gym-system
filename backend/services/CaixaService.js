@@ -102,6 +102,13 @@ async function obterCaixa(tx, id, scope) {
 }
 
 // Esperado por meio, em centavos, a partir dos registros vinculados ao caixa.
+// Politica da unidade: diferenca por meio que nao marca o caixa (centavos).
+async function diferencaTolerada(tx, scope) {
+  if (!scope?.tenant_id || !scope?.unit_id) return 0;
+  const reais = await require('./PoliticaService').obter(scope, 'caixa.diferenca_tolerada', tx);
+  return Math.round(Number(reais || 0) * 100);
+}
+
 async function esperadoDoCaixa(tx, caixa) {
   const id = caixa.id;
   const [pagamentos, vendas, devolucoes, movimentos] = await Promise.all([
@@ -274,6 +281,7 @@ async function encerrar(caixaId, payload = {}, actor, scope) {
       if (motivo.length < 3) throw new AppError('Informe o motivo de encerrar o caixa de outra pessoa', 400, 'MOTIVO_OBRIGATORIO');
     }
     const { porMeio, reforco, sangria } = await esperadoDoCaixa(tx, caixa);
+    const tolerada = await diferencaTolerada(tx, scope);
     const meios = MEIOS_VALORES.map((meio) => ({
       meio,
       rotulo: MEIOS[meio],
@@ -282,10 +290,11 @@ async function encerrar(caixaId, payload = {}, actor, scope) {
       diferenca: deCentavos(contagem[meio] - porMeio[meio].esperado),
       _dif: contagem[meio] - porMeio[meio].esperado,
     }));
-    const temDiferenca = meios.some((m) => m._dif !== 0);
+    const temDiferenca = meios.some((m) => Math.abs(m._dif) > tolerada);
     const difTotal = meios.reduce((s, m) => s + m._dif, 0);
     const resultado = {
       meios: meios.map(({ _dif, ...m }) => m),
+      diferenca_tolerada: deCentavos(tolerada),
       troco_inicial: deCentavos(Number(caixa.troco_inicial_centavos || 0)),
       reforcos: deCentavos(reforco),
       sangrias: deCentavos(sangria),
@@ -406,9 +415,10 @@ async function recalcularEncerrado(tx, caixaId, { motivo, actor }, scope) {
     const dif = (contado[meio] || 0) - porMeio[meio].esperado;
     return { meio, rotulo: MEIOS[meio], esperado: deCentavos(porMeio[meio].esperado), contado: deCentavos(contado[meio] || 0), diferenca: deCentavos(dif), _dif: dif };
   });
-  const temDiferenca = meios.some((m) => m._dif !== 0);
+  const tolerada = await diferencaTolerada(tx, scope);
+  const temDiferenca = meios.some((m) => Math.abs(m._dif) > tolerada);
   const difTotal = meios.reduce((s, m) => s + m._dif, 0);
-  const resultado = { ...anterior, meios: meios.map(({ _dif, ...m }) => m) };
+  const resultado = { ...anterior, meios: meios.map(({ _dif, ...m }) => m), diferenca_tolerada: deCentavos(tolerada) };
   const historico = json(caixa.recalculos_json) || [];
   historico.push({
     em: new Date().toISOString(),

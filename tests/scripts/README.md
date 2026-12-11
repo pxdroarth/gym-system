@@ -433,6 +433,16 @@ node tests\scripts\smoke-fin-10-encargos-datas.js
 
 No código anterior, o smoke para na configuração (rota inexistente). No `smoke-sqlite.ps1` roda depois do `smoke-fin-11-12-datas`.
 
+## `smoke-politicas-datas.js` (Políticas da unidade)
+
+Rode em base descartável semeada, **sem** a API no ar: o smoke sobe a própria API (porta 3393, ou `--porta=`) com o relógio do Node em abril de 2027.
+
+```cmd
+node tests\scripts\smoke-politicas-datas.js
+```
+
+Confere o catálogo e os padrões (iguais à regra anterior), que só o dono altera e os limites; a tolerância de atraso e o modo "deixar entrar e avisar" no acesso; o desconto máximo do admin (o dono sem limite); a diferença de caixa tolerada (R$ 0,50 a menos sem diferença, R$ 2,00 com); o troco sugerido; o prazo para pedir estorno de venda e de pagamento; e telefone e e-mail obrigatórios no cadastro e na edição. No fim, devolve as políticas ao padrão. No `smoke-sqlite.ps1` roda depois do `smoke-fin-10-encargos-datas`.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.

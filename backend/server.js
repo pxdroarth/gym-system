@@ -122,6 +122,7 @@ async function start() {
   app.use('/onboarding', require('./routes/onboarding'));
   app.use('/tenants', require('./routes/tenants'));
   app.use('/units', require('./routes/units'));
+  app.use('/politicas', require('./routes/politicas'));
   app.use('/planoContas', acessoFinanceiro, require('./routes/planoContas'));
   app.use('/plano-contas', acessoFinanceiro, require('./routes/planoContas'));
   app.use('/contasFinanceiras', acessoFinanceiro, require('./routes/contasFinanceiras'));

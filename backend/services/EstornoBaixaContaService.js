@@ -148,6 +148,10 @@ async function solicitar(contaId, payload = {}, actor, scope) {
     const existente = await pedidoAtivo(tx, id, scope);
     if (existente) return { estorno: existente, existente: true };
     const baixa = dataDaBaixa(conta);
+    // Politica da unidade: prazo para pedir estorno.
+    await require('./PoliticaService').exigirDentroDoPrazoDeEstorno({
+      dataOriginal: baixa.data, hoje: dataLocal.dataLocalISO(), operacao: 'baixa de conta', scope, client: tx,
+    });
     const agora = new Date().toISOString();
     const r = await tx.run(
       `INSERT INTO conta_baixa_estorno

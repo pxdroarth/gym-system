@@ -14,6 +14,7 @@ import {
 import { abrirCaixa, encerrarCaixa, fetchCaixaAtual, fetchCaixas, registrarMovimentoCaixa } from "../../services/caixaService";
 import { DetalheCaixa } from "../financeiro/CaixasPage";
 import { UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
+import { fetchPoliticas } from "../../services/Api";
 
 // Caixa do turno de quem esta logado (L04, sublote E). O esperado so aparece
 // depois do encerramento: a contagem e cega.
@@ -74,6 +75,17 @@ export default function CaixaPage() {
     }
   }
   useEffect(() => { carregar(); }, [currentUnit?.id]);
+  // Politica da unidade: troco inicial sugerido ao abrir o caixa.
+  useEffect(() => {
+    let ativo = true;
+    fetchPoliticas()
+      .then((lista) => {
+        const sugerido = Number(lista.find((p) => p.chave === "caixa.troco_inicial_padrao")?.valor || 0);
+        if (ativo && sugerido > 0) setTroco((atual) => atual || String(sugerido.toFixed(2)).replace(".", ","));
+      })
+      .catch(() => {});
+    return () => { ativo = false; };
+  }, [currentUnit?.id]);
 
   async function agir(acao, sucesso) {
     if (enviando) return null;

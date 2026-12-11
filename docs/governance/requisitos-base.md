@@ -608,6 +608,22 @@ Decisões do dono de 07 e 08/12/2026.
 - **Configurações.** A tela Configurações (dono e admin) reúne, em abas, as regras da unidade: Cobrança (multa e juros, política de retorno), Caixa (caixa obrigatório) e Estornos e aprovações (pessoas distintas em estorno de venda, de pagamento e de baixa). Cada regra mantém a rota e a permissão que já tinha; os controles antigos nas outras telas continuam.
 - **Validação:** `tests/scripts/smoke-fin-10-encargos-datas.js`, `tests/e2e/playwright/encargos.spec.js` e `/configuracoes` na `varredura.spec.js`.
 
+### Políticas da unidade (primeiro lote)
+
+Decisões do dono de 09/12/2026: políticas de negócio alteráveis pelo dono, na tela Configurações, como em outros sistemas de academia.
+
+- **Catálogo.** Cada política tem chave, tipo, valor padrão, limites e descrição (`backend/services/PoliticaService.js`) e o valor por unidade em `politica_unidade`. O padrão reproduz a regra que o sistema já aplicava: nada muda até o dono alterar. Só o dono altera; os demais perfis leem. Cada alteração vale a partir do momento em que é salva e vai para a auditoria com o valor anterior e o novo.
+- **Acesso · tolerância de atraso** (0 a 30 dias, padrão 0). Com a mensalidade em aberto, o aluno entra até o vencimento mais antigo em aberto + N dias, com aviso na recepção (`tolerancia_atraso`).
+- **Acesso · aluno inadimplente** (barrar, padrão; ou deixar entrar e avisar). No modo aviso, quem está em atraso depois da tolerância entra com aviso (`inadimplente_com_aviso`). Aluno inativo, sem matrícula ou com vínculo irregular continua barrado.
+- **Desconto manual máximo por perfil** (percentual do valor do plano; em branco, sem limite; o dono não tem limite). Vale na prévia e na contratação ou renovação (`403 DESCONTO_ACIMA_DO_LIMITE`). Hoje só admin e dono têm permissão de dar desconto manual.
+- **Diferença de caixa tolerada** (R$ 0 a 50 por meio, padrão 0). Abaixo dela o caixa não fica marcado com diferença, não pede conferência e não vira divergência no fechamento; o contado continua registrado e o resultado informa a tolerância usada.
+- **Troco inicial sugerido** (R$ 0 a 1.000). Vem preenchido ao abrir o caixa; quem abre pode mudar.
+- **Prazo para pedir estorno** (0 a 365 dias, padrão 0 = sem prazo). Conta da venda, do pagamento ou da baixa da conta até o pedido (`422 ESTORNO_FORA_DO_PRAZO`).
+- **Cadastro · telefone e e-mail obrigatórios** (padrão: não). Valem no cadastro e na edição do aluno (`400 ALUNO_CAMPO_OBRIGATORIO`). O cadastro não tem campo de CPF nem de atestado; ficam para quando os campos existirem.
+- **Aviso de vencimento** (0 a 30 dias, padrão 3). Guardado para o envio automático do plugin de Mensagens.
+- **Segundo lote, com decisões pendentes:** horário de acesso por plano, fidelidade e multa de cancelamento, trancamento, aviso prévio de cancelamento e pró-rata da primeira matrícula.
+- **Validação:** `tests/scripts/smoke-politicas-datas.js` e `tests/e2e/playwright/politicas.spec.js`.
+
 ### FIN-11 e FIN-12 — Dia no fuso da academia e cobrança com vencimento em mês fechado
 
 Achados do L07.1; decisões do dono de 07/12/2026.
