@@ -31,6 +31,7 @@ import ProdutosPage from "./pages/produtos/ProdutosPage";
 import TenantOverviewPage from "./pages/tenant/TenantOverviewPage";
 import UsuariosInternosPage from "./pages/usuarios/UsuariosInternosPage";
 import VendasProdutosPage from "./pages/vendasProdutos/VendasProdutosPage";
+import ConfiguracoesPage from "./pages/configuracoes/ConfiguracoesPage";
 
 function App() {
   return (
@@ -58,6 +59,7 @@ function App() {
               <Route path="/planos/associacoes" element={<PlanoAssociadosPage />} />
               <Route path="/usuarios-internos" element={<UsuariosInternosPage />} />
               <Route path="/historico-atividades" element={<HistoricoAtividadesPage />} />
+              <Route path="/configuracoes" element={<RoleGate permission={UI_PERMISSIONS.NAV_CONFIGURACOES} fallback={<Navigate to="/dashboard" replace />}><ConfiguracoesPage /></RoleGate>} />
               <Route path="/tenant/overview" element={<TenantOverviewPage />} />
               <Route path="/platform/onboarding" element={<OnboardingTenantPage />} />
 

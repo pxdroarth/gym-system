@@ -17,7 +17,7 @@ const ROTAS = [
   '/planos', '/planos/associacoes', '/produtos', '/vendas-produtos', '/caixa', '/usuarios-internos',
   '/historico-atividades', '/tenant/overview', '/financeiro', '/financeiro/contas-financeiras',
   '/financeiro/plano-contas', '/financeiro/estornos-venda', '/financeiro/estornos-pagamento',
-  '/financeiro/estornos-baixa', '/financeiro/caixas', '/financeiro/fechamento',
+  '/financeiro/estornos-baixa', '/financeiro/caixas', '/financeiro/fechamento', '/configuracoes',
 ];
 const PERFIS = ['owner', 'admin.academia', 'gestor', 'financeiro', 'recepcao', 'operador'];
 const relatorio = {};

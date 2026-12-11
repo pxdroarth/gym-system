@@ -38,6 +38,18 @@ router.post('/', requirePermission(PERMISSIONS.PAGAMENTOS_REGISTRAR), async (req
   }
 });
 
+// FIN-10: multa e juros de um pagamento feito hoje (prévia da tela de pagamento).
+router.get('/encargos', requirePermission(PERMISSIONS.PAGAMENTOS_REGISTRAR), async (req, res, next) => {
+  try {
+    const scope = requireScope(req);
+    const { mensalidade_id, valor } = req.query || {};
+    if (!Number(mensalidade_id)) throw new AppError('Informe a mensalidade', 400, 'MENSALIDADE_ID_INVALIDO');
+    res.json(await require('../services/EncargoAtrasoService').simular({ mensalidade_id, valor }, scope));
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ---------- Estorno de pagamento do aluno (L04, sublote A) ----------
 // Cada etapa exige a propria permissao e o escopo da unidade; o servico repete
 // identidade, papel, Rede e Unidade dentro da transacao. A rota direta

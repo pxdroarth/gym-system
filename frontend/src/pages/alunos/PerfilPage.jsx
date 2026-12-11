@@ -11,7 +11,8 @@ import ModalNovaMensalidade from "./ModalNovaMensalidade";
 import { fetchAcessos, simularAcesso } from "../../services/acessoService";
 import { fetchAlunoById } from "../../services/alunoService";
 import { fetchMensalidadesPorAluno, emitirMensalidadePadrao, preverMensalidadePadrao, concederDescontoMensalidade } from "../../services/mensalidadeService";
-import { fetchPagamentosAluno, registrarPagamento } from "../../services/pagamentoService";
+import { fetchEncargosPagamento, fetchPagamentosAluno, registrarPagamento } from "../../services/pagamentoService";
+import { ConfirmarEncargosModal } from "../../components/pagamentos/EncargosPagamento";
 import { MEIOS_PAGAMENTO, PagamentosMensalidadeModal, usePermissoesEstornoPagamento } from "../../components/pagamentos/EstornoPagamento";
 import { fetchPlanos } from "../../services/planoService";
 import { PendenciasAluno, mensagemAcessoPendencia } from "../../components/pendencias/Pendencias";
@@ -146,6 +147,8 @@ export default function PerfilPage() {
   const [totalAcessos, setTotalAcessos] = useState(0);
   const [toastMsg, setToastMsg] = useState(null);
   const [carregandoPagamentoId, setCarregandoPagamentoId] = useState(null);
+  // FIN-10: pagamento em atraso aguardando a recepcao conferir multa e juros.
+  const [encargosPendentes, setEncargosPendentes] = useState(null);
   // Trava sincrona contra clique duplo: o estado do React so atualiza no
   // proximo render, entao dois cliques rapidos passariam pelo `disabled`.
   const pagamentosEmAndamento = useRef(new Set());
@@ -250,7 +253,31 @@ export default function PerfilPage() {
     }
   }
 
+  // FIN-10: com a unidade cobrando multa ou juros, o pagamento em atraso abre
+  // a conferencia dos encargos antes de receber. Reenvio de tentativa pendente
+  // vai direto, com o mesmo pedido.
   async function pagarMensalidade(mensalidade) {
+    if (pagamentosEmAndamento.current.has(mensalidade.id)) return;
+    if (tentativaPendente(mensalidade.id)) return receberMensalidade(mensalidade);
+    const saldo = Number(mensalidade.saldo_em_aberto ?? mensalidade.valor_cobrado);
+    const valor = valoresPagamento[mensalidade.id] ? Number(valoresPagamento[mensalidade.id]) : saldo;
+    setCarregandoPagamentoId(mensalidade.id);
+    try {
+      const simulacao = await fetchEncargosPagamento(mensalidade.id, valor);
+      if (Number(simulacao?.encargos || 0) > 0) {
+        setEncargosPendentes({ mensalidade, simulacao });
+        setCarregandoPagamentoId(null);
+        return;
+      }
+    } catch (error) {
+      setCarregandoPagamentoId(null);
+      setToastMsg(getApiErrorMessage(error));
+      return;
+    }
+    return receberMensalidade(mensalidade, {});
+  }
+
+  async function receberMensalidade(mensalidade, extras = {}) {
     if (pagamentosEmAndamento.current.has(mensalidade.id)) return;
     pagamentosEmAndamento.current.add(mensalidade.id);
     setCarregandoPagamentoId(mensalidade.id);
@@ -261,21 +288,26 @@ export default function PerfilPage() {
       mensalidade_id: mensalidade.id,
       valor_pago: valor ? Number(valor) : saldo,
       forma_pagamento: meiosPagamento[mensalidade.id] || "dinheiro",
+      ...extras,
     });
 
     try {
       const resultado = await registrarPagamento(tentativa.payload, tentativa.chave);
       encerrarTentativa(mensalidade.id);
+      setEncargosPendentes(null);
       setValoresPagamento((valores) => ({ ...valores, [mensalidade.id]: "" }));
       setToastMsg(resultado?.idempotente
         ? "Pagamento ja registrado anteriormente; nenhum valor foi lancado de novo."
-        : "Pagamento registrado com sucesso.");
+        : Number(resultado?.encargos || 0) > 0
+          ? `Pagamento registrado: ${formatarMoeda(resultado.total_recebido)} com multa e juros.`
+          : "Pagamento registrado com sucesso.");
       await Promise.all([carregarAluno(), carregarMensalidades()]);
     } catch (error) {
       if (falhaSemConfirmacao(error)) {
         setToastMsg("Sem confirmacao do servidor. Clique em \"Reenviar pagamento\": o mesmo pedido sera reenviado sem duplicar.");
       } else {
         encerrarTentativa(mensalidade.id);
+        setEncargosPendentes(null);
         setToastMsg(getApiErrorMessage(error));
         await carregarMensalidades();
       }
@@ -602,6 +634,14 @@ export default function PerfilPage() {
             />
           </div>
 
+          {encargosPendentes && (
+            <ConfirmarEncargosModal
+              simulacao={encargosPendentes.simulacao}
+              enviando={carregandoPagamentoId === encargosPendentes.mensalidade.id}
+              onClose={() => setEncargosPendentes(null)}
+              onConfirmar={(extras) => receberMensalidade(encargosPendentes.mensalidade, extras)}
+            />
+          )}
           {mensalidadePagamentos && (
             <PagamentosMensalidadeModal
               mensalidade={mensalidadePagamentos}

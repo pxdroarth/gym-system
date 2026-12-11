@@ -596,6 +596,18 @@ Lacunas FIN-01 e FIN-03 do diagnóstico do financeiro de 03/12/2026, confirmadas
 - **FIN-03.** As receitas automáticas vão para a categoria de receita da própria Rede: "Mensalidades" (mensalidades e pagamentos) e "Vendas de produtos" (vendas), criadas pelo sistema quando faltarem. Antes usavam os ids fixos 1 e 2 do plano de contas, de uma única Rede e de despesa ("Aluguel" e "Água" na base de desenvolvimento). Ao iniciar, a API corrige a categoria dos lançamentos antigos; valor, data e situação não mudam.
 - **Validação:** `tests/scripts/smoke-fin-telas-batem.js`, `tests/scripts/smoke-l04-fechamento.js`, `tests/scripts/smoke-l04-integridade.js` e `tests/e2e/playwright/jornada-piloto.spec.js`.
 
+### FIN-10 — Multa e juros por atraso e tela de Configurações
+
+Decisões do dono de 07 e 08/12/2026.
+
+- **Configuração por unidade.** Desligada por padrão. Multa e juros ligam separadamente. Multa de até 2% (padrão 2%) e juros de até 1% ao mês (padrão 1%); a unidade pode baixar, não subir. Só o dono altera; os demais perfis com acesso à tela veem em modo leitura.
+- **Cálculo.** Sobre o valor de cada pagamento feito depois do vencimento: multa única e juros proporcionais aos dias de atraso (1/30 do percentual mensal por dia), contados a partir do dia seguinte ao vencimento, no fuso da academia. Em pagamento parcial, cada pagamento leva o encargo sobre o próprio valor. O encargo não abate a mensalidade.
+- **Recebimento.** Antes de receber, a tela mostra mensalidade, multa, juros e total. Se o valor mudou entre a tela e o registro, o pagamento é recusado (`409 ENCARGOS_ALTERADOS`). A recepção pode dispensar multa e juros de um pagamento, com motivo obrigatório; a dispensa fica registrada com o valor que seria cobrado e na auditoria.
+- **Financeiro.** O encargo é uma receita separada, na categoria "Multas e juros" da Rede, pela data do pagamento. Entra no caixa do turno e na conferência por meio (componente `encargos_entrada`) pelo mesmo meio do pagamento, e nos indicadores (`encargos_recebidos`).
+- **Estorno.** O estorno do pagamento devolve também multa e juros: a devolução por meio soma o valor integral recebido, e a receita do encargo recebe contrapartida própria.
+- **Configurações.** A tela Configurações (dono e admin) reúne, em abas, as regras da unidade: Cobrança (multa e juros, política de retorno), Caixa (caixa obrigatório) e Estornos e aprovações (pessoas distintas em estorno de venda, de pagamento e de baixa). Cada regra mantém a rota e a permissão que já tinha; os controles antigos nas outras telas continuam.
+- **Validação:** `tests/scripts/smoke-fin-10-encargos-datas.js`, `tests/e2e/playwright/encargos.spec.js` e `/configuracoes` na `varredura.spec.js`.
+
 ### FIN-11 e FIN-12 — Dia no fuso da academia e cobrança com vencimento em mês fechado
 
 Achados do L07.1; decisões do dono de 07/12/2026.

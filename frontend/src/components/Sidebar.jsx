@@ -17,6 +17,7 @@ import {
   Link2,
   Package,
   Settings2,
+  SlidersHorizontal,
   ShoppingCart,
   UserCog,
   Users,
@@ -53,6 +54,7 @@ export const menu = [
   { to: "/tenant/overview", label: "Consolidado", icon: Building2, permission: UI_PERMISSIONS.NAV_TENANT_OVERVIEW },
   { to: "/usuarios-internos", label: "Usuários", icon: UserCog, permission: UI_PERMISSIONS.USUARIOS_VISUALIZAR },
   { to: "/historico-atividades", label: "Histórico", icon: FileClock, permission: UI_PERMISSIONS.NAV_HISTORICO_ATIVIDADES },
+  { to: "/configuracoes", label: "Configurações", icon: SlidersHorizontal, permission: UI_PERMISSIONS.NAV_CONFIGURACOES },
   { to: "/platform/onboarding", label: "Onboarding", icon: Settings2, permission: UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING },
 ];
 

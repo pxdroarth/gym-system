@@ -11,6 +11,8 @@
 //   tambem era subtraida, contando o estorno duas vezes. Assim a conferencia
 //   bate com a soma dos caixas e um estorno posterior nao altera a entrada de
 //   um mes ja conferido;
+// - encargos por atraso (FIN-10): multa e juros dos pagamentos, pelo mesmo
+//   meio e data do pagamento, separados da mensalidade;
 // - contas manuais: baixas de contas a receber (entrada) e a pagar (saida)
 //   pela data da baixa.
 // - estornos e ajustes (sublote G): ajustes de estorno de baixa lancados no
@@ -46,7 +48,8 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
       [...escopo, inicio, fim]
     ),
     db.all(
-      `SELECT p.forma_pagamento AS meio, SUM(${centavosSql('p.valor_pago')}) AS entrada
+      `SELECT p.forma_pagamento AS meio, SUM(${centavosSql('p.valor_pago')}) AS entrada,
+              SUM(COALESCE(p.multa_centavos, 0) + COALESCE(p.juros_centavos, 0)) AS encargos
        FROM pagamento p
        WHERE p.tenant_id = ? AND p.unit_id = ? AND p.forma_pagamento IS NOT NULL
          AND DATE(p.data_pagamento) BETWEEN DATE(?) AND DATE(?)
@@ -82,7 +85,8 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
       [...escopo, inicio, fim]
     ),
     db.get(
-      `SELECT COUNT(*) AS quantidade, COALESCE(SUM(${centavosSql('valor_pago')}), 0) AS centavos
+      `SELECT COUNT(*) AS quantidade,
+              COALESCE(SUM(${centavosSql('valor_pago')} + COALESCE(multa_centavos, 0) + COALESCE(juros_centavos, 0)), 0) AS centavos
        FROM pagamento
        WHERE tenant_id = ? AND unit_id = ? AND forma_pagamento IS NULL
          AND DATE(data_pagamento) BETWEEN DATE(?) AND DATE(?)`,
@@ -125,12 +129,13 @@ async function conferenciaDoPeriodo(db, inicio, fim, scope) {
       vendas_saida: por(vendas, meio, 'saida'),
       mensalidades_entrada: por(pagamentos, meio, 'entrada'),
       mensalidades_saida: por(devolucoes, meio, 'saida'),
+      encargos_entrada: por(pagamentos, meio, 'encargos'),
       contas_entrada: por(contas, meio, 'entrada'),
       contas_saida: por(contas, meio, 'saida'),
       ajustes_entrada: por(ajustes, meio, 'entrada'),
       ajustes_saida: por(ajustes, meio, 'saida'),
     };
-    const entrada = c.vendas_entrada + c.mensalidades_entrada + c.contas_entrada + c.ajustes_entrada;
+    const entrada = c.vendas_entrada + c.mensalidades_entrada + c.encargos_entrada + c.contas_entrada + c.ajustes_entrada;
     const saida = c.vendas_saida + c.mensalidades_saida + c.contas_saida + c.ajustes_saida;
     return {
       meio,

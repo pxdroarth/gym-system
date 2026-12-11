@@ -649,12 +649,14 @@ function normalizarChaveIdempotencia(valor) {
 
 // Hash dos dados enviados (nao dos defaults calculados no servidor), para que
 // o reenvio da mesma requisicao em outro dia continue sendo reconhecido.
-function hashRequisicaoPagamento({ mensalidade_id, valorCentavos, data_pagamento, forma_pagamento }) {
+function hashRequisicaoPagamento({ mensalidade_id, valorCentavos, data_pagamento, forma_pagamento, dispensar_encargos }) {
   const canonico = JSON.stringify({
     mensalidade_id: Number(mensalidade_id),
     valor_centavos: valorCentavos,
     data_pagamento: data_pagamento || null,
     forma_pagamento: forma_pagamento || null,
+    // FIN-10: so entra no hash quando ha dispensa, para nao mudar o hash antigo.
+    ...(dispensar_encargos === true ? { dispensar_encargos: true } : {}),
   });
   return crypto.createHash('sha256').update(canonico).digest('hex');
 }
@@ -715,7 +717,7 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
 
   const chave = normalizarChaveIdempotencia(payload.chave_idempotencia);
   const hash = chave
-    ? hashRequisicaoPagamento({ mensalidade_id, valorCentavos, data_pagamento, forma_pagamento })
+    ? hashRequisicaoPagamento({ mensalidade_id, valorCentavos, data_pagamento, forma_pagamento, dispensar_encargos: payload.dispensar_encargos })
     : null;
   const tenantId = scope?.tenant_id || null;
   const unitId = scope?.unit_id || null;
@@ -788,6 +790,34 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
     );
   }
 
+  // FIN-10: encargos por atraso sobre o valor deste pagamento.
+  const EncargoAtrasoService = require('./EncargoAtrasoService');
+  const configEncargos = scope?.tenant_id && scope?.unit_id
+    ? await EncargoAtrasoService.obterConfig(scope, tx)
+    : { multa_ativa: false, juros_ativo: false };
+  const calculado = EncargoAtrasoService.calcular(configEncargos, {
+    vencimento: mensalidade.vencimento, dataPagamento: dataPagamentoFinal, valorCentavos,
+  });
+  const dispensar = payload.dispensar_encargos === true && calculado.total_centavos > 0;
+  const motivoDispensa = String(payload.motivo_dispensa || '').trim();
+  if (dispensar && motivoDispensa.length < 3) {
+    throw new AppError('Informe o motivo da dispensa da multa e dos juros', 422, 'MOTIVO_DISPENSA_OBRIGATORIO');
+  }
+  if (motivoDispensa.length > 500) throw new AppError('Motivo da dispensa muito longo', 400, 'MOTIVO_DISPENSA_INVALIDO');
+  const multaCentavos = dispensar ? 0 : calculado.multa_centavos;
+  const jurosCentavos = dispensar ? 0 : calculado.juros_centavos;
+  // A tela mostra o encargo antes de receber; se mudou (outro dia, outra
+  // configuracao), o pagamento e recusado para a recepcao conferir de novo.
+  if (payload.encargos_previstos !== undefined && payload.encargos_previstos !== null) {
+    const previsto = paraCentavos(payload.encargos_previstos);
+    if (previsto !== multaCentavos + jurosCentavos) {
+      throw new AppError('A multa e os juros mudaram. Confira o valor antes de receber.', 409, 'ENCARGOS_ALTERADOS', {
+        previsto: payload.encargos_previstos, atual: deCentavos(multaCentavos + jurosCentavos),
+        ...EncargoAtrasoService.formatar(calculado, valorCentavos),
+      });
+    }
+  }
+
   const valor = deCentavos(valorCentavos);
   const tenantFinal = tenantId || mensalidade.tenant_id || null;
   const unitFinal = unitId || mensalidade.unit_id || null;
@@ -802,11 +832,13 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
   const insert = await tx.run(
     `INSERT INTO pagamento
       (mensalidade_id, data_pagamento, valor_pago, valor_previsto, tenant_id, unit_id,
-       chave_idempotencia, idempotencia_hash, created_at, created_by, forma_pagamento, caixa_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?)`,
+       chave_idempotencia, idempotencia_hash, created_at, created_by, forma_pagamento, caixa_id,
+       multa_centavos, juros_centavos, dias_atraso, encargo_calculado_centavos, encargo_dispensado, encargo_dispensa_motivo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       mensalidade.id, dataPagamentoFinal, valor, Number(mensalidade.valor_cobrado || 0), tenantFinal, unitFinal,
       chave, hash, actor?.id || null, meioPagamento, caixaId,
+      multaCentavos, jurosCentavos, calculado.dias_atraso, calculado.total_centavos, dispensar ? 1 : 0, dispensar ? motivoDispensa : null,
     ]
   );
   const pagamentoId = insert.lastID;
@@ -823,6 +855,23 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
     unit_id: unitFinal,
   }, tx);
   await tx.run('UPDATE pagamento SET lancamento_id = ? WHERE id = ?', [lancamentoId, pagamentoId]);
+
+  // FIN-10: o encargo e uma receita separada ("Multas e juros").
+  let encargoLancamentoId = null;
+  if (multaCentavos + jurosCentavos > 0) {
+    encargoLancamentoId = await FinanceiroService.upsertLancamentoFinanceiro({
+      descricao: `Multa e juros do pagamento ${pagamentoId} da mensalidade ${mensalidade.id}`,
+      tipo: 'receita',
+      valor: deCentavos(multaCentavos + jurosCentavos),
+      data_lancamento: dataPagamentoFinal,
+      status: 'pago',
+      origem: 'encargo_atraso',
+      origem_id: pagamentoId,
+      tenant_id: tenantFinal,
+      unit_id: unitFinal,
+    }, tx);
+    await tx.run('UPDATE pagamento SET encargo_lancamento_id = ? WHERE id = ?', [encargoLancamentoId, pagamentoId]);
+  }
 
   const depois = await resumoSaldoMensalidade(tx, mensalidade);
   const novoStatus = statusPorSaldo(depois.valorCobradoCentavos, depois.pagoCentavos, mensalidade.status);
@@ -844,6 +893,13 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
     valor_cobrado: depois.valor_cobrado,
     total_pago: depois.total_pago,
     saldo_em_aberto: depois.saldo_em_aberto,
+    dias_atraso: calculado.dias_atraso,
+    multa: deCentavos(multaCentavos),
+    juros: deCentavos(jurosCentavos),
+    encargos: deCentavos(multaCentavos + jurosCentavos),
+    encargo_dispensado: dispensar,
+    encargo_lancamento_id: encargoLancamentoId,
+    total_recebido: deCentavos(valorCentavos + multaCentavos + jurosCentavos),
   };
   await tx.run('UPDATE pagamento SET resposta_json = ? WHERE id = ?', [JSON.stringify(resultado), pagamentoId]);
 
@@ -856,7 +912,11 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
     recordId: mensalidade.id,
     before: { mensalidade, saldo: { total_pago: antes.total_pago, saldo_em_aberto: antes.saldo_em_aberto } },
     after: { mensalidade: mensalidadeDepois, pagamento: pagamentoDepois, saldo: { total_pago: depois.total_pago, saldo_em_aberto: depois.saldo_em_aberto } },
-    metadata: { chave_idempotencia: chave, lancamento_id: lancamentoId },
+    metadata: {
+      chave_idempotencia: chave, lancamento_id: lancamentoId,
+      encargos: { dias_atraso: calculado.dias_atraso, calculado: deCentavos(calculado.total_centavos), cobrado: deCentavos(multaCentavos + jurosCentavos),
+        dispensado: dispensar, motivo_dispensa: dispensar ? motivoDispensa : null, encargo_lancamento_id: encargoLancamentoId },
+    },
     tenant_id: tenantFinal,
     unit_id: unitFinal,
   }, tx);
