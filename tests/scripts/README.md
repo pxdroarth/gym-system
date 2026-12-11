@@ -416,6 +416,23 @@ node tests\scripts\smoke-fin-11-12-datas.js
 
 No código anterior à correção, o smoke falha em 10 dos 16 pontos (a venda vai para fevereiro e a emissão é recusada com `423 PERIODO_FECHADO`). No `smoke-sqlite.ps1` roda por último, porque fecha janeiro de 2027 na base.
 
+## `smoke-fin-10-encargos-datas.js` (FIN-10 · Multa e juros por atraso)
+
+Rode em base descartável semeada, **sem** a API no ar: o smoke sobe a própria API (porta 3392, ou `--porta=`) com o relógio do Node em março de 2027.
+
+```cmd
+node tests\scripts\smoke-fin-10-encargos-datas.js
+```
+
+- **Configuração:** vem desligada; só o dono altera; multa acima de 2% e juros acima de 1% ao mês são recusados.
+- **Cálculo:** cobrança vencida em 10/03 paga pela metade em 20/03: multa de 2% e juros de 1% ao mês por 10 dias, sobre o valor pago; a tela que mostrar outro valor é recusada (409 `ENCARGOS_ALTERADOS`). O encargo não abate a mensalidade.
+- **Dispensa:** o restante pago em 25/03 com dispensa da recepção; sem motivo é recusado (422); com motivo fica registrado com o valor que seria cobrado.
+- **Dinheiro:** o encargo vira receita em "Multas e juros", entra no caixa do turno, na conferência por meio (`encargos_entrada`) e nos indicadores (`encargos_recebidos`).
+- **Estorno:** o pedido registra o valor integral recebido; devolver só a mensalidade é recusado; a execução cria duas contrapartidas (mensalidade e encargo) e o diagnóstico de consistência não acusa lançamento duplicado.
+- **Separação:** com os juros desligados, só a multa é calculada.
+
+No código anterior, o smoke para na configuração (rota inexistente). No `smoke-sqlite.ps1` roda depois do `smoke-fin-11-12-datas`.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.

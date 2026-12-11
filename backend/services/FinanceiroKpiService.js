@@ -82,6 +82,23 @@ async function somarReceitasFinanceirasAvulsas(dataInicio, dataFim, scope) {
   return number(row?.total);
 }
 
+// FIN-10: multa e juros recebidos, pela data do pagamento.
+async function somarEncargosRecebidos(dataInicio, dataFim, scope) {
+  const scoped = scopeSql(scope);
+  const row = await db.runGet(`
+    SELECT COALESCE(SUM(valor), 0) AS total
+    FROM conta_financeira
+    WHERE COALESCE(deleted_at, '') = ''
+      AND tipo = 'receita'
+      AND status = 'pago'
+      AND origem = 'encargo_atraso'
+      AND DATE(data_lancamento) BETWEEN DATE(?) AND DATE(?)
+      ${scoped.clause}
+  `, [dataInicio, dataFim, ...scoped.params]);
+
+  return number(row?.total);
+}
+
 async function obterDespesas(dataInicio, dataFim, scope) {
   const scoped = scopeSql(scope);
   const row = await db.runGet(`
@@ -158,6 +175,7 @@ async function calcularKpisFinanceiros({ periodo = 'mensal', data_inicio, data_f
     despesas,
     pendencias,
     ajustes,
+    encargos,
   ] = await Promise.all([
     somarPagamentoMensalidades(dataInicio, dataFim, scope),
     somarMensalidadesPagasLegadas(dataInicio, dataFim, scope),
@@ -166,10 +184,11 @@ async function calcularKpisFinanceiros({ periodo = 'mensal', data_inicio, data_f
     obterDespesas(dataInicio, dataFim, scope),
     obterReceitasAReceber(dataInicio, dataFim, scope),
     somarEstornosAjustes(dataInicio, dataFim, scope),
+    somarEncargosRecebidos(dataInicio, dataFim, scope),
   ]);
 
   const mensalidadesRecebidas = pagamentosMensalidades + mensalidadesLegadas;
-  const receitaRealTotal = mensalidadesRecebidas + vendasRecebidas + receitasAvulsas;
+  const receitaRealTotal = Math.round((mensalidadesRecebidas + vendasRecebidas + receitasAvulsas + encargos) * 100) / 100;
   const lucroReal = Math.round((receitaRealTotal - despesas.pagas + ajustes.liquido) * 100) / 100;
 
   return {
@@ -189,6 +208,7 @@ async function calcularKpisFinanceiros({ periodo = 'mensal', data_inicio, data_f
       data_fim: dataFim,
     },
     receitas_avulsas: receitasAvulsas,
+    encargos_recebidos: encargos,
     estornos_ajustes: ajustes,
   };
 }

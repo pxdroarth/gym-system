@@ -286,6 +286,24 @@ export async function executarEstornoPagamento(estornoId, dados = {}) {
   return response.data;
 }
 
+// FIN-10: multa e juros por atraso.
+export async function fetchEncargosPagamento(mensalidadeId, valor) {
+  const params = { mensalidade_id: mensalidadeId };
+  if (valor !== undefined && valor !== null && valor !== '') params.valor = valor;
+  const response = await api.get('/pagamentos/encargos', { params });
+  return response.data;
+}
+
+export async function fetchConfigEncargos() {
+  const response = await api.get('/units/encargos');
+  return response.data;
+}
+
+export async function salvarConfigEncargos(config) {
+  const response = await api.patch('/units/encargos', config);
+  return response.data;
+}
+
 export async function fetchPoliticaEstornoPagamento() {
   const response = await api.get('/pagamentos/estornos/politica');
   return response.data;

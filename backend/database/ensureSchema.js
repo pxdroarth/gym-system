@@ -470,6 +470,23 @@ async function ensureVendaDataOperacao() {
   await runExecute('CREATE INDEX IF NOT EXISTS idx_venda_produto_data_operacao ON venda_produto (tenant_id, unit_id, data_operacao)');
 }
 
+// FIN-10 (08/12/2026): encargos por atraso configuraveis por unidade (multa e
+// juros ligam separadamente; desligados por padrao) e, em cada pagamento, a
+// multa, os juros e a dispensa registrados a parte do valor da mensalidade.
+async function ensureEncargosAtraso() {
+  await addColumnIfMissing('unit', 'encargo_multa_ativa INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('unit', 'encargo_multa_percentual REAL NOT NULL DEFAULT 2');
+  await addColumnIfMissing('unit', 'encargo_juros_ativo INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('unit', 'encargo_juros_mensal_percentual REAL NOT NULL DEFAULT 1');
+  await addColumnIfMissing('pagamento', 'multa_centavos INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('pagamento', 'juros_centavos INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('pagamento', 'dias_atraso INTEGER');
+  await addColumnIfMissing('pagamento', 'encargo_calculado_centavos INTEGER');
+  await addColumnIfMissing('pagamento', 'encargo_dispensado INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('pagamento', 'encargo_dispensa_motivo TEXT');
+  await addColumnIfMissing('pagamento', 'encargo_lancamento_id INTEGER');
+}
+
 // FIN-03 (03/12/2026): lancamentos automaticos de mensalidade e de venda
 // gravados com categoria de outra Rede, de despesa ou sem categoria passam para
 // a categoria de receita da propria Rede ("Mensalidades" ou "Vendas de
@@ -1446,6 +1463,7 @@ async function ensureSchema() {
   await ensureEstornoBaixaAjuste();
   await corrigirCategoriaReceitasAutomaticas();
   await ensureVendaDataOperacao();
+  await ensureEncargosAtraso();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

@@ -20,6 +20,8 @@ export const UI_PERMISSIONS = Object.freeze({
   NAV_TENANT_OVERVIEW: "nav:tenant-overview",
   NAV_PLATFORM_ONBOARDING: "nav:platform-onboarding",
   NAV_HISTORICO_ATIVIDADES: "nav:historico-atividades",
+  // Configuracoes da unidade (08/12/2026): dono altera; admin ve em modo leitura.
+  NAV_CONFIGURACOES: "nav:configuracoes",
   PLANOS_CONTRATAR_RENOVAR: "planos:contratar_renovar",
   PLANOS_GERENCIAR: "planos:gerenciar",
   ALUNOS_ALTERAR_PLANO_COM_DEPENDENTES: "alunos:alterar_plano_com_dependentes",

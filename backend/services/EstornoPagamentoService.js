@@ -136,7 +136,7 @@ async function solicitar(pagamentoId, payload = {}, actor, scope) {
          solicitado_por, solicitado_por_nome, solicitado_por_papel, solicitado_em)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [scope.tenant_id, scope.unit_id, id, mensalidade.id, mensalidade.aluno_id, STATUS.SOLICITADA, motivo,
-        deCentavos(centavos(pagamento.valor_pago)), pagamento.forma_pagamento || null,
+        deCentavos(totalRecebido(pagamento)), pagamento.forma_pagamento || null,
         String(actor.id), actor.name || null, actor.role, agora]
     );
     const estorno = await tx.get('SELECT * FROM pagamento_estorno WHERE id = ?', [r.lastID]);
@@ -244,10 +244,14 @@ async function registrarAutorizacaoExterna(estornoId, payload = {}, actor, scope
   });
 }
 
-// Devolucao por meio no valor integral do pagamento.
+// Valor integral recebido: mensalidade mais multa e juros (FIN-10).
+const totalRecebido = (pagamento) => centavos(pagamento.valor_pago)
+  + Number(pagamento.multa_centavos || 0) + Number(pagamento.juros_centavos || 0);
+
+// Devolucao por meio no valor integral do pagamento (com os encargos).
 function validarDevolucao(payload, pagamento) {
   const original = pagamento.forma_pagamento || null;
-  const total = centavos(pagamento.valor_pago);
+  const total = totalRecebido(pagamento);
   const lista = payload.devolucoes;
   if (lista === undefined || lista === null) {
     if (!original) return { itens: null, original, alternativo: null, motivo: null, comprovante: null };
@@ -386,6 +390,32 @@ async function executar(estornoId, payload = {}, actor, scope) {
       dataLancamento: dataEstorno,
     });
 
+    // FIN-10: o encargo devolvido sai da receita "Multas e juros" com uma
+    // contrapartida propria (uma reversao por lancamento).
+    let encargoInverso = null;
+    if (pagamento.encargo_lancamento_id) {
+      const encargo = await tx.get(
+        "SELECT * FROM conta_financeira WHERE id = ? AND tenant_id = ? AND unit_id = ? AND tipo = 'receita' AND deleted_at IS NULL",
+        [pagamento.encargo_lancamento_id, scope.tenant_id, scope.unit_id]
+      );
+      if (encargo) {
+        const reversaoEncargo = await ReversaoControladaService.inserirRegistroReversao(tx, {
+          modulo: 'pagamentos',
+          tipo: 'encargo_atraso',
+          registroId: pagamento.id,
+          motivo: estorno.motivo,
+          actor: responsavel,
+          metadata: { pagamento_estorno_id: id, pagamento_id: pagamento.id, lancamento_id: encargo.id, valor_estornado: Number(encargo.valor) },
+        });
+        encargoInverso = await ReversaoControladaService.criarLancamentoInverso(tx, {
+          reversao: reversaoEncargo,
+          lancamento: encargo,
+          descricao: `Estorno da multa e dos juros do pagamento ${pagamento.id}`,
+          dataLancamento: dataEstorno,
+        });
+      }
+    }
+
     const marca = await tx.run(
       `UPDATE pagamento SET estornado_em = datetime('now'), estornado_por = ?, reversao_controlada_id = ?
        WHERE id = ? AND estornado_em IS NULL`,
@@ -436,7 +466,7 @@ async function executar(estornoId, payload = {}, actor, scope) {
     await auditoria(tx, {
       actor: responsavel, action: 'executar_estorno_pagamento', estornoId: id, scope,
       before: { estorno, pagamento, mensalidade, saldo: { total_pago: saldoAntes.total_pago, saldo_em_aberto: saldoAntes.saldo_em_aberto } },
-      after: { estorno: estornoDepois, pagamento: pagamentoDepois, mensalidade: mensalidadeDepois, lancamento_inverso: lancamentoInverso, saldo },
+      after: { estorno: estornoDepois, pagamento: pagamentoDepois, mensalidade: mensalidadeDepois, lancamento_inverso: lancamentoInverso, encargo_inverso: encargoInverso, saldo },
       metadata: {
         pagamento_id: pagamento.id,
         mensalidade_id: mensalidade.id,
@@ -505,7 +535,7 @@ async function listar(scope, filtros = {}) {
     }
   }
   const linhas = await runQuery(
-    `SELECT e.*, p.data_pagamento, p.valor_pago, p.forma_pagamento, p.estornado_em, m.vencimento, m.valor_cobrado,
+    `SELECT e.*, p.data_pagamento, p.valor_pago, p.multa_centavos, p.juros_centavos, p.forma_pagamento, p.estornado_em, m.vencimento, m.valor_cobrado,
             m.status AS status_mensalidade, a.nome AS aluno_nome
      FROM pagamento_estorno e
      JOIN pagamento p ON p.id = e.pagamento_id AND p.tenant_id = e.tenant_id AND p.unit_id = e.unit_id

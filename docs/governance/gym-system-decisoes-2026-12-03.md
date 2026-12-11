@@ -39,8 +39,17 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - O teto de peso do frontend deve ser maior que os 200 KB propostos, porque ainda faltam muitas telas a implementar: toast notifications, muitas notificações, muitos alertas e muitos modais.
 - Tudo será paginado e bem filtrado, para evitar tanto o retorno mais lento da API quanto o peso no frontend.
 
+### Cobrança e encargos (07/12/2026)
+
+- FIN-10: os encargos por atraso são configuráveis por unidade. A recepção pode dispensar a multa e os juros de um pagamento. O encargo entra como receita separada, fora da mensalidade.
+- Em pagamento parcial com atraso, o encargo é calculado sobre o valor pago.
+- (08/12/2026) Os juros são habilitáveis ou não. Não aplicar licença aberta (MIT) no Gym System nem no PDV.
+- (08/12/2026) Criar uma parte de configurações do sistema com múltiplas abas, para deixar modificável e alterável por quem precisa operar.
+- A fidelidade pode existir ou não, conforme a academia. Exemplo do dono: numa academia que ele frequenta não há fidelidade; a recorrência é cobrada automaticamente e só funciona via cartão, informado na hora da assinatura.
+
 ## 1.1. Notas e perguntas do Claude (não são decisões)
 
+- **FIN-10, suposições do Claude a confirmar (08/12/2026).** Juros proporcionais por dia (1/30 do percentual mensal por dia de atraso); limites de 2% para a multa e 1% ao mês para os juros, que a unidade pode baixar e não subir; o estorno do pagamento devolve também multa e juros. As três perguntas ficaram sem resposta.
 - **Relação com decisões anteriores.** O uso do SQLite no desenvolvimento e a migração depois do L05 estão no ADR-004. As APIs local e web estão no ADR-001. O ano de dados fictícios corresponde ao L07.1.
 - **Tríade.** A terceira ponta citada ("a outra") é a confidencialidade.
 - **Pergunta ao dono: o que significa "separação de matrizes, de afazeres"?** Separação por rede e unidade, por tipo de tarefa, ou outra coisa?
@@ -171,7 +180,7 @@ Diagnóstico feito na `main` em `a995a01`. O dono revisou os itens e confirmou q
 | FIN-07 | **Cartão tratado como dinheiro à vista.** | Sem taxa da operadora, sem prazo de repasse e sem parcelamento. O "repasse a receber da operadora" da decisão 6 de 16/11/2026 não foi implementado. Receita e saldo ficam acima do que cai no banco. |
 | FIN-08 | **Sem conciliação bancária.** | A conferência compara o sistema com ele mesmo. Não há importação de extrato (OFX ou CSV) para casar Pix, transferências e repasses. |
 | FIN-09 | **Contas a pagar básicas.** | Sem fornecedor, parcelas, recorrência (aluguel lançado à mão todo mês), anexo de comprovante e relatório de vencidas por faixa de atraso. |
-| FIN-10 | **Atraso sem encargos.** | A tolerância zero bloqueia a entrada, mas não há multa nem juros. Decisão de negócio pendente do dono: cobrar ou não encargos por atraso. |
+| FIN-10 | **Atraso sem encargos.** | A tolerância zero bloqueia a entrada, mas não há multa nem juros. **Decidido pelo dono (07 e 08/12/2026):** configurável por unidade, multa e juros ligam separadamente; ver seção 1 e requisitos. |
 
 ### 4.2.1. Achados do L07.1 (07/12/2026, diagnóstico do Claude; regras decididas pelo dono no mesmo dia)
 
@@ -187,5 +196,5 @@ Encontrados ao gerar o ano fictício (ver [l07-1-dados-ficticios.md](l07-1-dados
 1. **Imediato (pilha atual):** corrigir FIN-01 na conferência; corrigir FIN-03 (categoria da própria rede); criar o teste "as telas batem entre si", que roda a jornada do piloto e exige o mesmo número na conferência, nos indicadores, no painel da Rede e na soma dos caixas. **Integrado em 07/12/2026** (`62bf067`, PR #16), com o `smoke-fin-telas-batem`. A FIN-03 também cobria a receita de venda, que usava o id fixo 2 ("Água", de despesa, na base de desenvolvimento).
 2. **Na migração para o PostgreSQL (L13):** livro-razão de movimentos imutáveis em centavos inteiros, com data de caixa e data de competência; todos os relatórios derivados dele; estorno como movimento de saída, nunca como despesa. Resolve FIN-01, FIN-02, FIN-04, FIN-05 e FIN-06. Fazer antes da migração obrigaria a refazer o trabalho.
 3. **Com o plugin de pagamentos (L10 a L12):** FIN-07 (taxa, repasse e parcelamento do cartão).
-4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 depende da decisão do dono.
-5. **Antes do piloto:** FIN-11 e FIN-12. **Em revisão desde 07/12/2026**, com o `smoke-fin-11-12-datas`.
+4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 **em revisão desde 08/12/2026**, com o `smoke-fin-10-encargos-datas` e a tela Configurações.
+5. **Antes do piloto:** FIN-11 e FIN-12. **Integrado em 07/12/2026** (`4cbf9e6`, PR #18), com o `smoke-fin-11-12-datas`.

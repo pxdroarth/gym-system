@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const UnitService = require('../services/UnitService');
+const EncargoAtrasoService = require('../services/EncargoAtrasoService');
 const { runGet, runTransaction } = require('../dbHelper');
 const AuditService = require('../services/AuditService');
 const AppError = require('../errors/AppError');
@@ -46,6 +47,32 @@ router.patch('/politica-retorno', async (req, res, next) => {
       }, tx);
     });
     res.json({ politica, configurada: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// FIN-10: encargos por atraso da unidade. Qualquer operador da unidade le
+// (a tela de Configuracoes mostra em modo leitura); so o dono altera.
+router.get('/encargos', async (req, res, next) => {
+  try {
+    assertActiveOperator(req);
+    const scope = requireScope(req);
+    res.json(await EncargoAtrasoService.obterConfig(scope));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/encargos', async (req, res, next) => {
+  try {
+    assertActiveOperator(req);
+    const scope = requireScope(req);
+    if (req.operator.papel !== USER_ROLES.OWNER) {
+      throw new AppError('Somente o dono pode configurar multa e juros', 403, 'PERMISSAO_NEGADA');
+    }
+    const actor = actorWithScope(AuditService.getActorFromRequest(req), scope);
+    res.json(await EncargoAtrasoService.salvarConfig(req.body || {}, actor, scope));
   } catch (error) {
     next(error);
   }

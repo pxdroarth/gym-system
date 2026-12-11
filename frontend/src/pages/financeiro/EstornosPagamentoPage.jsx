@@ -145,6 +145,8 @@ export default function EstornosPagamentoPage() {
                     <Button size="sm" variant="secondary" onClick={() => setAberto({
                       id: p.pagamento_id,
                       valor_pago: p.valor_pago,
+                      multa_centavos: p.multa_centavos,
+                      juros_centavos: p.juros_centavos,
                       data_pagamento: p.data_pagamento,
                       forma_pagamento: p.forma_pagamento,
                     })}>Abrir</Button>

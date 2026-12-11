@@ -64,6 +64,7 @@ const CATEGORIA_PADRAO_POR_ORIGEM = Object.freeze({
   mensalidade: 'Mensalidades',
   pagamento_mensalidade: 'Mensalidades',
   venda_produto: 'Vendas de produtos',
+  encargo_atraso: 'Multas e juros',
 });
 
 async function categoriaPadraoDaRede(nome, tenantId, client = null) {

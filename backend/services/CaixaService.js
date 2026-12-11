@@ -105,7 +105,7 @@ async function obterCaixa(tx, id, scope) {
 async function esperadoDoCaixa(tx, caixa) {
   const id = caixa.id;
   const [pagamentos, vendas, devolucoes, movimentos] = await Promise.all([
-    tx.all('SELECT forma_pagamento AS meio, SUM(CAST(ROUND(valor_pago * 100) AS INTEGER)) AS c, COUNT(*) AS n FROM pagamento WHERE caixa_id = ? GROUP BY forma_pagamento', [id]),
+    tx.all('SELECT forma_pagamento AS meio, SUM(CAST(ROUND(valor_pago * 100) AS INTEGER) + COALESCE(multa_centavos, 0) + COALESCE(juros_centavos, 0)) AS c, COUNT(*) AS n FROM pagamento WHERE caixa_id = ? GROUP BY forma_pagamento', [id]),
     tx.all(`SELECT meio, tipo, SUM(valor_centavos) AS c, COUNT(*) AS n FROM venda_pagamento WHERE caixa_id = ? GROUP BY meio, tipo`, [id]),
     tx.all('SELECT meio, SUM(valor_centavos) AS c, COUNT(*) AS n FROM pagamento_devolucao WHERE caixa_id = ? GROUP BY meio', [id]),
     tx.all('SELECT tipo, SUM(valor_centavos) AS c, COUNT(*) AS n FROM caixa_movimento WHERE caixa_id = ? GROUP BY tipo', [id]),

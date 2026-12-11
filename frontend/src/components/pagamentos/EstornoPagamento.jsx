@@ -17,6 +17,7 @@ import {
 } from "../vendas/EstornoVenda";
 import { ValoresPorMeio, centavosDe, linhaVazia, paraApi, situacaoPagamento } from "../vendas/PagamentoPorMeio";
 import { BotaoCorrigirMeio } from "../financeiro/CorrigirMeio";
+import { encargosDoPagamento } from "./EncargosPagamento";
 import {
   aprovarEstornoPagamento,
   executarEstornoPagamento,
@@ -103,7 +104,9 @@ export function EstornoPagamentoPainel({ pagamento, onChanged }) {
 
   const executado = pedidos.find((p) => p.status === "executada");
   const aberto = pedidos.find((p) => p.status === "aprovada") || pedidos.find((p) => p.status === "solicitada");
-  const totalCentavos = centavosDe(pagamento.valor_pago);
+  // FIN-10: o estorno devolve tambem a multa e os juros recebidos.
+  const encargos = encargosDoPagamento(pagamento);
+  const totalCentavos = centavosDe(pagamento.valor_pago) + Math.round(encargos * 100);
   const meioOriginal = pagamento.forma_pagamento || null;
   const podeRegistrar = perm.registrar && aberto?.status === "solicitada";
 
@@ -195,7 +198,9 @@ export function EstornoPagamentoPainel({ pagamento, onChanged }) {
         </div>
         <div className="sales-modal-summary__item">
           <div className="sales-modal-summary__label">Valor estornado</div>
-          <div className="sales-modal-summary__value">{formatarMoeda(pagamento.valor_pago)} (integral)</div>
+          <div className="sales-modal-summary__value">
+            {formatarMoeda(totalCentavos / 100)} (integral{encargos > 0 ? `, com ${formatarMoeda(encargos)} de multa e juros` : ""})
+          </div>
         </div>
       </div>
 
@@ -387,7 +392,11 @@ export function PagamentosMensalidadeModal({ mensalidade, pagamentos, onClose, o
               {lista.map((p) => (
                 <tr key={p.id} data-pagamento-id={p.id}>
                   <td>{formatarData(p.data_pagamento)}</td>
-                  <td>{formatarMoeda(p.valor_pago)}</td>
+                  <td>
+                    {formatarMoeda(p.valor_pago)}
+                    {encargosDoPagamento(p) > 0 && <span className="block text-xs text-gray-500">+ {formatarMoeda(encargosDoPagamento(p))} multa e juros</span>}
+                    {Number(p.encargo_dispensado) === 1 && <span className="block text-xs text-gray-500">Multa e juros dispensados</span>}
+                  </td>
                   <td>{rotuloMeioPagamento(p.forma_pagamento)}</td>
                   <td>{p.estornado_em ? <Badge tone="red">Estornado</Badge> : <EstornoBadge status={p.estorno_status} />}</td>
                   <td>
