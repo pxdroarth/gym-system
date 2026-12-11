@@ -28,10 +28,14 @@ async function apiLogin(request, login) {
   return { user: data.usuario, headers: () => ({ Authorization: `Bearer ${data.token}`, 'X-Unit-Id': String(matriz.id) }) };
 }
 
+// Dia no fuso da academia (o mesmo da API), e nao no fuso da maquina que roda
+// o teste: no CI (UTC), depois das 21h de Brasilia ja seria o dia seguinte e o
+// atraso daria 9 dias em vez de 10.
 function diaLocal(deslocamento = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + deslocamento);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.APP_TIMEZONE || 'America/Sao_Paulo' }).format(new Date());
+  const d = new Date(`${hoje}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deslocamento);
+  return d.toISOString().slice(0, 10);
 }
 
 // Aluno com uma mensalidade de R$ 100 vencida ha 10 dias.
