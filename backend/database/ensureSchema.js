@@ -487,6 +487,24 @@ async function ensureEncargosAtraso() {
   await addColumnIfMissing('pagamento', 'encargo_lancamento_id INTEGER');
 }
 
+// Politicas da unidade (09/12/2026): valor por chave do catalogo em
+// services/PoliticaService.js. Sem linha, vale o padrao do catalogo.
+async function ensurePoliticaUnidade() {
+  await runExecute(`
+    CREATE TABLE IF NOT EXISTS politica_unidade (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      unit_id INTEGER NOT NULL,
+      chave TEXT NOT NULL,
+      valor_json TEXT NOT NULL,
+      updated_at TEXT DEFAULT (datetime('now')),
+      updated_by TEXT,
+      updated_by_nome TEXT,
+      UNIQUE (tenant_id, unit_id, chave)
+    )
+  `);
+}
+
 // FIN-03 (03/12/2026): lancamentos automaticos de mensalidade e de venda
 // gravados com categoria de outra Rede, de despesa ou sem categoria passam para
 // a categoria de receita da propria Rede ("Mensalidades" ou "Vendas de
@@ -1464,6 +1482,7 @@ async function ensureSchema() {
   await corrigirCategoriaReceitasAutomaticas();
   await ensureVendaDataOperacao();
   await ensureEncargosAtraso();
+  await ensurePoliticaUnidade();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

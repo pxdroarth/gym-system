@@ -200,6 +200,10 @@ async function solicitar(vendaId, payload = {}, actor, scope) {
     if (venda.reversao_controlada_id) {
       throw new AppError('Venda ja estornada', 409, 'VENDA_JA_REVERTIDA');
     }
+    // Politica da unidade: prazo para pedir estorno.
+    await require('./PoliticaService').exigirDentroDoPrazoDeEstorno({
+      dataOriginal: venda.data_operacao || dataOperacionalDaVenda(venda.data_venda), hoje: dataLocal.dataLocalISO(), operacao: 'venda', scope, client: tx,
+    });
     // Um unico pedido ativo por venda: reenvio ou pedido concorrente recebe o
     // existente, com o estado preservado.
     const existente = await pedidoAtivo(tx, id, scope);

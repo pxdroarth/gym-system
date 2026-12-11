@@ -123,7 +123,7 @@ function respostaBloqueada(status, motivo, aluno, responsavel_id = null) {
   };
 }
 
-async function avaliarAcessoAluno(alunoId, options = {}) {
+async function avaliarAcessoAlunoBase(alunoId, options = {}) {
   const id = Number(alunoId);
   if (!id) throw new AppError('aluno_id e obrigatorio', 400, 'ALUNO_ID_INVALIDO');
   // `options.agora` existe para testes; em operacao e o instante da requisicao.
@@ -277,6 +277,56 @@ async function avaliarAcessoAluno(alunoId, options = {}) {
     aluno,
     responsavel_id,
   };
+}
+
+// Politicas da unidade (09/12/2026) sobre o bloqueio por inadimplencia:
+// tolerancia de atraso em dias e o modo "deixar entrar e avisar". Aluno
+// inativo, sem matricula ou com vinculo irregular continua barrado.
+const MOTIVOS_INADIMPLENCIA = new Set([
+  'mensalidade_vencida', 'responsavel_inadimplente', 'sem_cobertura_paga_vigente',
+  'cobertura_proporcional_encerrada', 'sem_mensalidade_vigente',
+]);
+const MOTIVOS_COM_TOLERANCIA = new Set(['mensalidade_vencida', 'responsavel_inadimplente', 'sem_cobertura_paga_vigente']);
+
+async function vencimentoMaisAntigoEmAberto(alunoId, hoje, scope) {
+  const row = await runGet(
+    `SELECT MIN(DATE(vencimento)) AS vencimento FROM mensalidade
+     WHERE aluno_id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL
+       AND status IN (?, ?, ?) AND DATE(vencimento) <= DATE(?)`,
+    [alunoId, scope.tenant_id, scope.unit_id, MENSALIDADE_STATUS.EM_ABERTO, MENSALIDADE_STATUS.PARCIAL, MENSALIDADE_STATUS.VENCIDO, hoje]
+  );
+  return row?.vencimento || null;
+}
+
+async function avaliarAcessoAluno(alunoId, options = {}) {
+  const base = await avaliarAcessoAlunoBase(alunoId, options);
+  const scope = options.scope;
+  if (base.ok || base.status !== ACESSO_STATUS.BLOQUEADO_INADIMPLENCIA || !MOTIVOS_INADIMPLENCIA.has(base.motivo)
+    || !scope?.tenant_id || !scope?.unit_id) {
+    return base;
+  }
+  const PoliticaService = require('./PoliticaService');
+  const hoje = hojeISO(options.agora || new Date());
+  const liberado = (motivo, pendencia) => ({
+    ...base, ok: true, status: ACESSO_STATUS.LIBERADO_COM_RESTRICAO, resultado: ACESSO_RESULTADO.PERMITIDO,
+    motivo, motivo_original: base.motivo, pendencia: { ...(base.pendencia || {}), ...pendencia },
+  });
+
+  const tolerancia = await PoliticaService.obter(scope, 'acesso.tolerancia_dias');
+  if (tolerancia > 0 && MOTIVOS_COM_TOLERANCIA.has(base.motivo)) {
+    const vencimento = await vencimentoMaisAntigoEmAberto(base.responsavel_id || Number(alunoId), hoje, scope);
+    const atraso = vencimento ? PoliticaService.diasEntre(vencimento, hoje) : null;
+    if (atraso !== null && atraso <= tolerancia) {
+      return liberado('tolerancia_atraso', {
+        vencimento, dias_atraso: atraso, tolerancia_dias: tolerancia,
+        entra_ate: new Date(Date.parse(`${vencimento}T12:00:00Z`) + tolerancia * 86400000).toISOString().slice(0, 10),
+      });
+    }
+  }
+  if (await PoliticaService.obter(scope, 'acesso.inadimplente_modo') === 'avisar') {
+    return liberado('inadimplente_com_aviso', {});
+  }
+  return base;
 }
 
 async function registrarAcesso(payload = {}, scope = null) {

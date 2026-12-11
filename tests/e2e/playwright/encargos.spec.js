@@ -93,7 +93,7 @@ test.describe('Multa e juros por atraso', () => {
     const config = await (await request.get(`${api}/units/encargos`, { headers: owner.headers() })).json();
     expect(config).toMatchObject({ multa_ativa: true, multa_percentual: 2, juros_ativo: true, juros_mensal_percentual: 1 });
 
-    await page.getByRole('tab', { name: 'Estornos e aprovações' }).click();
+    await page.getByRole('tab', { name: 'Descontos e estornos' }).click();
     await expect(page.getByText('Estorno de pagamento de mensalidade')).toBeVisible();
 
     const contexto = await browser.newContext({ baseURL });

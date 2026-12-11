@@ -128,6 +128,10 @@ async function solicitar(pagamentoId, payload = {}, actor, scope) {
     const mensalidade = await obterMensalidade(tx, pagamento, scope);
     const existente = await pedidoAtivo(tx, id, scope);
     if (existente) return { estorno: existente, existente: true };
+    // Politica da unidade: prazo para pedir estorno.
+    await require('./PoliticaService').exigirDentroDoPrazoDeEstorno({
+      dataOriginal: pagamento.data_pagamento, hoje: dataLocal.dataLocalISO(), operacao: 'pagamento', scope, client: tx,
+    });
 
     const agora = new Date().toISOString();
     const r = await tx.run(

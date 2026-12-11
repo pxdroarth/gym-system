@@ -304,6 +304,17 @@ export async function salvarConfigEncargos(config) {
   return response.data;
 }
 
+// Politicas da unidade (09/12/2026): catalogo com o valor atual de cada uma.
+export async function fetchPoliticas() {
+  const response = await api.get('/politicas');
+  return response.data;
+}
+
+export async function salvarPolitica(chave, valor) {
+  const response = await api.patch(`/politicas/${encodeURIComponent(chave)}`, { valor });
+  return response.data;
+}
+
 export async function fetchPoliticaEstornoPagamento() {
   const response = await api.get('/pagamentos/estornos/politica');
   return response.data;

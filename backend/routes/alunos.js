@@ -203,6 +203,14 @@ function normalizarEmail(body) {
   return { definido: true, valor };
 }
 
+async function camposObrigatoriosFaltando(scope, { telefone, email }) {
+  const PoliticaService = require('../services/PoliticaService');
+  const faltando = [];
+  if (await PoliticaService.obter(scope, 'cadastro.telefone_obrigatorio') && !String(telefone || '').trim()) faltando.push('telefone');
+  if (await PoliticaService.obter(scope, 'cadastro.email_obrigatorio') && !email) faltando.push('e-mail');
+  return faltando;
+}
+
 router.post('/', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);
@@ -235,6 +243,12 @@ router.post('/', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res, 
       email = normalizarEmail(req.body);
     } catch (erro) {
       return res.status(400).json({ error: erro.message, code: erro.code });
+    }
+
+    // Politicas da unidade (09/12/2026): telefone e e-mail obrigatorios.
+    const faltando = await camposObrigatoriosFaltando(scope, { telefone, email: email.valor });
+    if (faltando.length) {
+      return res.status(400).json({ error: `Campos obrigatórios nesta unidade: ${faltando.join(' e ')}`, code: 'ALUNO_CAMPO_OBRIGATORIO', campos: faltando });
     }
 
     const statusFinal = req.operator.papel === USER_ROLES.RECEPCAO
@@ -324,6 +338,14 @@ router.put('/:id', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res
       email = normalizarEmail(req.body);
     } catch (erro) {
       return res.status(400).json({ error: erro.message, code: erro.code });
+    }
+
+    // Politicas da unidade (09/12/2026): telefone e e-mail obrigatorios.
+    const emailAtual = email.definido ? email.valor
+      : (await runGet('SELECT email FROM aluno WHERE id = ? AND tenant_id = ? AND unit_id = ?', [id, scope.tenant_id, scope.unit_id]))?.email || null;
+    const faltando = await camposObrigatoriosFaltando(scope, { telefone, email: emailAtual });
+    if (faltando.length) {
+      return res.status(400).json({ error: `Campos obrigatórios nesta unidade: ${faltando.join(' e ')}`, code: 'ALUNO_CAMPO_OBRIGATORIO', campos: faltando });
     }
 
     const statusFinal = (status || 'ativo') === 'inativo' ? 'inativo' : 'ativo';

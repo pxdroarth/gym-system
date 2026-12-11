@@ -102,6 +102,20 @@ function buildObservacoesContratacao(body = {}) {
   return partes.filter(Boolean).join(' | ');
 }
 
+
+// Politica da unidade (09/12/2026): desconto manual maximo por perfil, em
+// percentual do valor do plano (antes do proporcional). Dono sem limite.
+async function exigirLimiteDesconto(req, scope, aluno, plano, client = null) {
+  const descontoManual = Number(req.body?.desconto_manual || 0);
+  if (!descontoManual) return;
+  const { valor_base: valorBase } = calcularPreviewContratacaoRenovacao({
+    aluno, plano, valor_manual: req.body?.valor_manual, desconto_manual: 0,
+  });
+  await require('../services/PoliticaService').exigirDescontoPermitido({
+    papel: req.operator?.papel, descontoManual, valorBase, scope, client,
+  });
+}
+
 router.post('/preview-cobertura',
   requirePermission(PERMISSIONS.PLANOS_CONTRATAR_RENOVAR),
   requirePermission(PERMISSIONS.PAGAMENTOS_REGISTRAR),
@@ -134,6 +148,8 @@ router.post('/preview-cobertura',
     if (!plano) {
       throw new AppError('Plano nao encontrado no escopo atual', 404, 'PLANO_NAO_ENCONTRADO_NO_ESCOPO');
     }
+
+    await exigirLimiteDesconto(req, scope, aluno, plano);
 
     if (isPlanoAvulso(plano)) {
       if (Number(aluno.plano_id) !== planoId) {
@@ -222,6 +238,8 @@ router.post(
       if (!plano) {
         throw new AppError('Plano nao encontrado no escopo atual', 404, 'PLANO_NAO_ENCONTRADO_NO_ESCOPO');
       }
+
+      await exigirLimiteDesconto(req, scope, aluno, plano, tx);
 
       const proposta = isPlanoAvulso(plano)
         ? await MensalidadeService.prepararMensalidadePadrao(alunoId, scope, tx, {

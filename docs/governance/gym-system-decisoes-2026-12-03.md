@@ -45,11 +45,13 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - Em pagamento parcial com atraso, o encargo é calculado sobre o valor pago.
 - (08/12/2026) Os juros são habilitáveis ou não. Não aplicar licença aberta (MIT) no Gym System nem no PDV.
 - (08/12/2026) Criar uma parte de configurações do sistema com múltiplas abas, para deixar modificável e alterável por quem precisa operar.
+- (09/12/2026) Adicionar nas configurações políticas alteráveis, que podem mudar de acordo com o que o dono deseja: múltiplas políticas, além das configurações da própria aplicação, como outros sistemas têm. Primeiro lote escolhido: tolerância de atraso; bloquear ou só avisar o inadimplente; horário de acesso por plano; fidelidade e multa; trancamento; aviso prévio de cancelamento; pró-rata na 1ª matrícula; desconto máximo por perfil; diferença de caixa tolerada; prazo para pedir estorno; troco inicial padrão; campos obrigatórios; aviso de vencimento.
 - A fidelidade pode existir ou não, conforme a academia. Exemplo do dono: numa academia que ele frequenta não há fidelidade; a recorrência é cobrada automaticamente e só funciona via cartão, informado na hora da assinatura.
 
 ## 1.1. Notas e perguntas do Claude (não são decisões)
 
 - **FIN-10, suposições do Claude a confirmar (08/12/2026).** Juros proporcionais por dia (1/30 do percentual mensal por dia de atraso); limites de 2% para a multa e 1% ao mês para os juros, que a unidade pode baixar e não subir; o estorno do pagamento devolve também multa e juros. As três perguntas ficaram sem resposta.
+- **Políticas da unidade, divisão do Claude (09/12/2026).** Entregues primeiro as políticas que só parametrizam regras que já existem, com padrão igual ao comportamento anterior. Ficam para um segundo lote, porque criam funções novas e pedem regras do dono: horário de acesso por plano, fidelidade e multa, trancamento, aviso prévio de cancelamento e pró-rata da 1ª matrícula (o que cobrar quando desligado). Campos obrigatórios cobrem telefone e e-mail; CPF e atestado não existem no cadastro.
 - **Relação com decisões anteriores.** O uso do SQLite no desenvolvimento e a migração depois do L05 estão no ADR-004. As APIs local e web estão no ADR-001. O ano de dados fictícios corresponde ao L07.1.
 - **Tríade.** A terceira ponta citada ("a outra") é a confidencialidade.
 - **Pergunta ao dono: o que significa "separação de matrizes, de afazeres"?** Separação por rede e unidade, por tipo de tarefa, ou outra coisa?

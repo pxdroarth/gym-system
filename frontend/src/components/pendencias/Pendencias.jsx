@@ -305,6 +305,13 @@ export function PendenciasAluno({ aluno, versao }) {
 // Texto do teste de acesso quando ha pendencia por estorno.
 export function mensagemAcessoPendencia(avaliacao) {
   const p = avaliacao?.pendencia;
+  // Politicas da unidade (09/12/2026): tolerancia de atraso e "deixar entrar e avisar".
+  if (avaliacao?.motivo === "tolerancia_atraso" && p) {
+    return `Acesso liberado na tolerância: mensalidade vencida em ${formatarData(p.vencimento)} (${p.dias_atraso} ${p.dias_atraso === 1 ? "dia" : "dias"} de atraso). Entra até ${formatarData(p.entra_ate)}; cobre o aluno.`;
+  }
+  if (avaliacao?.motivo === "inadimplente_com_aviso") {
+    return "Acesso liberado com aviso: o aluno está com a mensalidade em atraso. Cobre o aluno.";
+  }
   if (!p) return null;
   if (avaliacao.motivo === "cobertura_proporcional") {
     return `Acesso liberado com pendência: saldo de ${formatarMoeda(p.saldo_em_aberto)}; cobertura até ${formatarData(p.cobertura_ate)}. Contate o aluno.`;
