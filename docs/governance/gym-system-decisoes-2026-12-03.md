@@ -46,6 +46,7 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - (08/12/2026) Os juros são habilitáveis ou não. Não aplicar licença aberta (MIT) no Gym System nem no PDV.
 - (08/12/2026) Criar uma parte de configurações do sistema com múltiplas abas, para deixar modificável e alterável por quem precisa operar.
 - (09/12/2026) Adicionar nas configurações políticas alteráveis, que podem mudar de acordo com o que o dono deseja: múltiplas políticas, além das configurações da própria aplicação, como outros sistemas têm. Primeiro lote escolhido: tolerância de atraso; bloquear ou só avisar o inadimplente; horário de acesso por plano; fidelidade e multa; trancamento; aviso prévio de cancelamento; pró-rata na 1ª matrícula; desconto máximo por perfil; diferença de caixa tolerada; prazo para pedir estorno; troco inicial padrão; campos obrigatórios; aviso de vencimento.
+- (10/12/2026) Enquanto não há versão final do app, a validação não precisa ser feita a cada entrega: commits normais, e os testes e a validação só no fechamento de cada bloco, para economizar tempo.
 - A fidelidade pode existir ou não, conforme a academia. Exemplo do dono: numa academia que ele frequenta não há fidelidade; a recorrência é cobrada automaticamente e só funciona via cartão, informado na hora da assinatura.
 
 ## 1.1. Notas e perguntas do Claude (não são decisões)
@@ -198,5 +199,5 @@ Encontrados ao gerar o ano fictício (ver [l07-1-dados-ficticios.md](l07-1-dados
 1. **Imediato (pilha atual):** corrigir FIN-01 na conferência; corrigir FIN-03 (categoria da própria rede); criar o teste "as telas batem entre si", que roda a jornada do piloto e exige o mesmo número na conferência, nos indicadores, no painel da Rede e na soma dos caixas. **Integrado em 07/12/2026** (`62bf067`, PR #16), com o `smoke-fin-telas-batem`. A FIN-03 também cobria a receita de venda, que usava o id fixo 2 ("Água", de despesa, na base de desenvolvimento).
 2. **Na migração para o PostgreSQL (L13):** livro-razão de movimentos imutáveis em centavos inteiros, com data de caixa e data de competência; todos os relatórios derivados dele; estorno como movimento de saída, nunca como despesa. Resolve FIN-01, FIN-02, FIN-04, FIN-05 e FIN-06. Fazer antes da migração obrigaria a refazer o trabalho.
 3. **Com o plugin de pagamentos (L10 a L12):** FIN-07 (taxa, repasse e parcelamento do cartão).
-4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 **em revisão desde 08/12/2026**, com o `smoke-fin-10-encargos-datas` e a tela Configurações.
+4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 **integrada em 10/12/2026** (`8b97374`, PR #19), com o `smoke-fin-10-encargos-datas` e a tela Configurações.
 5. **Antes do piloto:** FIN-11 e FIN-12. **Integrado em 07/12/2026** (`4cbf9e6`, PR #18), com o `smoke-fin-11-12-datas`.
