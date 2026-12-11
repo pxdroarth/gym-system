@@ -212,7 +212,16 @@ function roleHasPermission(role, permission) {
   return (ROLE_PERMISSIONS[role] || []).includes(permission);
 }
 
+
+// Configuracoes da unidade (politicas, encargos, caixa obrigatorio, politicas
+// de estorno e de retorno): o dono da rede e o admin da plataforma, que e a
+// conta master (decisao do dono, 10/12/2026). A auditoria registra quem alterou.
+function podeConfigurarUnidade(papel) {
+  return papel === USER_ROLES.OWNER || papel === USER_ROLES.PLATFORM_ADMIN;
+}
+
 module.exports = {
+  podeConfigurarUnidade,
   USER_ROLES,
   USER_ROLE_VALUES: Object.values(USER_ROLES),
   USER_STATUS,

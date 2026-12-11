@@ -10,7 +10,7 @@ import useAuth from "../../hooks/useAuth";
 import { api } from "../../services/Api";
 import { fetchPlanos } from "../../services/planoService";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
-import { ROLES, UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
+import { UI_PERMISSIONS, podeConfigurarUnidade, userHasUiPermission } from "../../utils/permissions";
 import ModalPlanoForm from "./ModalPlanoForm";
 
 function PoliticaRetorno({ unidade }) {
@@ -103,7 +103,7 @@ export default function PlanosPage() {
         actions={canManagePlanos ? <Button onClick={abrirModalNovo}>+ Novo Plano</Button> : null}
       />
 
-      {user?.papel === ROLES.OWNER && currentUnit && (
+      {podeConfigurarUnidade(user) && currentUnit && (
         <PoliticaRetorno key={currentUnit.id} unidade={currentUnit} />
       )}
       <Card>

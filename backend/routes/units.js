@@ -6,14 +6,14 @@ const { runGet, runTransaction } = require('../dbHelper');
 const AuditService = require('../services/AuditService');
 const AppError = require('../errors/AppError');
 const { actorWithScope, requireScope } = require('../helpers/scope');
-const { PERMISSIONS, USER_ROLES } = require('../constants/userRoles');
+const { PERMISSIONS, podeConfigurarUnidade } = require('../constants/userRoles');
 const { assertActiveOperator, requirePermission } = require('../middlewares/requirePermission');
 
 function escopoDono(req) {
   assertActiveOperator(req);
   const scope = requireScope(req);
-  if (req.operator.papel !== USER_ROLES.OWNER) {
-    throw new AppError('Somente o dono pode configurar a politica de retorno', 403, 'PERMISSAO_NEGADA');
+  if (!podeConfigurarUnidade(req.operator.papel)) {
+    throw new AppError('Somente o dono ou o admin da plataforma pode configurar a politica de retorno', 403, 'PERMISSAO_NEGADA');
   }
   return scope;
 }
@@ -68,8 +68,8 @@ router.patch('/encargos', async (req, res, next) => {
   try {
     assertActiveOperator(req);
     const scope = requireScope(req);
-    if (req.operator.papel !== USER_ROLES.OWNER) {
-      throw new AppError('Somente o dono pode configurar multa e juros', 403, 'PERMISSAO_NEGADA');
+    if (!podeConfigurarUnidade(req.operator.papel)) {
+      throw new AppError('Somente o dono ou o admin da plataforma pode configurar multa e juros', 403, 'PERMISSAO_NEGADA');
     }
     const actor = actorWithScope(AuditService.getActorFromRequest(req), scope);
     res.json(await EncargoAtrasoService.salvarConfig(req.body || {}, actor, scope));
