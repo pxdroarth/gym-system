@@ -7,7 +7,7 @@ const ReversaoControladaService = require('../services/ReversaoControladaService
 const EstornoVendaService = require('../services/EstornoVendaService');
 const VendaPagamentoService = require('../services/VendaPagamentoService');
 const { deCentavos } = require('../utils/dinheiro');
-const { PERMISSIONS, USER_ROLES } = require('../constants/userRoles');
+const { PERMISSIONS, podeConfigurarUnidade } = require('../constants/userRoles');
 const { requirePermission, assertActiveOperator } = require('../middlewares/requirePermission');
 const AppError = require('../errors/AppError');
 const { actorWithScope, requireScope } = require('../helpers/scope');
@@ -154,8 +154,8 @@ router.patch('/estornos/politica', async (req, res, next) => {
   try {
     const operator = assertActiveOperator(req);
     const scope = requireScope(req);
-    if (operator.papel !== USER_ROLES.OWNER) {
-      throw new AppError('Somente o dono pode configurar a politica de estorno', 403, 'PERMISSAO_NEGADA');
+    if (!podeConfigurarUnidade(operator.papel)) {
+      throw new AppError('Somente o dono ou o admin da plataforma pode configurar a politica de estorno', 403, 'PERMISSAO_NEGADA');
     }
     res.json(await EstornoVendaService.definirPolitica(req.body?.contas_distintas, ator(req, scope), scope));
   } catch (error) {

@@ -5,7 +5,7 @@ const AppError = require('../errors/AppError');
 const AuditService = require('../services/AuditService');
 const CaixaService = require('../services/CaixaService');
 const { actorWithScope, requireScope } = require('../helpers/scope');
-const { PERMISSIONS, USER_ROLES } = require('../constants/userRoles');
+const { PERMISSIONS, podeConfigurarUnidade } = require('../constants/userRoles');
 const { requirePermission, assertActiveOperator } = require('../middlewares/requirePermission');
 
 const ator = (req, scope) => actorWithScope(AuditService.getActorFromRequest(req), scope);
@@ -23,8 +23,8 @@ router.patch('/politica', async (req, res, next) => {
   try {
     const operator = assertActiveOperator(req);
     const scope = requireScope(req);
-    if (operator.papel !== USER_ROLES.OWNER) {
-      throw new AppError('Somente o dono pode configurar a exigencia de caixa', 403, 'PERMISSAO_NEGADA');
+    if (!podeConfigurarUnidade(operator.papel)) {
+      throw new AppError('Somente o dono ou o admin da plataforma pode configurar a exigencia de caixa', 403, 'PERMISSAO_NEGADA');
     }
     res.json(await CaixaService.definirPolitica(req.body?.caixa_obrigatorio, ator(req, scope), scope));
   } catch (error) {

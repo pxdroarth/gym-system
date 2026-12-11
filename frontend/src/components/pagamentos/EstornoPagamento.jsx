@@ -6,7 +6,7 @@ import Input from "../ui/Input";
 import Modal from "../ui/Modal";
 import Select from "../ui/Select";
 import useAuth from "../../hooks/useAuth";
-import { UI_PERMISSIONS, getRoleLabel, userHasUiPermission } from "../../utils/permissions";
+import { UI_PERMISSIONS, getRoleLabel, podeConfigurarUnidade, userHasUiPermission } from "../../utils/permissions";
 import {
   EstornoBadge,
   EtapasPedido,
@@ -60,7 +60,7 @@ export function usePermissoesEstornoPagamento() {
   const aprovar = tem(UI_PERMISSIONS.PAGAMENTOS_ESTORNO_APROVAR);
   const registrar = tem(UI_PERMISSIONS.PAGAMENTOS_ESTORNO_REGISTRAR_AUTORIZACAO);
   const executar = tem(UI_PERMISSIONS.PAGAMENTOS_ESTORNO_EXECUTAR);
-  return { user, solicitar, aprovar, registrar, executar, dono: user?.papel === "owner", algum: solicitar || aprovar || registrar || executar };
+  return { user, solicitar, aprovar, registrar, executar, dono: podeConfigurarUnidade(user), algum: solicitar || aprovar || registrar || executar };
 }
 
 const STATUS_MENSALIDADE = { pago: "Paga", parcial: "Parcial", em_aberto: "Em aberto", vencido: "Vencida" };

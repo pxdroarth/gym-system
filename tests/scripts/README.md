@@ -424,7 +424,7 @@ Rode em base descartável semeada, **sem** a API no ar: o smoke sobe a própria 
 node tests\scripts\smoke-fin-10-encargos-datas.js
 ```
 
-- **Configuração:** vem desligada; só o dono altera; multa acima de 2% e juros acima de 1% ao mês são recusados.
+- **Configuração:** vem desligada; só o dono e o admin da plataforma (conta master) alteram; multa acima de 2% e juros acima de 1% ao mês são recusados.
 - **Cálculo:** cobrança vencida em 10/03 paga pela metade em 20/03: multa de 2% e juros de 1% ao mês por 10 dias, sobre o valor pago; a tela que mostrar outro valor é recusada (409 `ENCARGOS_ALTERADOS`). O encargo não abate a mensalidade.
 - **Dispensa:** o restante pago em 25/03 com dispensa da recepção; sem motivo é recusado (422); com motivo fica registrado com o valor que seria cobrado.
 - **Dinheiro:** o encargo vira receita em "Multas e juros", entra no caixa do turno, na conferência por meio (`encargos_entrada`) e nos indicadores (`encargos_recebidos`).
@@ -441,7 +441,7 @@ Rode em base descartável semeada, **sem** a API no ar: o smoke sobe a própria 
 node tests\scripts\smoke-politicas-datas.js
 ```
 
-Confere o catálogo e os padrões (iguais à regra anterior), que só o dono altera e os limites; a tolerância de atraso e o modo "deixar entrar e avisar" no acesso; o desconto máximo do admin (o dono sem limite); a diferença de caixa tolerada (R$ 0,50 a menos sem diferença, R$ 2,00 com); o troco sugerido; o prazo para pedir estorno de venda e de pagamento; e telefone e e-mail obrigatórios no cadastro e na edição. No fim, devolve as políticas ao padrão. No `smoke-sqlite.ps1` roda depois do `smoke-fin-10-encargos-datas`.
+Confere o catálogo e os padrões (iguais à regra anterior), que só o dono e o admin da plataforma (conta master) alteram, e os limites; a tolerância de atraso e o modo "deixar entrar e avisar" no acesso; o desconto máximo do admin (o dono sem limite); a diferença de caixa tolerada (R$ 0,50 a menos sem diferença, R$ 2,00 com); o troco sugerido; o prazo para pedir estorno de venda e de pagamento; e telefone e e-mail obrigatórios no cadastro e na edição. No fim, devolve as políticas ao padrão. No `smoke-sqlite.ps1` roda depois do `smoke-fin-10-encargos-datas`.
 
 ## `smoke-politicas-lote2-datas.js` (Políticas da unidade, 2º lote, parte A)
 

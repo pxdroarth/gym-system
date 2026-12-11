@@ -7,7 +7,7 @@ import Modal from "../ui/Modal";
 import Select from "../ui/Select";
 import useAuth from "../../hooks/useAuth";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
-import { UI_PERMISSIONS, getRoleLabel, userHasUiPermission } from "../../utils/permissions";
+import { UI_PERMISSIONS, getRoleLabel, podeConfigurarUnidade, userHasUiPermission } from "../../utils/permissions";
 import {
   aprovarEstornoVenda,
   executarEstornoVenda,
@@ -104,7 +104,7 @@ export function usePermissoesEstorno() {
     aprovar,
     registrar,
     executar,
-    dono: user?.papel === "owner",
+    dono: podeConfigurarUnidade(user),
     algum: solicitar || aprovar || registrar || executar,
   };
 }

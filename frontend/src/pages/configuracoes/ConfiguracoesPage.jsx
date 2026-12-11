@@ -16,7 +16,7 @@ import {
 } from "../../services/pagamentoService";
 import { fetchPoliticaEstornoVenda, salvarPoliticaEstornoVenda } from "../../services/vendaProdutoService";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
-import { ROLES } from "../../utils/permissions";
+import { podeConfigurarUnidade } from "../../utils/permissions";
 
 // Configuracoes da unidade (08/12/2026): regras que hoje ficam espalhadas pelas
 // telas, reunidas em abas. Cada regra usa a rota e a permissao que ja tem; so o
@@ -287,7 +287,7 @@ function PoliticasDoGrupo({ politicas, grupos, podeAlterar, onSalva }) {
 export default function ConfiguracoesPage() {
   const { user, currentUnit } = useAuth();
   const [aba, setAba] = useState("cobranca");
-  const podeAlterar = user?.papel === ROLES.OWNER;
+  const podeAlterar = podeConfigurarUnidade(user);
   const [politicas, setPoliticas] = useState([]);
   useEffect(() => {
     fetchPoliticas().then(setPoliticas).catch((error) => toast.error(getApiErrorMessage(error)));
@@ -301,7 +301,7 @@ export default function ConfiguracoesPage() {
     <div>
       <PageHeader
         title="Configurações"
-        subtitle={`${currentUnit?.nome || "Unidade atual"} · ${podeAlterar ? "alterações valem para esta unidade" : "somente o dono altera; você vê os valores atuais"}`}
+        subtitle={`${currentUnit?.nome || "Unidade atual"} · ${podeAlterar ? "alterações valem para esta unidade" : "somente o dono e o admin da plataforma alteram; você vê os valores atuais"}`}
       />
       <Tabs role="tablist" aria-label="Configurações" className="mb-4">
         {ABAS.map((a) => (
