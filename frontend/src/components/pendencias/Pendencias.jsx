@@ -309,6 +309,9 @@ export function mensagemAcessoPendencia(avaliacao) {
   if (avaliacao?.motivo === "tolerancia_atraso" && p) {
     return `Acesso liberado na tolerância: mensalidade vencida em ${formatarData(p.vencimento)} (${p.dias_atraso} ${p.dias_atraso === 1 ? "dia" : "dias"} de atraso). Entra até ${formatarData(p.entra_ate)}; cobre o aluno.`;
   }
+  if (avaliacao?.motivo === "fora_do_horario_plano" && p) {
+    return `Acesso barrado: fora do horário do plano (${p.dia}: ${p.faixas_do_dia?.length ? p.faixas_do_dia.join(", ") : "fechado"}). A recepção pode liberar manualmente, com motivo.`;
+  }
   if (avaliacao?.motivo === "inadimplente_com_aviso") {
     return "Acesso liberado com aviso: o aluno está com a mensalidade em atraso. Cobre o aluno.";
   }

@@ -487,6 +487,14 @@ async function ensureEncargosAtraso() {
   await addColumnIfMissing('pagamento', 'encargo_lancamento_id INTEGER');
 }
 
+// Politicas do 2o lote (10/12/2026), no plano: horario de acesso por dia da
+// semana, meses de fidelidade e percentual da multa de cancelamento antecipado.
+async function ensurePlanoRegrasContrato() {
+  await addColumnIfMissing('plano', 'horario_acesso_json TEXT');
+  await addColumnIfMissing('plano', 'fidelidade_meses INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('plano', 'multa_fidelidade_percentual REAL NOT NULL DEFAULT 0');
+}
+
 // Politicas da unidade (09/12/2026): valor por chave do catalogo em
 // services/PoliticaService.js. Sem linha, vale o padrao do catalogo.
 async function ensurePoliticaUnidade() {
@@ -1483,6 +1491,7 @@ async function ensureSchema() {
   await ensureVendaDataOperacao();
   await ensureEncargosAtraso();
   await ensurePoliticaUnidade();
+  await ensurePlanoRegrasContrato();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);

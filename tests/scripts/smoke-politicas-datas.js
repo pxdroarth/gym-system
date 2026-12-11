@@ -103,7 +103,7 @@ const acesso = async (alunoId) => (await exigir(req('POST', '/acessos', { s: 're
   grupo('Catalogo e permissao');
   const lista = (await exigir(req('GET', '/politicas', { s: 'recepcao' }), 200, 'listar')).j;
   const valor = (chave) => lista.find((p) => p.chave === chave)?.valor;
-  check('recepcao le o catalogo com as 9 politicas', Array.isArray(lista) && lista.length === 9, lista.map?.((p) => p.chave));
+  check('recepcao le o catalogo com as politicas', Array.isArray(lista) && lista.length >= 9, lista.map?.((p) => p.chave));
   check('padroes reproduzem a regra atual', valor('acesso.tolerancia_dias') === 0 && valor('acesso.inadimplente_modo') === 'bloquear'
     && valor('caixa.diferenca_tolerada') === 0 && valor('estornos.prazo_dias') === 0 && valor('cadastro.telefone_obrigatorio') === false
     && Object.values(valor('descontos.maximo_por_perfil')).every((v) => v === null));

@@ -6,6 +6,34 @@ import Modal from "../../components/ui/Modal";
 import { createPlano, updatePlano } from "../../services/planoService";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
 
+// 2o lote de politicas (10/12/2026): horario de acesso por dia da semana e
+// fidelidade com multa de cancelamento, por plano. Na tela, uma faixa por dia.
+const DIAS_SEMANA = [
+  { id: "1", rotulo: "Seg" }, { id: "2", rotulo: "Ter" }, { id: "3", rotulo: "Qua" }, { id: "4", rotulo: "Qui" },
+  { id: "5", rotulo: "Sex" }, { id: "6", rotulo: "Sáb" }, { id: "0", rotulo: "Dom" },
+];
+
+function horarioVazio() {
+  return Object.fromEntries(DIAS_SEMANA.map((d) => [d.id, { aberto: false, inicio: "06:00", fim: "22:00" }]));
+}
+
+function horarioDoPlano(texto) {
+  let salvo = null;
+  try { salvo = texto ? JSON.parse(texto) : null; } catch (_) { salvo = null; }
+  const dias = horarioVazio();
+  if (salvo) {
+    for (const [dia, faixas] of Object.entries(salvo)) {
+      if (dias[dia] && faixas?.[0]) dias[dia] = { aberto: true, inicio: faixas[0][0], fim: faixas[0][1] };
+    }
+  }
+  return { restrito: Boolean(salvo), dias };
+}
+
+function horarioParaApi(horario) {
+  if (!horario.restrito) return null;
+  return Object.fromEntries(Object.entries(horario.dias).filter(([, d]) => d.aberto).map(([dia, d]) => [dia, [[d.inicio, d.fim]]]));
+}
+
 function criarFormVazio() {
   return {
     nome: "",
@@ -13,6 +41,9 @@ function criarFormVazio() {
     descricao: "",
     duracao_em_dias: 30,
     quantidade_max_pessoas: 1,
+    fidelidade_meses: 0,
+    multa_fidelidade_percentual: 0,
+    horario: { restrito: false, dias: horarioVazio() },
   };
 }
 
@@ -28,6 +59,9 @@ export default function ModalPlanoForm({ open, onClose, planoEdicao, onSalvar })
         descricao: planoEdicao.descricao || "",
         duracao_em_dias: planoEdicao.duracao_em_dias || 30,
         quantidade_max_pessoas: planoEdicao.quantidade_max_pessoas || 1,
+        fidelidade_meses: planoEdicao.fidelidade_meses || 0,
+        multa_fidelidade_percentual: planoEdicao.multa_fidelidade_percentual || 0,
+        horario: horarioDoPlano(planoEdicao.horario_acesso_json),
       });
     } else {
       setForm(criarFormVazio());
@@ -49,8 +83,12 @@ export default function ModalPlanoForm({ open, onClose, planoEdicao, onSalvar })
     }
 
     const quantidadeMaxPessoas = Number(form.quantidade_max_pessoas);
+    const { horario, ...resto } = form;
     const payload = {
-      ...form,
+      ...resto,
+      fidelidade_meses: Number(form.fidelidade_meses || 0),
+      multa_fidelidade_percentual: Number(form.multa_fidelidade_percentual || 0),
+      horario_acesso: horarioParaApi(horario),
       valor_base: Number(form.valor_base),
       duracao_em_dias: Number(form.duracao_em_dias),
       quantidade_max_pessoas: quantidadeMaxPessoas,
@@ -127,6 +165,56 @@ export default function ModalPlanoForm({ open, onClose, planoEdicao, onSalvar })
             placeholder="Descrição opcional"
           />
         </label>
+
+        <fieldset className="ui-field" data-testid="plano-fidelidade">
+          <span className="ui-field__label">Fidelidade</span>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-2">
+              <input className="ui-input" style={{ width: 80 }} type="number" min="0" max="60" name="fidelidade_meses"
+                value={form.fidelidade_meses} onChange={handleChange} aria-label="Meses de fidelidade" />
+              meses (0 = sem fidelidade)
+            </label>
+            <label className="flex items-center gap-2">
+              Multa
+              <input className="ui-input" style={{ width: 80 }} type="number" min="0" max="100" step="0.01" name="multa_fidelidade_percentual"
+                value={form.multa_fidelidade_percentual} onChange={handleChange} disabled={!Number(form.fidelidade_meses)}
+                aria-label="Percentual da multa de fidelidade" />
+              % das mensalidades que faltam
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="ui-field" data-testid="plano-horario">
+          <span className="ui-field__label">Horário de acesso</span>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.horario.restrito}
+              onChange={(e) => setForm((prev) => ({ ...prev, horario: { ...prev.horario, restrito: e.target.checked } }))} />
+            Limitar a entrada a dias e horários
+          </label>
+          {form.horario.restrito && (
+            <div className="mt-2 grid gap-1 text-sm">
+              {DIAS_SEMANA.map((d) => {
+                const dia = form.horario.dias[d.id];
+                const mudar = (campo, valor) => setForm((prev) => ({
+                  ...prev, horario: { ...prev.horario, dias: { ...prev.horario.dias, [d.id]: { ...prev.horario.dias[d.id], [campo]: valor } } },
+                }));
+                return (
+                  <div key={d.id} className="flex items-center gap-2">
+                    <label className="flex items-center gap-2" style={{ minWidth: 64 }}>
+                      <input type="checkbox" checked={dia.aberto} onChange={(e) => mudar("aberto", e.target.checked)} aria-label={`Abre ${d.rotulo}`} />
+                      {d.rotulo}
+                    </label>
+                    <input className="ui-input" style={{ width: 110 }} type="time" value={dia.inicio} disabled={!dia.aberto}
+                      onChange={(e) => mudar("inicio", e.target.value)} aria-label={`Início ${d.rotulo}`} />
+                    às
+                    <input className="ui-input" style={{ width: 110 }} type="time" value={dia.fim} disabled={!dia.aberto}
+                      onChange={(e) => mudar("fim", e.target.value)} aria-label={`Fim ${d.rotulo}`} />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </fieldset>
 
         <div className="ui-info-item">
           <div className="ui-info-item__label">Tipo do plano</div>

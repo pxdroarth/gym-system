@@ -621,8 +621,12 @@ Decisões do dono de 09/12/2026: políticas de negócio alteráveis pelo dono, n
 - **Prazo para pedir estorno** (0 a 365 dias, padrão 0 = sem prazo). Conta da venda, do pagamento ou da baixa da conta até o pedido (`422 ESTORNO_FORA_DO_PRAZO`).
 - **Cadastro · telefone e e-mail obrigatórios** (padrão: não). Valem no cadastro e na edição do aluno (`400 ALUNO_CAMPO_OBRIGATORIO`). O cadastro não tem campo de CPF nem de atestado; ficam para quando os campos existirem.
 - **Aviso de vencimento** (0 a 30 dias, padrão 3). Guardado para o envio automático do plugin de Mensagens.
-- **Segundo lote, com decisões pendentes:** horário de acesso por plano, fidelidade e multa de cancelamento, trancamento, aviso prévio de cancelamento e pró-rata da primeira matrícula.
-- **Validação:** `tests/scripts/smoke-politicas-datas.js` e `tests/e2e/playwright/politicas.spec.js`.
+- **Segundo lote (decisões do dono de 10/12/2026), parte A:**
+  - **Horário de acesso por plano.** Faixas por dia da semana, no cadastro do plano (`plano.horario_acesso_json`; dia sem faixa = fechado; sem horário = qualquer hora). Cada faixa vale do início ao fim, sem incluir o minuto final, no fuso da academia. Fora do horário, a entrada é barrada (`bloqueado_horario`, motivo `fora_do_horario_plano`, com as faixas do dia); a recepção pode liberar manualmente, com motivo.
+  - **Fidelidade no plano.** Meses de fidelidade (0 a 60; 0 = sem fidelidade) e multa de cancelamento antecipado em percentual das mensalidades que faltam (0 a 100). Plano sem fidelidade não tem multa. A cobrança da multa entra com o cancelamento (parte B).
+  - **Proporcional na primeira matrícula** (política da unidade, padrão ligado). Desligado: a primeira cobrança é o mês cheio a partir do dia da matrícula, e o dia de vencimento do aluno passa a ser o dia da matrícula (a prévia mostra `dia_vencimento_novo`).
+- **Segundo lote, parte B (a fazer):** cancelamento com aviso prévio de N dias antes do vencimento (com menos de N dias, o próximo ciclo ainda é cobrado) e multa de fidelidade; trancamento que adia vencimento e cobertura pelos dias trancados, sem taxa, com máximo de dias por ano. Nos dois, a recepção pede e o gestor aprova, no mesmo fluxo dos estornos.
+- **Validação:** `tests/scripts/smoke-politicas-datas.js`, `tests/scripts/smoke-politicas-lote2-datas.js` e `tests/e2e/playwright/politicas.spec.js`.
 
 ### FIN-11 e FIN-12 — Dia no fuso da academia e cobrança com vencimento em mês fechado
 

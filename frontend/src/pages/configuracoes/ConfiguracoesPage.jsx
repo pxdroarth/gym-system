@@ -31,7 +31,7 @@ const ABAS = [
 ];
 
 // Grupo do catalogo de politicas (backend/services/PoliticaService.js) em cada aba.
-const GRUPOS_POR_ABA = { acesso: ["acesso"], caixa: ["caixa"], estornos: ["financeiro"], cadastro: ["cadastro"] };
+const GRUPOS_POR_ABA = { cobranca: ["cobranca"], acesso: ["acesso"], caixa: ["caixa"], estornos: ["financeiro"], cadastro: ["cadastro"] };
 const ROTULO_PERFIL = { recepcao: "Recepção", financeiro: "Financeiro", gestor: "Gestor", admin: "Admin" };
 
 // Carrega uma regra; 403 vira "sem acesso" em vez de erro.
@@ -312,6 +312,7 @@ export default function ConfiguracoesPage() {
         ))}
       </Tabs>
 
+      {aba === "cobranca" && politicasDaAba("cobranca")}
       {aba === "cobranca" && (
         <>
           <EncargosAtraso podeAlterar={podeAlterar} />

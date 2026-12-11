@@ -18,6 +18,11 @@ const { paraCentavos, deCentavos } = require('../utils/dinheiro');
 const PERFIS_DESCONTO = Object.freeze(['recepcao', 'financeiro', 'gestor', 'admin']);
 
 const CATALOGO = Object.freeze({
+  'cobranca.prorata_primeira_matricula': {
+    grupo: 'cobranca', tipo: 'booleano', padrao: true,
+    rotulo: 'Proporcional na primeira matrícula',
+    descricao: 'Ligado: a primeira cobrança vai da matrícula até o dia de vencimento escolhido, pelo proporcional. Desligado: cobra o mês cheio e o dia de vencimento do aluno passa a ser o dia da matrícula.',
+  },
   'acesso.tolerancia_dias': {
     grupo: 'acesso', tipo: 'inteiro', padrao: 0, min: 0, max: 30, unidade: 'dias',
     rotulo: 'Tolerância de atraso',

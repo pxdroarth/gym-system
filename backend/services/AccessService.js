@@ -298,7 +298,25 @@ async function vencimentoMaisAntigoEmAberto(alunoId, hoje, scope) {
   return row?.vencimento || null;
 }
 
+// Horario de acesso por plano (10/12/2026): fora das faixas do plano do
+// aluno, a entrada liberada vira barrada; a recepcao pode liberar manualmente.
+async function aplicarHorarioDoPlano(avaliacao, options = {}) {
+  if (!avaliacao.ok || !avaliacao.aluno?.plano_id || !options.scope?.tenant_id) return avaliacao;
+  const plano = await runGet('SELECT horario_acesso_json FROM plano WHERE id = ? AND tenant_id = ?',
+    [avaliacao.aluno.plano_id, options.scope.tenant_id]);
+  const fora = require('./HorarioPlanoService').foraDoHorario(plano?.horario_acesso_json, options.agora || new Date());
+  if (!fora) return avaliacao;
+  return {
+    ...respostaBloqueada(ACESSO_STATUS.BLOQUEADO_HORARIO, 'fora_do_horario_plano', avaliacao.aluno, avaliacao.responsavel_id || null),
+    pendencia: { ...fora, liberacao_original: avaliacao.motivo || null },
+  };
+}
+
 async function avaliarAcessoAluno(alunoId, options = {}) {
+  return aplicarHorarioDoPlano(await avaliarAcessoAlunoComPoliticas(alunoId, options), options);
+}
+
+async function avaliarAcessoAlunoComPoliticas(alunoId, options = {}) {
   const base = await avaliarAcessoAlunoBase(alunoId, options);
   const scope = options.scope;
   if (base.ok || base.status !== ACESSO_STATUS.BLOQUEADO_INADIMPLENCIA || !MOTIVOS_INADIMPLENCIA.has(base.motivo)

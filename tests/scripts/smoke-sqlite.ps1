@@ -119,6 +119,7 @@ try {
     Invoke-Node 'tests/scripts/smoke-fin-10-encargos-datas.js'
     # Politicas da unidade: tambem sobe a propria API, com relogio em abril de 2027.
     Invoke-Node 'tests/scripts/smoke-politicas-datas.js'
+    Invoke-Node 'tests/scripts/smoke-politicas-lote2-datas.js'
   } finally {
     Pop-Location
   }
