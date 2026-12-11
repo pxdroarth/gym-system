@@ -312,6 +312,12 @@ export function mensagemAcessoPendencia(avaliacao) {
   if (avaliacao?.motivo === "fora_do_horario_plano" && p) {
     return `Acesso barrado: fora do horário do plano (${p.dia}: ${p.faixas_do_dia?.length ? p.faixas_do_dia.join(", ") : "fechado"}). A recepção pode liberar manualmente, com motivo.`;
   }
+  if (avaliacao?.motivo === "contrato_cancelado" && p) {
+    return `Acesso barrado: matrícula cancelada, válida até ${formatarData(p.cancelado_em)}.`;
+  }
+  if (avaliacao?.motivo === "aluno_trancado" && p) {
+    return `Acesso barrado: matrícula trancada até ${formatarData(p.trancado_ate)}.`;
+  }
   if (avaliacao?.motivo === "inadimplente_com_aviso") {
     return "Acesso liberado com aviso: o aluno está com a mensalidade em atraso. Cobre o aluno.";
   }

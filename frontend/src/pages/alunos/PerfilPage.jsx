@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, CalendarPlus, CreditCard, Edit3, Phone, ShieldCheck, UserRound } from "lucide-react";
+import { Activity, CalendarPlus, CreditCard, Edit3, PauseCircle, Phone, ShieldCheck, UserMinus, UserRound } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ToastNotification from "../../components/ToastNotification";
 import { accessDateTime, allowedAccess } from "../../components/AccessHistory";
@@ -8,6 +8,7 @@ import ModalContratarRenovarPlano from "./ModalContratarRenovarPlano";
 import Modal from "../../components/ui/Modal";
 import { nomePoliticaMensal } from "../../utils/politicaMensal";
 import ModalNovaMensalidade from "./ModalNovaMensalidade";
+import { SolicitacaoContratoModal, dataBR } from "../../components/contrato/SolicitacaoContrato";
 import { fetchAcessos, simularAcesso } from "../../services/acessoService";
 import { fetchAlunoById } from "../../services/alunoService";
 import { fetchMensalidadesPorAluno, emitirMensalidadePadrao, preverMensalidadePadrao, concederDescontoMensalidade } from "../../services/mensalidadeService";
@@ -154,6 +155,8 @@ export default function PerfilPage() {
   const pagamentosEmAndamento = useRef(new Set());
   const [, setVersaoTentativas] = useState(0);
   const [simulandoAcesso, setSimulandoAcesso] = useState(false);
+  // Cancelamento e trancamento (10/12/2026): tipo do pedido aberto no modal.
+  const [pedidoContrato, setPedidoContrato] = useState(null);
 
   async function carregarAluno() {
     try {
@@ -208,6 +211,7 @@ export default function PerfilPage() {
   const ultimoAcesso = acessos[0]?.data_hora ? accessDateTime(acessos[0].data_hora) : "Sem registros";
   const mensalidadesPendentes = mensalidades.filter((mensalidade) => mensalidade.status === "em_aberto" || mensalidade.status === "parcial").length;
   const canRegistrarPagamento = userHasUiPermission(user, UI_PERMISSIONS.PAGAMENTOS_REGISTRAR);
+  const canPedirContrato = userHasUiPermission(user, UI_PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR);
   const canContratarRenovar = userHasUiPermission(user, UI_PERMISSIONS.PLANOS_CONTRATAR_RENOVAR) && canRegistrarPagamento;
   const canLancamentoManualMensalidade = userHasUiPermission(user, UI_PERMISSIONS.MENSALIDADES_GERENCIAR);
   const canEmitirMensalidadePadrao = userHasUiPermission(user, UI_PERMISSIONS.MENSALIDADES_EMITIR_PADRAO);
@@ -349,9 +353,27 @@ export default function PerfilPage() {
       <nav aria-label="Localização"><Link className="gym-back-link" to="/alunos">Alunos</Link> <span aria-hidden="true">›</span> Perfil do Aluno</nav>
       <PageHeader title="Perfil do Aluno" subtitle={currentUnit?.nome} actions={<>
         {canEditarAluno && <Button variant="secondary" onClick={() => navigate(`/alunos/editar/${aluno.id}`)}><Edit3 size={15} /> Editar aluno</Button>}
+        {canPedirContrato && aluno.status === "ativo" && !aluno.cancelamento_efetivo_em && <>
+          <Button variant="secondary" onClick={() => setPedidoContrato("trancamento")}><PauseCircle size={15} /> Trancar</Button>
+          <Button variant="secondary" onClick={() => setPedidoContrato("cancelamento")}><UserMinus size={15} /> Cancelar matrícula</Button>
+        </>}
         <Button onClick={testarAcesso} disabled={simulandoAcesso}><Activity size={15} /> {simulandoAcesso ? "Testando…" : "Testar acesso"}</Button>
       </>} />
       <ToastNotification message={toastMsg} onClose={() => setToastMsg(null)} />
+      {(aluno.cancelamento_efetivo_em || aluno.trancado_fim) && (
+        <div role="status" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="aviso-contrato">
+          {aluno.cancelamento_efetivo_em && <div>Matrícula cancelada: vale até {dataBR(aluno.cancelamento_efetivo_em)}; depois disso o aluno fica inativo.</div>}
+          {aluno.trancado_fim && <div>Trancamento de {dataBR(aluno.trancado_inicio)} a {dataBR(aluno.trancado_fim)}: sem entrada no período.</div>}
+        </div>
+      )}
+      {pedidoContrato && (
+        <SolicitacaoContratoModal
+          aluno={aluno}
+          tipo={pedidoContrato}
+          onClose={() => setPedidoContrato(null)}
+          onEnviada={() => { setPedidoContrato(null); setToastMsg("Pedido enviado ao gestor. Acompanhe em Cancelamentos."); }}
+        />
+      )}
 
       <Card className="profile-hero">
         <div className="profile-hero__content">

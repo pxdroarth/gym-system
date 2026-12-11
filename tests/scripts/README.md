@@ -453,6 +453,16 @@ node tests\scripts\smoke-politicas-lote2-datas.js
 
 Confere a validação da fidelidade e do horário no plano; a entrada pelo horário do plano (dentro da faixa entra; no fim da faixa, antes do início do sábado e no domingo é barrada, com a faixa do dia) e a liberação manual fora do horário; e o proporcional da primeira matrícula desligado (mês cheio, vencimento no dia da matrícula) e ligado de novo.
 
+## `smoke-politicas-lote2b-datas.js` (Políticas da unidade, 2º lote, parte B: cancelamento e trancamento)
+
+Rode em base descartável semeada, **sem** a API no ar: o smoke sobe a própria API (porta 3395, ou `--porta=`) com o relógio do Node entre julho e setembro de 2027.
+
+```cmd
+node tests\scripts\smoke-politicas-lote2b-datas.js
+```
+
+Confere o cancelamento com aviso prévio (pedido com menos dias que o aviso cobra o próximo ciclo) e multa de fidelidade (percentual das mensalidades que faltam, como cobrança avulsa paga na recepção, na categoria "Multa de cancelamento"), a entrada até o fim do último ciclo cobrado e o aluno inativo no dia seguinte, a recusa de ciclo novo depois do cancelamento, o pedido da recepção e a decisão do gestor (recepção não aprova, recusa exige motivo, pedido decidido não muda, um pedido pendente por aluno), e o trancamento (mínimo por pedido, máximo por ano, início no passado, aluno em atraso, ciclo e vencimento adiados, entrada barrada no período). A tela tem o teste `tests/e2e/playwright/contrato.spec.js`.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.
