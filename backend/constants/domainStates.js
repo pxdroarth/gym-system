@@ -15,6 +15,7 @@ const ACESSO_STATUS = Object.freeze({
   BLOQUEADO_INADIMPLENCIA: 'bloqueado_inadimplencia',
   BLOQUEADO_INATIVO: 'bloqueado_inativo',
   BLOQUEADO_PENDENTE_REGULARIZACAO: 'bloqueado_pendente_regularizacao',
+  BLOQUEADO_HORARIO: 'bloqueado_horario',
 });
 
 const ACESSO_RESULTADO = Object.freeze({

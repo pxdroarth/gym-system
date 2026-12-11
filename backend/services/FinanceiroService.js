@@ -85,9 +85,11 @@ async function categoriaPadraoDaRede(nome, tenantId, client = null) {
 
 async function upsertLancamentoFinanceiro(lancamento, client = null) {
   const db = clientOrDefault(client);
-  const padrao = CATEGORIA_PADRAO_POR_ORIGEM[lancamento.origem];
+  // categoria_padrao: receita automatica com categoria propria (ex.: multa de cancelamento).
+  const { categoria_padrao: categoriaPadrao, ...dados } = lancamento;
+  const padrao = categoriaPadrao || CATEGORIA_PADRAO_POR_ORIGEM[lancamento.origem];
   lancamento = {
-    ...lancamento,
+    ...dados,
     plano_contas_id: padrao && lancamento.tipo === 'receita'
       ? await categoriaPadraoDaRede(padrao, lancamento.tenant_id, db)
       : await categoriaDaRede(lancamento.plano_contas_id, lancamento.tenant_id, db, null),
@@ -171,7 +173,8 @@ async function reconciliarLancamentoAgregadoMensalidade(m, client = null, { oper
   );
   const resolvedScope = { tenant_id: m.tenant_id, unit_id: m.unit_id };
   const base = {
-    descricao: `Mensalidade ${m.id}`,
+    descricao: m.politica_emissao === 'multa_cancelamento' ? `Multa de cancelamento ${m.id}` : `Mensalidade ${m.id}`,
+    ...(m.politica_emissao === 'multa_cancelamento' ? { categoria_padrao: 'Multa de cancelamento' } : {}),
     tipo: 'receita',
     origem: 'mensalidade',
     origem_id: m.id,

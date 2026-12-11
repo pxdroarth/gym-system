@@ -241,13 +241,24 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
   );
   if (!aluno) throw new AppError('Aluno nao encontrado', 404, 'ALUNO_NAO_ENCONTRADO');
   const plano = await tx.get('SELECT * FROM plano WHERE id = ? AND tenant_id = ?', [aluno.plano_id, scope.tenant_id]);
-  const dia = Number(aluno.dia_vencimento);
+  let dia = Number(aluno.dia_vencimento);
   if (aluno.status !== 'ativo' || !plano || !isPlanoAvulso(plano) || !Number.isInteger(dia) || dia < 1 || dia > 31) {
     throw new AppError('Aluno sem plano mensal manual ativo e vencimento valido', 409, 'ALUNO_SEM_PLANO_MENSAL_ATIVO');
   }
   await validarAlunoCobravel(aluno.id, scope, tx);
 
   const hoje = dataLocalISO();
+  // Politica da unidade (10/12/2026): sem o proporcional na primeira
+  // matricula, cobra o mes cheio e o vencimento passa a ser o dia da matricula.
+  const semHistoricoAinda = !(await tx.get(
+    `SELECT id FROM mensalidade WHERE aluno_id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL
+       AND COALESCE(status, '') != ? AND COALESCE(politica_emissao, '') <> 'multa_cancelamento' LIMIT 1`,
+    [aluno.id, scope.tenant_id, scope.unit_id, MENSALIDADE_STATUS.CANCELADO]
+  ));
+  const proRataPrimeira = !semHistoricoAinda
+    || await require('./PoliticaService').obter(scope, 'cobranca.prorata_primeira_matricula', tx);
+  const diaDaMatricula = Number(hoje.slice(8, 10));
+  if (!proRataPrimeira) dia = diaDaMatricula;
   const mesAtual = vencimentoAncorado(hoje, dia);
   const vigente = hoje < mesAtual ? -1 : 0;
   const temCobertura = renovar && await buscarCoberturaPagaSobreposta({
@@ -255,6 +266,10 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
   }, tx);
   const deslocamento = vigente + (temCobertura ? 1 : 0);
   const inicioCiclo = vencimentoAncorado(hoje, dia, deslocamento);
+  // Cancelamento aprovado (10/12/2026): nenhum ciclo depois da data em que vale.
+  if (aluno.cancelamento_efetivo_em && inicioCiclo > aluno.cancelamento_efetivo_em) {
+    throw new AppError(`Aluno com cancelamento em ${aluno.cancelamento_efetivo_em}: sem novas cobranças`, 409, 'ALUNO_COM_CANCELAMENTO');
+  }
   const proximoVencimento = vencimentoAncorado(hoje, dia, deslocamento + 1);
   const fimCiclo = new Date(Date.parse(proximoVencimento) - 86400000).toISOString().slice(0, 10);
   const fimPago = temCobertura?.data_fim?.slice(0, 10);
@@ -267,7 +282,7 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
   const anterior = await tx.get(
     `SELECT * FROM mensalidade
      WHERE aluno_id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL
-       AND status != ?
+       AND status != ? AND COALESCE(politica_emissao, '') <> 'multa_cancelamento'
        AND DATE(COALESCE(NULLIF(NULLIF(data_inicio, ''), '0000-00-00'), vencimento)) <= DATE(?)
        AND DATE(COALESCE(NULLIF(NULLIF(data_fim, ''), '0000-00-00'), vencimento)) >= DATE(?)
      ORDER BY id DESC LIMIT 1`,
@@ -293,7 +308,7 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
   const historico = await tx.get(
     `SELECT id FROM mensalidade
      WHERE aluno_id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL
-       AND COALESCE(status, '') != ?
+       AND COALESCE(status, '') != ? AND COALESCE(politica_emissao, '') <> 'multa_cancelamento'
      LIMIT 1`,
     [...parametros, MENSALIDADE_STATUS.CANCELADO]
   );
@@ -306,7 +321,7 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
   const retorno = historico && !continuidade && !temCobertura;
   const politica = inicioTransicao ? 'transicao_proporcional'
     : temCobertura ? 'renovacao_antecipada'
-    : !historico ? 'primeira_proporcional'
+    : !historico ? (proRataPrimeira ? 'primeira_proporcional' : 'primeira_integral')
     : !retorno ? 'ciclo_integral'
     : unit?.politica_retorno_mensal === 'integral' ? 'retorno_integral' : 'retorno_proporcional';
   const inicio = inicioTransicao
@@ -323,6 +338,7 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
     preview: {
       ...calculo, data_fim: fimCiclo, vencimento, duracao_dias: dias, politica, proximo_vencimento: proximoVencimento,
       ...(vencimento !== inicio ? { vencimento_original: inicio, vencimento_ajustado_por: 'mes_fechado' } : {}),
+      ...(!proRataPrimeira && Number(aluno.dia_vencimento) !== diaDaMatricula ? { dia_vencimento_novo: diaDaMatricula, dia_vencimento_anterior: Number(aluno.dia_vencimento) } : {}),
       valor_base: deCentavos(base), valor_cobrado: deCentavos(valor),
       desconto_aplicado: deCentavos(base - valor), saldo_em_aberto: deCentavos(valor),
     },
@@ -331,6 +347,10 @@ async function prepararMensalidadePadrao(alunoId, scope, tx, { renovar = false, 
 
 async function gravarMensalidadePadrao({ existente, preview }, actor, scope, tx) {
   if (existente) return { mensalidade: existente, criada: false };
+  if (preview.dia_vencimento_novo) {
+    await tx.run('UPDATE aluno SET dia_vencimento = ? WHERE id = ? AND tenant_id = ? AND unit_id = ?',
+      [preview.dia_vencimento_novo, preview.aluno_id, scope.tenant_id, scope.unit_id]);
+  }
   await FechamentoMensalService.assertPeriodoEditavelPorData(preview.vencimento, 'emissao de mensalidade padrao', tx, scope);
   const result = await tx.run(
     `INSERT INTO mensalidade
@@ -844,7 +864,10 @@ async function registrarPagamentoNoContexto(payload = {}, actor, scope = null, t
   const pagamentoId = insert.lastID;
 
   const lancamentoId = await FinanceiroService.upsertLancamentoFinanceiro({
-    descricao: `Pagamento ${pagamentoId} da mensalidade ${mensalidade.id}`,
+    descricao: mensalidade.politica_emissao === 'multa_cancelamento'
+      ? `Pagamento ${pagamentoId} da multa de cancelamento ${mensalidade.id}`
+      : `Pagamento ${pagamentoId} da mensalidade ${mensalidade.id}`,
+    ...(mensalidade.politica_emissao === 'multa_cancelamento' ? { categoria_padrao: 'Multa de cancelamento' } : {}),
     tipo: 'receita',
     valor,
     data_lancamento: dataPagamentoFinal,

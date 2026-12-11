@@ -1,4 +1,5 @@
 const express = require('express');
+const HorarioPlanoService = require('../services/HorarioPlanoService');
 const router = express.Router();
 const { runQuery, runGet, runExecute, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
@@ -67,6 +68,12 @@ function normalizePlanoPayload(body = {}, current = {}) {
     gera_cobertura_apos_pagamento: toDbFlag(policy.gera_cobertura_apos_pagamento),
     permite_renovacao_avulsa: toDbFlag(policy.permite_renovacao_avulsa),
     desconto_percentual: policy.desconto_percentual,
+    // 2o lote de politicas (10/12/2026): horario por dia da semana e fidelidade.
+    horario_acesso_json: Object.prototype.hasOwnProperty.call(body, 'horario_acesso')
+      ? HorarioPlanoService.normalizar(body.horario_acesso)
+      : (current.horario_acesso_json ?? null),
+    fidelidade_meses: Number(dados.fidelidade_meses || 0),
+    multa_fidelidade_percentual: Number(dados.multa_fidelidade_percentual || 0),
     _policyInput: policyInput,
   };
 }
@@ -78,6 +85,9 @@ function validarPlano(payload) {
   if (!Number.isInteger(payload.quantidade_max_pessoas) || payload.quantidade_max_pessoas <= 0) return 'quantidade_max_pessoas inválida';
   if (payload.quantidade_max_pessoas > 1 && payload.compartilhado !== 1) return 'Planos com mais de 1 pessoa devem ser compartilhados';
   if (payload.quantidade_max_pessoas === 1 && payload.compartilhado !== 0) return 'Plano individual deve ter compartilhado = 0';
+  if (!Number.isInteger(payload.fidelidade_meses) || payload.fidelidade_meses < 0 || payload.fidelidade_meses > 60) return 'fidelidade_meses deve ser um inteiro de 0 a 60';
+  if (!Number.isFinite(payload.multa_fidelidade_percentual) || payload.multa_fidelidade_percentual < 0 || payload.multa_fidelidade_percentual > 100) return 'multa_fidelidade_percentual deve ficar entre 0 e 100';
+  if (payload.fidelidade_meses === 0 && payload.multa_fidelidade_percentual > 0) return 'Plano sem fidelidade não tem multa de cancelamento';
   const erroPolitica = validarPoliticaPlanoInput(payload._policyInput);
   if (erroPolitica) return erroPolitica;
   return null;
@@ -427,9 +437,9 @@ router.post('/', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (req, re
       `INSERT INTO plano (
         nome, valor_base, descricao, duracao_em_dias, compartilhado, quantidade_max_pessoas, tenant_id,
         tipo_cobranca, exige_pagamento_ato, gera_divida_automatica, gera_cobertura_apos_pagamento,
-        permite_renovacao_avulsa, desconto_percentual
+        permite_renovacao_avulsa, desconto_percentual, horario_acesso_json, fidelidade_meses, multa_fidelidade_percentual
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         payload.nome,
         payload.valor_base,
@@ -444,6 +454,9 @@ router.post('/', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (req, re
         payload.gera_cobertura_apos_pagamento,
         payload.permite_renovacao_avulsa,
         payload.desconto_percentual,
+        payload.horario_acesso_json,
+        payload.fidelidade_meses,
+        payload.multa_fidelidade_percentual,
       ]
     );
 
@@ -492,7 +505,8 @@ router.put('/:id', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (req, 
         `UPDATE plano
          SET nome = ?, valor_base = ?, descricao = ?, duracao_em_dias = ?, compartilhado = ?, quantidade_max_pessoas = ?,
              tipo_cobranca = ?, exige_pagamento_ato = ?, gera_divida_automatica = ?,
-             gera_cobertura_apos_pagamento = ?, permite_renovacao_avulsa = ?, desconto_percentual = ?
+             gera_cobertura_apos_pagamento = ?, permite_renovacao_avulsa = ?, desconto_percentual = ?,
+             horario_acesso_json = ?, fidelidade_meses = ?, multa_fidelidade_percentual = ?
          WHERE id = ? AND tenant_id = ?`,
         [
           payload.nome,
@@ -507,6 +521,9 @@ router.put('/:id', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (req, 
           payload.gera_cobertura_apos_pagamento,
           payload.permite_renovacao_avulsa,
           payload.desconto_percentual,
+          payload.horario_acesso_json,
+          payload.fidelidade_meses,
+          payload.multa_fidelidade_percentual,
           id,
           scope.tenant_id,
         ]

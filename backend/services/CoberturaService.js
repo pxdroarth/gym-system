@@ -209,6 +209,7 @@ async function buscarCoberturaPagaSobreposta(payload = {}, client = null) {
        AND unit_id = ?
        AND status = ?
        AND deleted_at IS NULL
+       AND COALESCE(politica_emissao, '') <> 'multa_cancelamento'
        AND ${dataInicioExpr} IS NOT NULL
        AND ${dataFimExpr} IS NOT NULL
        AND DATE(${dataInicioExpr}) <= DATE(?)

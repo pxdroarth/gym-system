@@ -21,14 +21,14 @@ import {
   ShoppingCart,
   UserCog,
   Users,
-  X,
-} from "lucide-react";
+  X, UserMinus } from "lucide-react";
 import useAuth from "../hooks/useAuth";
 import { UI_PERMISSIONS, userHasUiPermission } from "../utils/permissions";
 
 export const menu = [
   { to: "/dashboard", label: "Dashboard", icon: House, permission: UI_PERMISSIONS.NAV_DASHBOARD },
   { to: "/alunos", label: "Alunos", icon: Users, permission: UI_PERMISSIONS.NAV_ALUNOS },
+  { to: "/solicitacoes-aluno", label: "Cancelamentos", icon: UserMinus, permission: UI_PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR },
   { to: "/produtos", label: "Produtos", icon: Package, permission: UI_PERMISSIONS.NAV_PRODUTOS },
   { to: "/vendas-produtos", label: "Vendas", icon: ShoppingCart, permission: UI_PERMISSIONS.NAV_VENDAS },
   { to: "/caixa", label: "Caixa", icon: Wallet, permission: UI_PERMISSIONS.CAIXA_OPERAR },

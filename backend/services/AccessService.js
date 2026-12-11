@@ -80,6 +80,7 @@ async function listarMensalidadesAcesso(alunoId, scope = null) {
      WHERE aluno_id = ?
        ${scoped}
        AND deleted_at IS NULL
+       AND COALESCE(politica_emissao, '') <> 'multa_cancelamento'
      ORDER BY
        DATE(COALESCE(vencimento, data_fim, data_inicio, '1900-01-01')) DESC,
        id DESC`,
@@ -292,13 +293,54 @@ async function vencimentoMaisAntigoEmAberto(alunoId, hoje, scope) {
   const row = await runGet(
     `SELECT MIN(DATE(vencimento)) AS vencimento FROM mensalidade
      WHERE aluno_id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL
-       AND status IN (?, ?, ?) AND DATE(vencimento) <= DATE(?)`,
+       AND status IN (?, ?, ?) AND DATE(vencimento) <= DATE(?)
+       AND COALESCE(politica_emissao, '') <> 'multa_cancelamento'`,
     [alunoId, scope.tenant_id, scope.unit_id, MENSALIDADE_STATUS.EM_ABERTO, MENSALIDADE_STATUS.PARCIAL, MENSALIDADE_STATUS.VENCIDO, hoje]
   );
   return row?.vencimento || null;
 }
 
+// Horario de acesso por plano (10/12/2026): fora das faixas do plano do
+// aluno, a entrada liberada vira barrada; a recepcao pode liberar manualmente.
+async function aplicarHorarioDoPlano(avaliacao, options = {}) {
+  if (!avaliacao.ok || !avaliacao.aluno?.plano_id || !options.scope?.tenant_id) return avaliacao;
+  const plano = await runGet('SELECT horario_acesso_json FROM plano WHERE id = ? AND tenant_id = ?',
+    [avaliacao.aluno.plano_id, options.scope.tenant_id]);
+  const fora = require('./HorarioPlanoService').foraDoHorario(plano?.horario_acesso_json, options.agora || new Date());
+  if (!fora) return avaliacao;
+  return {
+    ...respostaBloqueada(ACESSO_STATUS.BLOQUEADO_HORARIO, 'fora_do_horario_plano', avaliacao.aluno, avaliacao.responsavel_id || null),
+    pendencia: { ...fora, liberacao_original: avaliacao.motivo || null },
+  };
+}
+
+// Cancelamento e trancamento (10/12/2026). Depois da data do cancelamento, o
+// aluno passa a inativo na primeira consulta; durante o trancamento, barrado.
+async function situacaoDoContrato(alunoId, options = {}) {
+  const scope = options.scope;
+  if (!scope?.tenant_id || !scope?.unit_id) return null;
+  const aluno = await runGet('SELECT * FROM aluno WHERE id = ? AND tenant_id = ? AND unit_id = ?', [Number(alunoId), scope.tenant_id, scope.unit_id]);
+  if (!aluno) return null;
+  const hoje = hojeISO(options.agora || new Date());
+  if (aluno.cancelamento_efetivo_em && aluno.cancelamento_efetivo_em < hoje) {
+    if (aluno.status === 'ativo') {
+      await runExecute("UPDATE aluno SET status = 'inativo' WHERE id = ? AND tenant_id = ? AND unit_id = ?", [aluno.id, scope.tenant_id, scope.unit_id]);
+    }
+    return { ...respostaBloqueada(ACESSO_STATUS.BLOQUEADO_INATIVO, 'contrato_cancelado', { ...aluno, status: 'inativo' }), pendencia: { cancelado_em: aluno.cancelamento_efetivo_em } };
+  }
+  if (aluno.trancado_inicio && aluno.trancado_fim && aluno.trancado_inicio <= hoje && hoje <= aluno.trancado_fim) {
+    return { ...respostaBloqueada(ACESSO_STATUS.BLOQUEADO_INATIVO, 'aluno_trancado', aluno), pendencia: { trancado_ate: aluno.trancado_fim } };
+  }
+  return null;
+}
+
 async function avaliarAcessoAluno(alunoId, options = {}) {
+  const contrato = await situacaoDoContrato(alunoId, options);
+  if (contrato) return contrato;
+  return aplicarHorarioDoPlano(await avaliarAcessoAlunoComPoliticas(alunoId, options), options);
+}
+
+async function avaliarAcessoAlunoComPoliticas(alunoId, options = {}) {
   const base = await avaliarAcessoAlunoBase(alunoId, options);
   const scope = options.scope;
   if (base.ok || base.status !== ACESSO_STATUS.BLOQUEADO_INADIMPLENCIA || !MOTIVOS_INADIMPLENCIA.has(base.motivo)

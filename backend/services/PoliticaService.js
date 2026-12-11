@@ -18,6 +18,26 @@ const { paraCentavos, deCentavos } = require('../utils/dinheiro');
 const PERFIS_DESCONTO = Object.freeze(['recepcao', 'financeiro', 'gestor', 'admin']);
 
 const CATALOGO = Object.freeze({
+  'cobranca.prorata_primeira_matricula': {
+    grupo: 'cobranca', tipo: 'booleano', padrao: true,
+    rotulo: 'Proporcional na primeira matrícula',
+    descricao: 'Ligado: a primeira cobrança vai da matrícula até o dia de vencimento escolhido, pelo proporcional. Desligado: cobra o mês cheio e o dia de vencimento do aluno passa a ser o dia da matrícula.',
+  },
+  'contrato.aviso_previo_dias': {
+    grupo: 'contrato', tipo: 'inteiro', padrao: 0, min: 0, max: 90, unidade: 'dias',
+    rotulo: 'Aviso prévio de cancelamento',
+    descricao: 'Cancelamento pedido com menos dias que isso para o próximo vencimento ainda cobra o próximo ciclo, que passa a ser o último. Zero: sem aviso prévio.',
+  },
+  'trancamento.min_dias': {
+    grupo: 'contrato', tipo: 'inteiro', padrao: 7, min: 1, max: 90, unidade: 'dias',
+    rotulo: 'Trancamento mínimo',
+    descricao: 'Menor período de um pedido de trancamento.',
+  },
+  'trancamento.max_dias_ano': {
+    grupo: 'contrato', tipo: 'inteiro', padrao: 60, min: 0, max: 365, unidade: 'dias por ano',
+    rotulo: 'Trancamento máximo por ano',
+    descricao: 'Soma dos dias trancados por aluno no ano (janeiro a dezembro). Zero: a unidade não aceita trancamento.',
+  },
   'acesso.tolerancia_dias': {
     grupo: 'acesso', tipo: 'inteiro', padrao: 0, min: 0, max: 30, unidade: 'dias',
     rotulo: 'Tolerância de atraso',

@@ -19,6 +19,7 @@ import ContasFinanceirasPage from "./pages/financeiro/ContasFinanceirasPage";
 import FinanceiroLayout from "./pages/financeiro/FinanceiroLayout";
 import PlanoContasPage from "./pages/financeiro/PlanoContasPage";
 import EstornosVendaPage from "./pages/financeiro/EstornosVendaPage";
+import SolicitacoesAlunoPage from "./pages/solicitacoes/SolicitacoesAlunoPage";
 import EstornosPagamentoPage from "./pages/financeiro/EstornosPagamentoPage";
 import EstornosBaixaPage from "./pages/financeiro/EstornosBaixaPage";
 import FechamentoMensalPage from "./pages/financeiro/FechamentoMensalPage";
@@ -51,6 +52,7 @@ function App() {
               <Route path="/alunos/novo" element={<RoleGate permission={UI_PERMISSIONS.ALUNOS_EDITAR} fallback={<Navigate to="/alunos" replace />}><FormAlunoPage /></RoleGate>} />
               <Route path="/alunos/editar/:id" element={<RoleGate permission={UI_PERMISSIONS.ALUNOS_EDITAR} fallback={<Navigate to="/alunos" replace />}><FormAlunoPage /></RoleGate>} />
               <Route path="/alunos/:id" element={<PerfilPage />} />
+              <Route path="/solicitacoes-aluno" element={<RoleGate permission={UI_PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR} fallback={<Navigate to="/dashboard" replace />}><SolicitacoesAlunoPage /></RoleGate>} />
 
               <Route path="/planos" element={<PlanosPage />} />
               <Route path="/produtos" element={<ProdutosPage />} />

@@ -487,6 +487,40 @@ async function ensureEncargosAtraso() {
   await addColumnIfMissing('pagamento', 'encargo_lancamento_id INTEGER');
 }
 
+// Cancelamento e trancamento (10/12/2026): pedido da recepcao, decisao do
+// gestor; no aluno, a data em que o cancelamento vale e o trancamento vigente.
+async function ensureSolicitacaoAluno() {
+  await runExecute(`
+    CREATE TABLE IF NOT EXISTS aluno_solicitacao (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      unit_id INTEGER NOT NULL,
+      aluno_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL,
+      status TEXT NOT NULL,
+      motivo TEXT NOT NULL,
+      dados_json TEXT,
+      resultado_json TEXT,
+      solicitado_por TEXT, solicitado_por_nome TEXT, solicitado_por_papel TEXT, solicitado_em TEXT,
+      decidido_por TEXT, decidido_por_nome TEXT, decidido_por_papel TEXT, decidido_em TEXT,
+      decisao_motivo TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  await runExecute('CREATE INDEX IF NOT EXISTS idx_aluno_solicitacao_status ON aluno_solicitacao (tenant_id, unit_id, status)');
+  await addColumnIfMissing('aluno', 'cancelamento_efetivo_em TEXT');
+  await addColumnIfMissing('aluno', 'trancado_inicio TEXT');
+  await addColumnIfMissing('aluno', 'trancado_fim TEXT');
+}
+
+// Politicas do 2o lote (10/12/2026), no plano: horario de acesso por dia da
+// semana, meses de fidelidade e percentual da multa de cancelamento antecipado.
+async function ensurePlanoRegrasContrato() {
+  await addColumnIfMissing('plano', 'horario_acesso_json TEXT');
+  await addColumnIfMissing('plano', 'fidelidade_meses INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('plano', 'multa_fidelidade_percentual REAL NOT NULL DEFAULT 0');
+}
+
 // Politicas da unidade (09/12/2026): valor por chave do catalogo em
 // services/PoliticaService.js. Sem linha, vale o padrao do catalogo.
 async function ensurePoliticaUnidade() {
@@ -1483,6 +1517,8 @@ async function ensureSchema() {
   await ensureVendaDataOperacao();
   await ensureEncargosAtraso();
   await ensurePoliticaUnidade();
+  await ensurePlanoRegrasContrato();
+  await ensureSolicitacaoAluno();
   await ensureUsuarioInterno(defaultScope);
   await ensureLegacyUserScopes(defaultScope);
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);
