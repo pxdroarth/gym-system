@@ -207,7 +207,7 @@ async function semEfeito(label, contaId, chamada, status, codigo) {
   r = await req('GET', `${C}/estornos-baixa`, { s: owner, unit: filial });
   check('Filial nao ve a fila da Matriz', r.s === 200 && !r.j.some((e) => e.conta_id === c1), r.j?.length);
   r = await req('GET', `${C}/estornos-baixa/autorizadores`, { s: financeiro, unit: matriz });
-  check('autorizadores: admin e dono, sem o operador', r.s === 200 && r.j.some((a) => String(a.id) === String(owner.user.id)) && r.j.every((a) => ['owner', 'admin'].includes(a.papel)), r.j?.map((a) => a.papel));
+  check('autorizadores: admin, dono e conta master, sem o operador', r.s === 200 && r.j.some((a) => String(a.id) === String(owner.user.id)) && r.j.every((a) => ['owner', 'admin', 'platform_admin'].includes(a.papel)), r.j?.map((a) => a.papel));
 
   // ===================================================================
   let ok = 0; let falhas = 0;

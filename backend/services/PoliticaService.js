@@ -217,7 +217,7 @@ function diasEntre(inicio, fim) {
 // Desconto manual acima do limite do perfil: 403. Dono sem limite.
 async function exigirDescontoPermitido({ papel, descontoManual, valorBase, scope, client = null }) {
   const desconto = Number(descontoManual || 0);
-  if (!desconto || papel === 'owner') return;
+  if (!desconto || papel === 'owner' || papel === 'platform_admin') return;
   const limites = await obter(scope, 'descontos.maximo_por_perfil', client);
   const limite = limites[papel];
   if (limite === null || limite === undefined) return;
