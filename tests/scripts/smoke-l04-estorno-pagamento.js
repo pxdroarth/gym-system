@@ -283,6 +283,13 @@ async function semEfeito(label, pagamentoId, chamada, status, codigo, conferir) 
   r = await req('GET', `/pagamentos/estornos?aluno_id=${m1.aluno.id}`, { s: financeiro });
   check('fila mostra aluno, meio original, devolucao e estado', r.s === 200 && r.j.length === 2 && r.j.every((e) => e.aluno_nome && e.status === 'executada')
     && r.j.some((e) => e.devolucoes?.[0]?.meio === 'dinheiro' && e.meio_original === 'pix'), r.j?.map((e) => [e.meio_original, e.devolucoes?.map((d) => d.meio)]));
+  // Paginacao (16/12/2026): com `pagina`, a fila vem com total e pagina, sem repetir pedido.
+  {
+    const a = await req('GET', `/pagamentos/estornos?pagina=1&limite=1`, { s: financeiro });
+    const b = await req('GET', `/pagamentos/estornos?pagina=2&limite=1`, { s: financeiro });
+    check('fila paginada: 1 por pagina, total e paginas diferentes', a.s === 200 && a.j?.data?.length === 1 && a.j.total >= 2 && a.j.pagina === 1 && a.j.limite === 1
+      && b.j?.pagina === 2 && b.j.data.length === 1 && b.j.data[0].id !== a.j.data[0].id, { total: a.j?.total });
+  }
   r = await req('GET', '/pagamentos/estornos', { s: operador });
   check('operador de acesso nao ve a fila -> 403', r.s === 403, r.s);
 

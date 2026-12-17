@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
+import Pagination from "../../components/ui/Pagination";
 import PillButton from "../../components/ui/PillButton";
 import Table from "../../components/ui/Table";
 import useAuth from "../../hooks/useAuth";
@@ -35,25 +36,32 @@ function detalhe(s) {
   return `Vale em ${dataBR(c.efetivo_em)}${c.multa ? ` · multa ${moeda(c.multa.valor)}` : ""}`;
 }
 
+const POR_PAGINA = 20;
+
 export default function SolicitacoesAlunoPage() {
   const { user, currentUnit } = useAuth();
   const podeAprovar = userHasUiPermission(user, UI_PERMISSIONS.ALUNOS_CONTRATO_APROVAR);
   const [filtro, setFiltro] = useState("solicitada");
   const [lista, setLista] = useState([]);
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(null);
 
   async function carregar() {
     setErro("");
     try {
-      setLista(await fetchSolicitacoesAluno(filtro ? { status: filtro } : {}));
+      const r = await fetchSolicitacoesAluno({ ...(filtro ? { status: filtro } : {}), pagina, limite: POR_PAGINA });
+      setLista(Array.isArray(r) ? r : r.data || []);
+      setTotal(Array.isArray(r) ? r.length : Number(r.total || 0));
     } catch (e) {
       setErro(getApiErrorMessage(e));
       setLista([]);
     }
   }
 
-  useEffect(() => { carregar(); }, [filtro, currentUnit?.id]);
+  useEffect(() => { carregar(); }, [filtro, pagina, currentUnit?.id]);
+  useEffect(() => { setPagina(1); }, [filtro, currentUnit?.id]);
 
   async function decidir(s, aprovar) {
     let motivo = null;
@@ -121,6 +129,12 @@ export default function SolicitacoesAlunoPage() {
               ))}
             </tbody>
           </Table>
+        )}
+        {total > POR_PAGINA && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+            <span>{total} pedidos neste filtro</span>
+            <Pagination page={pagina} totalPages={Math.ceil(total / POR_PAGINA)} onPageChange={setPagina} />
+          </div>
         )}
       </div>
     </Card>

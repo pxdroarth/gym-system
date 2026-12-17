@@ -45,7 +45,7 @@ As rotas valem nos dois aliases, `/vendas-produtos` e `/vendasProdutos`, que mon
 | `GET /estornos/politica` | Qualquer uma das quatro acima | Lê se a unidade exige três contas distintas. |
 | `PATCH /estornos/politica` (`contas_distintas` booleano) | Papel `owner` | Somente o dono; demais: `403 PERMISSAO_NEGADA`. Auditado. |
 
-`platform_admin` e `operador_acesso` não recebem essas permissões; a atuação do suporte depende do sublote de controles master. As reversões diretas de venda (`POST /:id/reverter` nos dois aliases e `POST /reversoes/vendas/:id`) continuam bloqueadas com `409 REVERSAO_APROVACAO_NECESSARIA`. Validação em [smoke-l04-estorno-venda.js](../../tests/scripts/smoke-l04-estorno-venda.js), [smoke-l04-estorno-venda-datas.js](../../tests/scripts/smoke-l04-estorno-venda-datas.js) e [ui-l04-estorno-venda.py](../../tests/scripts/ui-l04-estorno-venda.py).
+`operador_acesso` não recebe essas permissões. O `platform_admin` é a conta master e recebe todas as permissões, inclusive estes fluxos (decisão do dono, 16/12/2026). As reversões diretas de venda (`POST /:id/reverter` nos dois aliases e `POST /reversoes/vendas/:id`) continuam bloqueadas com `409 REVERSAO_APROVACAO_NECESSARIA`. Validação em [smoke-l04-estorno-venda.js](../../tests/scripts/smoke-l04-estorno-venda.js), [smoke-l04-estorno-venda-datas.js](../../tests/scripts/smoke-l04-estorno-venda-datas.js) e [ui-l04-estorno-venda.py](../../tests/scripts/ui-l04-estorno-venda.py).
 
 ## L04 · Estorno de pagamento do aluno
 

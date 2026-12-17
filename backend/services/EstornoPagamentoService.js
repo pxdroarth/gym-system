@@ -25,6 +25,7 @@
 // sublote) nao recebem meio atribuido. Sem a receita original ativa no escopo
 // a execucao e recusada para conciliacao. Consumo da aprovacao, contrapartida,
 // pagamento, mensalidade, devolucao e auditoria ficam numa unica transacao.
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado } = require('../utils/paginacao');
 const { runQuery, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
@@ -521,7 +522,7 @@ async function executar(estornoId, payload = {}, actor, scope) {
   });
 }
 
-async function listar(scope, filtros = {}) {
+async function listarItens(scope, filtros = {}, pag = null, consulta = {}) {
   scope = exigirEscopo(scope);
   const params = [scope.tenant_id, scope.unit_id];
   let where = 'WHERE e.tenant_id = ? AND e.unit_id = ?';
@@ -538,6 +539,7 @@ async function listar(scope, filtros = {}) {
       params.push(Number(filtros[campo]));
     }
   }
+  Object.assign(consulta, { where, params });
   const linhas = await runQuery(
     `SELECT e.*, p.data_pagamento, p.valor_pago, p.multa_centavos, p.juros_centavos, p.forma_pagamento, p.estornado_em, m.vencimento, m.valor_cobrado,
             m.status AS status_mensalidade, a.nome AS aluno_nome
@@ -547,8 +549,8 @@ async function listar(scope, filtros = {}) {
      LEFT JOIN aluno a ON a.id = e.aluno_id
      ${where}
      ORDER BY e.id DESC
-     LIMIT 200`,
-    params
+     ${clausulaLimite(pag)}`,
+    paramsLimite(params, pag)
   );
   if (!linhas.length) return linhas;
   const devolucoes = await runQuery(
@@ -561,6 +563,13 @@ async function listar(scope, filtros = {}) {
     devolucoes: devolucoes.filter((d) => d.pagamento_estorno_id === l.id)
       .map((d) => ({ meio: d.meio, rotulo: MEIOS[d.meio] || d.meio, valor: deCentavos(d.valor_centavos), comprovante_referencia: d.comprovante_referencia })),
   }));
+}
+
+async function listar(scope, filtros = {}) {
+  const pag = lerPaginacao(filtros);
+  const consulta = {};
+  const itens = await listarItens(scope, filtros, pag, consulta);
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total FROM pagamento_estorno e JOIN pagamento p ON p.id = e.pagamento_id AND p.tenant_id = e.tenant_id AND p.unit_id = e.unit_id JOIN mensalidade m ON m.id = e.mensalidade_id ${consulta.where}`, consulta.params, itens);
 }
 
 async function listarAutorizadores(scope, actor) {

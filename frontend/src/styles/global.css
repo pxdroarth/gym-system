@@ -336,6 +336,48 @@ main {
   transform: translateY(-1px);
 }
 
+.app-topbar__button.is-active {
+  color: var(--text-brand);
+  background: rgba(219, 234, 254, 0.95);
+}
+
+/* Engrenagem do topo (16/12/2026) */
+.app-config-menu {
+  position: relative;
+}
+
+.app-config-menu__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 60;
+  min-width: 13rem;
+  padding: 0.35rem;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: var(--radius-md, 0.75rem);
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.app-config-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-config-menu__item:hover,
+.app-config-menu__item:focus-visible,
+.app-config-menu__item.active {
+  color: var(--text-brand);
+  background: rgba(37, 99, 235, 0.08);
+}
+
 .app-topbar__button--decorative {
   cursor: default;
 }
@@ -3264,3 +3306,78 @@ button.ui-kpi-card__inner:hover {
     padding-inline: 0.5rem;
   }
 }
+
+
+/* Caixa do turno (16/12/2026): layout de PDV */
+.caixa-status__icone,
+.caixa-fechado__icone {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.85rem;
+  color: #15803d;
+  background: #dcfce7;
+}
+.caixa-fechado__icone { width: 3.5rem; height: 3.5rem; color: #475569; background: #f1f5f9; }
+.caixa-status__troco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.6rem 1rem;
+  border-radius: 0.85rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.caixa-status__troco span { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #64748b; }
+.caixa-status__troco strong { font-size: 1.5rem; color: #0f172a; }
+.caixa-kpis {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+.caixa-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  background: #fff;
+  color: #2563eb;
+}
+.caixa-kpi__rotulo { color: #334155; font-size: 0.85rem; font-weight: 600; display: flex; justify-content: space-between; gap: 0.5rem; }
+.caixa-kpi__rotulo strong { color: #0f172a; font-size: 1.35rem; line-height: 1; }
+.caixa-kpi__ajuda { color: #94a3b8; font-size: 0.72rem; }
+.caixa-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-weight: 600; }
+.caixa-chip--saida { color: #b91c1c; background: #fef2f2; }
+.caixa-chip--entrada { color: #15803d; background: #f0fdf4; }
+.caixa-mov { display: flex; flex-direction: column; gap: 0.5rem; }
+.caixa-mov li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #eef2f7;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+}
+.caixa-mov__icone { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.6rem; }
+.caixa-mov li.is-saida .caixa-mov__icone, .caixa-mov li.is-saida > strong { color: #b91c1c; }
+.caixa-mov li.is-saida .caixa-mov__icone { background: #fef2f2; }
+.caixa-mov li.is-entrada .caixa-mov__icone, .caixa-mov li.is-entrada > strong { color: #15803d; }
+.caixa-mov li.is-entrada .caixa-mov__icone { background: #f0fdf4; }
+.caixa-segmento { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.caixa-segmento button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #334155;
+  text-align: left;
+}
+.caixa-segmento button small { color: #94a3b8; font-size: 0.72rem; }
+.caixa-segmento button.is-ativo { border-color: #2563eb; background: rgba(37, 99, 235, 0.06); color: #1d4ed8; box-shadow: 0 0 0 1px #2563eb inset; }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Pagination from "../../components/ui/Pagination";
 import { toast } from "react-toastify";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -29,11 +30,15 @@ function formatarMoeda(valor) {
   return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+
+const POR_PAGINA = 20;
 export default function EstornosBaixaPage() {
   const { currentUnit } = useAuth();
   const perm = usePermissoesEstornoBaixa();
   const [filtro, setFiltro] = useState(FILTROS[0].key);
   const [pedidos, setPedidos] = useState([]);
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
   const [politica, setPolitica] = useState(null);
   const [erro, setErro] = useState("");
   const [aberto, setAberto] = useState(null);
@@ -41,13 +46,16 @@ export default function EstornosBaixaPage() {
   async function carregar() {
     setErro("");
     try {
-      setPedidos(await fetchEstornosBaixa(filtro ? { status: filtro } : {}));
+      const r = await fetchEstornosBaixa({ ...(filtro ? { status: filtro } : {}), pagina, limite: POR_PAGINA });
+      setPedidos(Array.isArray(r) ? r : r.data || []);
+      setTotal(Array.isArray(r) ? r.length : Number(r.total || 0));
     } catch (error) {
       setErro(mensagemEstornoBaixa(error));
       setPedidos([]);
     }
   }
-  useEffect(() => { carregar(); }, [filtro, currentUnit?.id]);
+  useEffect(() => { carregar(); }, [filtro, pagina, currentUnit?.id]);
+  useEffect(() => { setPagina(1); }, [filtro, currentUnit?.id]);
   useEffect(() => {
     if (!perm.algum) return;
     fetchPoliticaEstornoBaixa().then(setPolitica).catch(() => setPolitica(null));
@@ -123,6 +131,12 @@ export default function EstornosBaixaPage() {
               ))}
             </tbody>
           </Table>
+        )}
+        {total > POR_PAGINA && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+            <span>{total} pedidos neste filtro</span>
+            <Pagination page={pagina} totalPages={Math.ceil(total / POR_PAGINA)} onPageChange={setPagina} />
+          </div>
         )}
       </div>
       {aberto && <EstornoBaixaModal conta={aberto} onClose={() => setAberto(null)} onChanged={carregar} />}

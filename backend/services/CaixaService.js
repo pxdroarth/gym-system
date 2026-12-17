@@ -365,6 +365,16 @@ async function listar(filtros = {}, actor, scope) {
     where += ' AND data_operacao = ?';
     params.push(filtros.data);
   }
+  // Paginacao (16/12/2026): com `pagina`, devolve { data, total, pagina, limite }
+  // (padrao 20, maximo 100). Sem `pagina`, a lista simples de antes (ate 200),
+  // usada pela tela do caixa do turno e pelos smokes.
+  if (filtros.pagina !== undefined) {
+    const pagina = Math.max(1, Number.parseInt(filtros.pagina, 10) || 1);
+    const limite = Math.min(100, Math.max(1, Number.parseInt(filtros.limite, 10) || 20));
+    const [{ total }] = await runQuery(`SELECT COUNT(*) AS total FROM caixa_sessao ${where}`, params);
+    const rows = await runQuery(`SELECT * FROM caixa_sessao ${where} ORDER BY id DESC LIMIT ? OFFSET ?`, [...params, limite, (pagina - 1) * limite]);
+    return { data: rows.map((c) => publicar(c, { incluirEsperado: true })), total: Number(total || 0), pagina, limite };
+  }
   const rows = await runQuery(`SELECT * FROM caixa_sessao ${where} ORDER BY id DESC LIMIT 200`, params);
   return rows.map((c) => publicar(c, { incluirEsperado: true }));
 }
