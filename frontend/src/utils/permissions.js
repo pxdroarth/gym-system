@@ -196,6 +196,12 @@ export function roleHasUiPermission(role, permission) {
   return (ROLE_UI_PERMISSIONS[role] || []).includes(permission);
 }
 
+// Configuracoes da unidade: o dono e o admin da plataforma, que e a conta
+// master (10/12/2026). Espelha podeConfigurarUnidade do backend.
+export function podeConfigurarUnidade(user) {
+  return user?.papel === ROLES.OWNER || user?.papel === ROLES.PLATFORM_ADMIN;
+}
+
 export function userHasUiPermission(user, permission) {
   return roleHasUiPermission(user?.papel, permission);
 }

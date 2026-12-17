@@ -7,7 +7,7 @@ const PoliticaService = require('../services/PoliticaService');
 const AuditService = require('../services/AuditService');
 const AppError = require('../errors/AppError');
 const { actorWithScope, requireScope } = require('../helpers/scope');
-const { USER_ROLES } = require('../constants/userRoles');
+const { podeConfigurarUnidade } = require('../constants/userRoles');
 const { assertActiveOperator } = require('../middlewares/requirePermission');
 
 router.get('/', async (req, res, next) => {
@@ -23,8 +23,8 @@ router.patch('/:chave', async (req, res, next) => {
   try {
     assertActiveOperator(req);
     const scope = requireScope(req);
-    if (req.operator.papel !== USER_ROLES.OWNER) {
-      throw new AppError('Somente o dono altera as politicas da unidade', 403, 'PERMISSAO_NEGADA');
+    if (!podeConfigurarUnidade(req.operator.papel)) {
+      throw new AppError('Somente o dono ou o admin da plataforma altera as politicas da unidade', 403, 'PERMISSAO_NEGADA');
     }
     if (!Object.prototype.hasOwnProperty.call(req.body || {}, 'valor')) {
       throw new AppError('Informe o valor da politica', 400, 'POLITICA_VALOR_INVALIDO');

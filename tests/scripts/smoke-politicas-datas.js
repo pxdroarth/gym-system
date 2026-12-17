@@ -66,8 +66,8 @@ async function exigir(resposta, esperado, contexto) {
   if (!ok) throw new Error(`${contexto}: esperado ${esperado}, veio ${r.s} ${r.code || ''} ${String(r.j?.error || r.j?.message || r.t).slice(0, 200)}`);
   return r;
 }
-async function login(nome) {
-  const r = await exigir(req('POST', '/auth/login', { body: { login: nome, senha: SENHA } }), 200, `login ${nome}`);
+async function login(nome, senha = SENHA) {
+  const r = await exigir(req('POST', '/auth/login', { body: { login: nome, senha } }), 200, `login ${nome}`);
   sessoes[nome] = { token: r.j.data.token, user: r.j.data.usuario };
 }
 async function esperarApi() {
@@ -109,6 +109,12 @@ const acesso = async (alunoId) => (await exigir(req('POST', '/acessos', { s: 're
     && Object.values(valor('descontos.maximo_por_perfil')).every((v) => v === null));
   const admin = await req('PATCH', '/politicas/acesso.tolerancia_dias', { s: 'admin.academia', body: { valor: 2 } });
   check('admin nao altera (403)', admin.s === 403, admin.s);
+  // Conta master (10/12/2026): o admin da plataforma tambem altera.
+  await login('admin', process.env.BOOTSTRAP_ADMIN_PASSWORD || 'admin123');
+  const master = await req('PATCH', '/politicas/estornos.prazo_dias', { s: 'admin', body: { valor: 0 } });
+  check('admin da plataforma (conta master) altera', master.s === 200 && master.j?.alterada_por, { s: master.s, por: master.j?.alterada_por });
+  const masterCaixa = await req('PATCH', '/caixa/politica', { s: 'admin', body: { caixa_obrigatorio: false } });
+  check('conta master altera a exigencia de caixa', masterCaixa.s === 200, masterCaixa.s);
   const fora = await req('PATCH', '/politicas/acesso.tolerancia_dias', { s: 'owner', body: { valor: 31 } });
   check('tolerancia acima de 30 dias e recusada (400)', fora.s === 400 && fora.code === 'POLITICA_VALOR_INVALIDO', { s: fora.s, code: fora.code });
   const desconhecida = await req('PATCH', '/politicas/nao.existe', { s: 'owner', body: { valor: 1 } });

@@ -49,6 +49,7 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - (10/12/2026) Enquanto não há versão final do app, a validação não precisa ser feita a cada entrega: commits normais, e os testes e a validação só no fechamento de cada bloco, para economizar tempo.
 - (10/12/2026) Regras do 2º lote de políticas: horário de acesso por plano em faixas por dia da semana; aluno fora do horário do plano é barrado; multa de fidelidade em percentual das mensalidades que faltam; duração da fidelidade e percentual da multa em cada plano; trancamento adia o vencimento, sem taxa; aviso prévio de cancelamento de N dias antes do vencimento; cancelamento e trancamento: a recepção pede e o gestor aprova; com o pró-rata da 1ª matrícula desligado, cobra o mês cheio e o vencimento passa a ser o dia da matrícula.
 - (10/12/2026) Regras da parte B (cancelamento e trancamento): no cancelamento, o aluno entra até o fim do último ciclo cobrado; a multa de fidelidade vira cobrança no aluno, paga na recepção; trancamento de no mínimo 7 dias e no máximo 60 por ano; só pode trancar quem está em dia, sem atraso.
+- (10/12/2026) Quer uma conta master: o admin da plataforma altera tudo nas configurações (políticas, encargos, caixa e estornos) de qualquer unidade, com registro na auditoria.
 - A fidelidade pode existir ou não, conforme a academia. Exemplo do dono: numa academia que ele frequenta não há fidelidade; a recorrência é cobrada automaticamente e só funciona via cartão, informado na hora da assinatura.
 
 ## 1.1. Notas e perguntas do Claude (não são decisões)
