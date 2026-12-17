@@ -206,6 +206,12 @@ const zero = { dinheiro: 0, pix: 0, cartao_credito: 0, cartao_debito: 0, transfe
   check('recepcao ve so os proprios caixas', r.s === 200 && r.j.every((c) => c.operador_id === String(recepcao.user.id)) && r.j.some((c) => c.id === cx1.id), r.j?.length);
   r = await req('GET', C, { s: financeiro, unit: matriz });
   check('financeiro ve os caixas da unidade', r.s === 200 && [cx1.id, cxFin.id, cx2.id].every((id) => r.j.some((c) => c.id === id)), r.j?.length);
+  // Paginacao (16/12/2026): com `pagina`, a lista vem com total e pagina.
+  r = await req('GET', `${C}?pagina=1&limite=2`, { s: financeiro, unit: matriz });
+  const p1 = r.j;
+  r = await req('GET', `${C}?pagina=2&limite=2`, { s: financeiro, unit: matriz });
+  check('lista paginada: 2 por pagina, total e paginas sem repetir', p1?.data?.length === 2 && p1.total >= 3 && p1.pagina === 1 && p1.limite === 2
+    && r.j?.pagina === 2 && r.j.data.length >= 1 && r.j.data.every((c) => !p1.data.some((x) => x.id === c.id)), { total: p1?.total, p2: r.j?.data?.length });
   r = await req('GET', `${C}/${cx1.id}`, { s: financeiro, unit: matriz });
   check('detalhe traz resultado e movimentos', r.s === 200 && r.j.resultado?.meios?.length === 5 && r.j.movimentos.length === 2, r.j?.movimentos?.length);
   r = await req('GET', `${C}/${cxFin.id}`, { s: recepcao, unit: matriz });
