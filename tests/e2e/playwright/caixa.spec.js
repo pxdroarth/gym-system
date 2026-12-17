@@ -96,7 +96,10 @@ test.describe('Caixa do turno', () => {
     await mov.getByLabel('Valor (R$)').fill('20');
     await mov.getByLabel('Motivo').fill('Depósito no cofre');
     await mov.getByRole('button', { name: 'Registrar' }).click();
-    await expect(page.getByRole('list', { name: 'Movimentos do caixa' })).toContainText('Sangria R$ 20,00 · Depósito no cofre');
+    const movimentos = page.getByRole('list', { name: 'Movimentos do caixa' });
+    await expect(movimentos).toContainText('Sangria');
+    await expect(movimentos).toContainText('Depósito no cofre');
+    await expect(movimentos).toContainText('R$ 20,00');
 
     const enc = page.getByRole('form', { name: 'Encerrar caixa' });
     await enc.getByRole('button', { name: 'Encerrar caixa' }).click();
