@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { menu } from "./Sidebar";
+import { configMenu, menuVisivel } from "./Sidebar";
 import useAuth from "../hooks/useAuth";
 import { fetchAlunos } from "../services/alunoService";
 import { fetchProdutos } from "../services/produtoService";
@@ -40,8 +40,10 @@ export default function GlobalSearch() {
           .map((a) => ({ to: `/alunos/${a.id}`, label: a.nome, type: "Aluno" })),
         ...(products.value || []).filter((p) => matches(p.nome)).slice(0, 3)
           .map((p) => ({ to: `/produtos?busca=${encodeURIComponent(p.nome)}`, label: p.nome, type: "Produto" })),
-        ...menu.filter((item) => userHasUiPermission(user, item.permission) && matches(item.label))
-          .map((item) => ({ to: item.to || item.submenu[0].to, label: item.label, type: "Módulo" })),
+        ...[...menuVisivel(user).flatMap((item) => (item.submenu ? item.submenu : [item])),
+          ...configMenu.filter((item) => userHasUiPermission(user, item.permission))]
+          .filter((item, i, lista) => matches(item.label) && lista.findIndex((x) => x.to === item.to) === i)
+          .map((item) => ({ to: item.to, label: item.label, type: "Módulo" })),
       ]);
       setLoading(false);
     }, 220);

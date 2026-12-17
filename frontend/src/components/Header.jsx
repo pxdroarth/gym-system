@@ -5,6 +5,7 @@ import gymLogo from "../assets/previa/gym.png";
 import GlobalSearch from "./GlobalSearch";
 import UnitScopeSelector from "./layout/UnitScopeSelector";
 import UserMenu from "./layout/UserMenu";
+import ConfigMenu from "./layout/ConfigMenu";
 
 export default function Header({ compacto, sidebarAberta, menuExpandido, toggleSidebar, botaoMenuRef }) {
   const posicao = compacto ? "app-topbar--compact" : sidebarAberta ? "app-topbar--expanded" : "app-topbar--collapsed";
@@ -33,6 +34,7 @@ export default function Header({ compacto, sidebarAberta, menuExpandido, toggleS
 
       <div className="app-topbar__right">
         <UnitScopeSelector />
+        <ConfigMenu />
         <UserMenu />
       </div>
     </header>
