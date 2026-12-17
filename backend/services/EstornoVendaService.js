@@ -36,6 +36,7 @@
 // minutos no fuso da unidade; vale do minuto da venda (ou do inicio da data
 // civil, em venda legada sem hora) ate o minuto do registro (veja
 // conferirJanelaDaAutorizacao).
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado } = require('../utils/paginacao');
 const { runQuery, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
@@ -695,7 +696,7 @@ async function validarDevolucao(tx, payload, venda, scope) {
   return { itens: informadas, originais, alternativo, motivo: alternativo ? motivo : null, comprovante };
 }
 
-async function listar(scope, filtros = {}) {
+async function listarItens(scope, filtros = {}, pag = null, consulta = {}) {
   scope = exigirEscopo(scope);
   const params = [scope.tenant_id, scope.unit_id];
   let where = 'WHERE e.tenant_id = ? AND e.unit_id = ?';
@@ -710,6 +711,7 @@ async function listar(scope, filtros = {}) {
     where += ' AND e.venda_id = ?';
     params.push(Number(filtros.venda_id));
   }
+  Object.assign(consulta, { where, params });
   const linhas = await runQuery(
     `SELECT e.*, v.produto_id, v.produto_nome, v.quantidade, v.preco_unitario, v.valor_total, v.data_venda,
             v.reversao_controlada_id AS venda_reversao_id
@@ -717,13 +719,20 @@ async function listar(scope, filtros = {}) {
      JOIN venda_produto v ON v.id = e.venda_id AND v.tenant_id = e.tenant_id AND v.unit_id = e.unit_id
      ${where}
      ORDER BY e.id DESC
-     LIMIT 200`,
-    params
+     ${clausulaLimite(pag)}`,
+    paramsLimite(params, pag)
   );
   // Meios e valores da venda (recebidos e devolvidos) para o detalhe do estorno.
   const ids = [...new Set(linhas.map((l) => Number(l.venda_id)))];
   const resumos = await VendaPagamentoService.resumoDasVendas({ all: runQuery }, ids, scope);
   return linhas.map((l) => ({ ...l, conferencia: resumos.get(Number(l.venda_id)) }));
+}
+
+async function listar(scope, filtros = {}) {
+  const pag = lerPaginacao(filtros);
+  const consulta = {};
+  const itens = await listarItens(scope, filtros, pag, consulta);
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total FROM venda_estorno e JOIN venda_produto v ON v.id = e.venda_id AND v.tenant_id = e.tenant_id AND v.unit_id = e.unit_id ${consulta.where}`, consulta.params, itens);
 }
 
 // Contas da unidade que podem autorizar (para o registro de autorizacao

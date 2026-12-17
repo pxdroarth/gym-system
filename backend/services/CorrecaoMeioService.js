@@ -12,6 +12,7 @@
 // recalculado com o meio correto e o resultado anterior fica no historico
 // (CaixaService.recalcularEncerrado). A conferencia por meio do fechamento le
 // os registros atuais e reflete a correcao sem passo adicional.
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado } = require('../utils/paginacao');
 const { runQuery, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
@@ -285,19 +286,27 @@ async function corrigir(payload = {}, actor, scope) {
   });
 }
 
-async function listar(scope, filtros = {}) {
+async function listarItens(scope, filtros = {}, pag = null, consulta = {}) {
   scope = exigirEscopo(scope);
   const params = [scope.tenant_id, scope.unit_id];
   let where = 'WHERE tenant_id = ? AND unit_id = ?';
   if (filtros.tipo && Object.values(TIPOS).includes(filtros.tipo)) { where += ' AND tipo = ?'; params.push(filtros.tipo); }
   if (filtros.registro_id) { where += ' AND registro_id = ?'; params.push(Number(filtros.registro_id)); }
-  const rows = await runQuery(`SELECT * FROM correcao_meio ${where} ORDER BY id DESC LIMIT 200`, params);
+  Object.assign(consulta, { where, params });
+  const rows = await runQuery(`SELECT * FROM correcao_meio ${where} ORDER BY id DESC ${clausulaLimite(pag)}`, paramsLimite(params, pag));
   const json = (v) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
   return rows.map((c) => ({
     id: c.id, tipo: c.tipo, registro_id: c.registro_id, antes: json(c.antes_json), depois: json(c.depois_json),
     motivo: c.motivo, evidencia: c.evidencia, caixas_recalculados: json(c.caixas_recalculados_json) || [],
     registrado_por: c.registrado_por, registrado_por_nome: c.registrado_por_nome, registrado_em: c.registrado_em,
   }));
+}
+
+async function listar(scope, filtros = {}) {
+  const pag = lerPaginacao(filtros);
+  const consulta = {};
+  const itens = await listarItens(scope, filtros, pag, consulta);
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total FROM correcao_meio ${consulta.where}`, consulta.params, itens);
 }
 
 module.exports = { TIPOS, corrigir, listar };

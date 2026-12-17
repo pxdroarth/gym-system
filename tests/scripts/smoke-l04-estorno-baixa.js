@@ -206,6 +206,13 @@ async function semEfeito(label, contaId, chamada, status, codigo) {
   check('filtro por conta', r.s === 200 && r.j.length === 2, r.j?.length);
   r = await req('GET', `${C}/estornos-baixa`, { s: owner, unit: filial });
   check('Filial nao ve a fila da Matriz', r.s === 200 && !r.j.some((e) => e.conta_id === c1), r.j?.length);
+  // Paginacao (16/12/2026): com `pagina`, a fila vem com total e pagina, sem repetir pedido.
+  {
+    const a = await req('GET', `${C}/estornos-baixa?pagina=1&limite=1`, { s: owner, unit: matriz });
+    const b = await req('GET', `${C}/estornos-baixa?pagina=2&limite=1`, { s: owner, unit: matriz });
+    check('fila paginada: 1 por pagina, total e paginas diferentes', a.s === 200 && a.j?.data?.length === 1 && a.j.total >= 2 && a.j.pagina === 1 && a.j.limite === 1
+      && b.j?.pagina === 2 && b.j.data.length === 1 && b.j.data[0].id !== a.j.data[0].id, { total: a.j?.total });
+  }
   r = await req('GET', `${C}/estornos-baixa/autorizadores`, { s: financeiro, unit: matriz });
   check('autorizadores: admin, dono e conta master, sem o operador', r.s === 200 && r.j.some((a) => String(a.id) === String(owner.user.id)) && r.j.every((a) => ['owner', 'admin', 'platform_admin'].includes(a.papel)), r.j?.map((a) => a.papel));
 

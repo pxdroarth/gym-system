@@ -21,6 +21,7 @@ const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
 const PoliticaService = require('./PoliticaService');
 const { runQuery, runTransaction } = require('../dbHelper');
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado } = require('../utils/paginacao');
 const { dataLocalISO } = require('../utils/dataLocal');
 const { MENSALIDADE_STATUS } = require('../constants/domainStates');
 const { paraCentavos, deCentavos } = require('../utils/dinheiro');
@@ -283,11 +284,13 @@ async function listar(scope, filtros = {}) {
   let where = 's.tenant_id = ? AND s.unit_id = ?';
   if (filtros.status) { where += ' AND s.status = ?'; params.push(String(filtros.status)); }
   if (filtros.aluno_id) { where += ' AND s.aluno_id = ?'; params.push(Number(filtros.aluno_id)); }
-  return runQuery(
+  const pag = lerPaginacao(filtros);
+  const itens = await runQuery(
     `SELECT s.*, a.nome AS aluno_nome FROM aluno_solicitacao s JOIN aluno a ON a.id = s.aluno_id
-     WHERE ${where} ORDER BY CASE s.status WHEN 'solicitada' THEN 0 ELSE 1 END, s.id DESC LIMIT 200`,
-    params
+     WHERE ${where} ORDER BY CASE s.status WHEN 'solicitada' THEN 0 ELSE 1 END, s.id DESC ${clausulaLimite(pag)}`,
+    paramsLimite(params, pag)
   );
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total FROM aluno_solicitacao s WHERE ${where}`, params, itens);
 }
 
 module.exports = { TIPO, STATUS, MULTA, FORA_DO_CICLO_SQL, previa, solicitar, decidir, listar, mesesCompletos };

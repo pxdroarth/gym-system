@@ -464,6 +464,13 @@ async function semEfeito(label, vendaId, chamada, status, codigo) {
   check('fila pelo alias /vendasProdutos/estornos com filtro de estado', r.s === 200 && r.j.every((x) => ['solicitada', 'aprovada'].includes(x.status)) && r.j.some((x) => x.venda_id === v5.id),
     `${r.s} ${r.j?.length}`);
 
+  // Paginacao (16/12/2026): com `pagina`, a fila vem com total e pagina, sem repetir pedido.
+  {
+    const a = await req('GET', `/vendas-produtos/estornos?pagina=1&limite=1`, { s: financeiro });
+    const b = await req('GET', `/vendas-produtos/estornos?pagina=2&limite=1`, { s: financeiro });
+    check('fila paginada: 1 por pagina, total e paginas diferentes', a.s === 200 && a.j?.data?.length === 1 && a.j.total >= 2 && a.j.pagina === 1 && a.j.limite === 1
+      && b.j?.pagina === 2 && b.j.data.length === 1 && b.j.data[0].id !== a.j.data[0].id, { total: a.j?.total });
+  }
   console.log('\nResumo por grupo:');
   let falhas = 0;
   for (const [nome, x] of Object.entries(resultados)) {
