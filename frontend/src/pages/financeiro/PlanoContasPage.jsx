@@ -5,6 +5,7 @@ import {
   getPlanoContas,
   updatePlanoConta,
 } from "../../services/planoContasService";
+import { confirm } from "../../components/confirm";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -93,12 +94,12 @@ export default function PlanoContasPage() {
   };
 
   const remover = async (id) => {
-    if (!window.confirm("Tem certeza que deseja excluir?")) return;
+    if (!(await confirm({ title: "Excluir categoria", message: "A categoria sai do plano de contas da rede.", confirmText: "Excluir", variant: "danger" }))) return;
     try {
       await deletePlanoConta(id);
       carregarContas();
     } catch (error) {
-      alert(getApiErrorMessage(error));
+      setErro(getApiErrorMessage(error));
     }
   };
 

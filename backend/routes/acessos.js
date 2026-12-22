@@ -1,33 +1,30 @@
 const express = require('express');
 const router = express.Router();
-const { runQuery, runGet, runExecute } = require('../dbHelper');
+const { runQuery, runGet } = require('../dbHelper');
 const AccessService = require('../services/AccessService');
+const AcessoConsultaService = require('../services/AcessoConsultaService');
+const { enviarLista } = require('../utils/paginacao');
 const AppError = require('../errors/AppError');
 const AuditService = require('../services/AuditService');
 const { PERMISSIONS } = require('../constants/userRoles');
 const { assertPermission } = require('../middlewares/requirePermission');
 const { actorWithScope, requireScope } = require('../helpers/scope');
 
+// Com `pagina`: filtros e totais no banco. Sem ela, as 200 entradas mais recentes.
 router.get('/', async (req, res, next) => {
   try {
-    const scope = requireScope(req);
-    const rows = await runQuery(`
-      SELECT ac.*, a.nome AS aluno_nome
-      FROM acesso ac
-      LEFT JOIN aluno a ON a.id = ac.aluno_id AND a.tenant_id = ac.tenant_id AND a.unit_id = ac.unit_id
-      WHERE ac.tenant_id = ? AND ac.unit_id = ?
-      ORDER BY datetime(ac.data_hora) DESC, ac.id DESC
-    `, [scope.tenant_id, scope.unit_id]);
-    res.json(rows);
+    const r = await AcessoConsultaService.listar(requireScope(req), req.query || {});
+    if (Array.isArray(r)) return enviarLista(res, r);
+    return res.json(r);
   } catch (error) {
-    next(error);
+    return next(error);
   }
 });
 
 router.get('/aluno/:alunoId', async (req, res, next) => {
   const alunoId = parseInt(req.params.alunoId);
-  const pagina = parseInt(req.query.pagina) || 1;
-  const limite = parseInt(req.query.limite) || 10;
+  const pagina = Math.max(1, parseInt(req.query.pagina) || 1);
+  const limite = Math.min(100, Math.max(1, parseInt(req.query.limite) || 10));
 
   if (isNaN(alunoId) || alunoId <= 0) {
     return next(new AppError('ID de aluno invalido', 400, 'ALUNO_ID_INVALIDO'));
@@ -84,7 +81,8 @@ router.post('/', async (req, res, next) => {
       return res.status(201).json(resultado);
     }
 
-    const resultado = await AccessService.registrarTentativaAcesso(req.body?.aluno_id, { scope });
+    const actor = actorWithScope(AuditService.getActorFromRequest(req), scope);
+    const resultado = await AccessService.registrarTentativaAcesso(req.body?.aluno_id, { scope, actor });
     res.status(201).json(resultado);
   } catch (error) {
     next(error);

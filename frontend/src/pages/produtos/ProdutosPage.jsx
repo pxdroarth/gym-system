@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import { toast } from "react-toastify";
+import { confirm } from "../../components/confirm";
 import { deleteProduto, fetchProdutos } from "../../services/produtoService";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -53,7 +54,7 @@ export default function ProdutosPage() {
   }
 
   async function handleDelete(id) {
-    if (window.confirm("Confirma exclusão do produto?")) {
+    if (await confirm({ title: "Excluir produto", message: "O produto sai do catálogo. As vendas já feitas continuam registradas.", confirmText: "Excluir", variant: "danger" })) {
       try {
         await deleteProduto(id);
         toast.success("Produto excluído!");

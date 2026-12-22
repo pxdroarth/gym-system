@@ -1,35 +1,12 @@
 const { runQuery, runGet, runExecute } = require('../dbHelper');
+const { tableExists, columnExists, addColumnIfMissing, ehPostgres } = require('./schemaUtil');
+const ensureConsultas = require('./ensureConsultas');
+const ensureContasPagar = require('./ensureContasPagar');
+const ensureRotinas = require('./ensureRotinas');
 const { dataLocalDeTimestampUtc } = require('../utils/dataLocal');
 const { USER_ROLES, USER_STATUS } = require('../constants/userRoles');
 const { hashPassword } = require('../utils/passwordHash');
 const { DEFAULT_TENANT, DEFAULT_UNIT, TENANT_STATUS, UNIT_STATUS, USER_SCOPE_STATUS } = require('../constants/scope');
-
-async function tableExists(tableName) {
-  const row = await runGet(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-    [tableName]
-  );
-  return Boolean(row);
-}
-
-async function columnExists(tableName, columnName) {
-  const row = await runGet(
-    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
-    [tableName]
-  );
-  if (!row?.sql) return false;
-
-  const normalizedSql = row.sql.replace(/["'`]/g, '').toLowerCase();
-  return new RegExp(`\\b${columnName.toLowerCase()}\\b`).test(normalizedSql);
-}
-
-async function addColumnIfMissing(tableName, columnDefinition) {
-  if (!(await tableExists(tableName))) return;
-  const columnName = columnDefinition.split(/\s+/)[0];
-  if (!(await columnExists(tableName, columnName))) {
-    await runExecute(`ALTER TABLE ${tableName} ADD COLUMN ${columnDefinition}`);
-  }
-}
 
 async function addColumnIfTableExists(tableName, columnDefinition) {
   if (!(await tableExists(tableName))) return;
@@ -598,6 +575,8 @@ async function ensureFechamentoRessalva() {
 }
 
 async function ensureFechamentoMensalUnitUnique(defaultScope = {}) {
+  // Correcao de bases SQLite antigas; o PostgreSQL ja nasce com a chave certa.
+  if (ehPostgres()) return;
   if (!(await tableExists('fechamento_mensal'))) return;
 
   const row = await runGet(
@@ -901,6 +880,9 @@ async function ensureUsuarioInterno(defaultScope) {
 
   const count = await runGet('SELECT COUNT(*) AS total FROM usuario_interno');
   const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'admin123';
+  if (Number(count?.total || 0) === 0 && process.env.NODE_ENV === 'production' && !process.env.BOOTSTRAP_ADMIN_PASSWORD) {
+    throw new Error('Defina BOOTSTRAP_ADMIN_PASSWORD antes de criar a conta master em producao.');
+  }
   const bootstrapPasswordHash = await hashPassword(bootstrapPassword);
 
   if (Number(count?.total || 0) === 0) {
@@ -1524,6 +1506,9 @@ async function ensureSchema() {
   await backfillDefaultScope(defaultScope.tenantId, defaultScope.unitId);
   await ensureAuthSession();
   await ensureAuthRefreshToken();
+  await ensureContasPagar();
+  await ensureRotinas();
+  await ensureConsultas();
 }
 
 module.exports = ensureSchema;

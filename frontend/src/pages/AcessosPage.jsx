@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, CircleCheck, CircleX, Clock, Plus, Radio } from "lucide-react";
 import { toast } from "react-toastify";
 import { useSearchParams } from "react-router-dom";
-import AccessHistory, { accessHour, accessInstant, allowedAccess, operationalDay } from "../components/AccessHistory";
+import AccessHistory, { horaCheia } from "../components/AccessHistory";
 import ModalAcessosHoje from "../components/ModalAcessosHoje";
+import BuscaAluno from "../components/alunos/BuscaAluno";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
@@ -13,71 +14,63 @@ import PageHeader from "../components/ui/PageHeader";
 import Pagination from "../components/ui/Pagination";
 import Select from "../components/ui/Select";
 import useAuth from "../hooks/useAuth";
-import { fetchAlunos } from "../services/alunoService";
-import { fetchTodosAcessos, registrarAcesso } from "../services/acessoService";
+import useValorAtrasado from "../hooks/useValorAtrasado";
+import { fetchAcessosPagina, registrarAcesso } from "../services/acessoService";
 import getApiErrorMessage from "../utils/getApiErrorMessage";
+
+const POR_PAGINA = 20;
+const VAZIO = { data: [], total: 0, resumo: { permitidos: 0, negados: 0, hora_pico: null } };
+const dataBR = (iso) => iso.split("-").reverse().join("/");
 
 export default function AcessosPage() {
   const { currentUnit } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [students, setStudents] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [resultado, setResultado] = useState(VAZIO);
   const [query, setQuery] = useState("");
-  const date = params.get("data") || "";
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [versao, setVersao] = useState(0);
   const [modal, setModal] = useState("");
-  const [student, setStudent] = useState("");
+  const [aluno, setAluno] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const byId = useMemo(() => new Map(students.map((item) => [item.id, item])), [students]);
+  const termo = useValorAtrasado(query.trim());
+  // Um dia so (`data`, como nos atalhos do painel) ou um periodo.
+  const de = params.get("data") || params.get("de") || "";
+  const ate = params.get("data") || params.get("ate") || "";
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchAlunos(), fetchTodosAcessos()]).then(([students, rows]) => {
-      if (!active) return;
-      setStudents(students);
-      setHistory(rows);
-    }).catch((failure) => { if (active) setError(getApiErrorMessage(failure)); })
+    fetchAcessosPagina({ termo, resultado: status, data_inicial: de, data_final: ate, pagina: page, limite: POR_PAGINA })
+      .then((r) => { if (active) { setResultado(r); setError(""); } })
+      .catch((failure) => { if (active) setError(getApiErrorMessage(failure)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [termo, status, de, ate, page, versao, currentUnit?.id]);
 
-  const term = query.trim().toLocaleLowerCase("pt-BR");
-  const filtered = history.filter((row) => {
-    const person = byId.get(row.aluno_id);
-    return (!date || operationalDay(accessInstant(row.data_hora)) === date)
-      && (!status || allowedAccess(row) === (status === "permitido"))
-      && [person?.nome || row.aluno_nome, person?.matricula].some((value) =>
-        String(value ?? "").toLocaleLowerCase("pt-BR").includes(term));
-  });
-  const allowed = filtered.filter(allowedAccess).length;
-  const hours = new Map();
-  for (const row of filtered) {
-    const hour = accessHour(accessInstant(row.data_hora));
-    if (hour) hours.set(hour, (hours.get(hour) ?? 0) + 1);
-  }
-  const peak = [...hours].sort(([aHour, aCount], [bHour, bCount]) => bCount - aCount || aHour.localeCompare(bHour))[0];
-  const context = date ? date.split("-").reverse().join("/") : "Todo o histórico";
-  const pages = Math.max(1, Math.ceil(filtered.length / 10));
+  const context = de && de === ate ? dataBR(de) : de || ate ? `${de ? dataBR(de) : "início"} a ${ate ? dataBR(ate) : "hoje"}` : "Todo o histórico";
 
-  function setDate(value) {
-    setParams(value ? { data: value } : {}, { replace: true });
+  function setPeriodo(novo) {
+    const p = { de, ate, ...novo };
+    setParams(Object.fromEntries(Object.entries(p).filter(([, v]) => v)), { replace: true });
     setPage(1);
   }
 
   async function submit(event) {
     event.preventDefault();
+    if (!aluno) return;
     setBusy(true);
     setError("");
     try {
-      const decision = await registrarAcesso(Number(student));
-      toast.info(decision.resultado === "permitido" ? "Acesso permitido." : "Acesso avaliado. Confira o resultado no histórico.");
+      const decision = await registrarAcesso(Number(aluno.id));
+      const permitido = decision.acesso?.resultado === "permitido";
+      if (permitido) toast.success(`${aluno.nome}: acesso permitido.`);
+      else toast.warn(`${aluno.nome}: acesso negado. Veja o motivo no histórico.`);
       setModal("");
-      setStudent("");
-      setHistory(await fetchTodosAcessos());
+      setAluno(null);
       setPage(1);
+      setVersao((v) => v + 1);
     } catch (failure) {
       setError(getApiErrorMessage(failure));
     } finally {
@@ -87,39 +80,37 @@ export default function AcessosPage() {
 
   return <div className="gym-module">
     <PageHeader title="Controle de Acessos" subtitle={currentUnit?.nome} actions={<>
-      <Button variant="secondary" onClick={() => { setError(""); setModal("register"); }} disabled={!students.length}><Plus size={17} /> Registrar acesso</Button>
+      <Button variant="secondary" onClick={() => { setError(""); setAluno(null); setModal("register"); }}><Plus size={17} /> Registrar acesso</Button>
       <Button onClick={() => setModal("day")}><CalendarDays size={17} /> Acessos do Dia</Button>
     </>} />
     {error && modal !== "register" && <p role="alert">{error}</p>}
     {loading ? <p role="status">Carregando acessos…</p> : <>
       <div className="ui-status-grid">
-        <KpiCard label="Acessos encontrados" value={filtered.length} subtitle={context} icon={<Radio size={23} />} />
-        <KpiCard label="Permitidos" value={allowed} subtitle={context} tone="green" icon={<CircleCheck size={23} />} />
-        <KpiCard label="Negados" value={filtered.length - allowed} subtitle={context} tone="red" icon={<CircleX size={23} />} />
-        <KpiCard label="Hora de pico" value={peak?.[0] ?? "—"} subtitle={context} tone="amber" icon={<Clock size={23} />} />
+        <KpiCard label="Acessos encontrados" value={resultado.total} subtitle={context} icon={<Radio size={23} />} />
+        <KpiCard label="Permitidos" value={resultado.resumo.permitidos} subtitle={context} tone="green" icon={<CircleCheck size={23} />} />
+        <KpiCard label="Negados" value={resultado.resumo.negados} subtitle={context} tone="red" icon={<CircleX size={23} />} />
+        <KpiCard label="Hora de pico" value={horaCheia(resultado.resumo.hora_pico)} subtitle={context} tone="amber" icon={<Clock size={23} />} />
       </div>
       <Card className="gym-panel gym-filters">
-        <Input label="Buscar aluno" type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
-        <Input label="Data" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
+        <Input label="Buscar aluno" type="search" placeholder="Nome, matrícula ou telefone" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
+        <Input label="De" type="date" value={de} max={ate || undefined} onChange={(e) => setPeriodo({ de: e.target.value })} />
+        <Input label="Até" type="date" value={ate} min={de || undefined} onChange={(e) => setPeriodo({ ate: e.target.value })} />
         <Select label="Resultado" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="">Todos</option><option value="permitido">Permitido</option><option value="negado">Negado</option>
         </Select>
-        <Button variant="secondary" onClick={() => { setQuery(""); setDate(""); setStatus(""); setPage(1); }}>Limpar filtros</Button>
+        <Button variant="secondary" onClick={() => { setQuery(""); setStatus(""); setParams({}, { replace: true }); setPage(1); }}>Limpar filtros</Button>
       </Card>
       <Card className="gym-panel">
-        <AccessHistory rows={filtered.slice((page - 1) * 10, page * 10)} students={byId} unit={currentUnit} />
-        <Pagination page={page} totalPages={pages} onPageChange={setPage} />
+        <AccessHistory rows={resultado.data} unit={currentUnit} />
+        <Pagination page={page} totalPages={Math.max(1, Math.ceil(resultado.total / POR_PAGINA))} onPageChange={setPage} />
       </Card>
     </>}
     {modal === "day" && <ModalAcessosHoje onClose={() => setModal("")} />}
     {modal === "register" && <Modal title="Registrar acesso" onClose={() => { if (!busy) setModal(""); }}>
       <form onSubmit={submit} className="space-y-4">
-        <Select label="Aluno" required value={student} onChange={(e) => setStudent(e.target.value)}>
-          <option value="">Selecione um aluno</option>
-          {students.map((item) => <option key={item.id} value={item.id}>{item.nome} · {item.matricula}</option>)}
-        </Select>
+        <BuscaAluno valor={aluno} onEscolher={setAluno} required autoFocus />
         {error && <p role="alert">{error}</p>}
-        <Button type="submit" disabled={busy || !student}>{busy ? "Registrando…" : "Registrar acesso"}</Button>
+        <Button type="submit" disabled={busy || !aluno}>{busy ? "Registrando…" : "Registrar acesso"}</Button>
       </form>
     </Modal>}
   </div>;

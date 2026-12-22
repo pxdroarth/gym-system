@@ -1,19 +1,19 @@
 import { api } from "./Api";
 import {
   fetchAcessos,
-  fetchTodosAcessos,
+  fetchAcessosPagina,
   simularAcesso,
 } from "./Api";
 
 export {
   fetchAcessos,
-  fetchTodosAcessos,
+  fetchAcessosPagina,
   simularAcesso,
 };
 
 export const acessoService = {
   fetchAcessos,
-  fetchTodosAcessos,
+  fetchAcessosPagina,
   simularAcesso,
 };
 

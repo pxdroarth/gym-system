@@ -126,6 +126,9 @@ async function exigirLimiteDesconto(req, scope, aluno, plano, client = null) {
   });
 }
 
+// Leitura vedada ao operador de acesso (22/12/2026).
+router.use(requirePermission(PERMISSIONS.PLANOS_VISUALIZAR));
+
 router.post('/preview-cobertura',
   requirePermission(PERMISSIONS.PLANOS_CONTRATAR_RENOVAR),
   requirePermission(PERMISSIONS.PAGAMENTOS_REGISTRAR),

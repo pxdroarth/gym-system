@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link2, Search, UserPlus, Users } from "lucide-react";
 import { toast } from "react-toastify";
+import { confirm } from "../../../components/confirm";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -157,7 +158,7 @@ export default function PlanoAssociadosPage() {
 
   async function removerTodos() {
     if (associados.length === 0) return;
-    const confirma = confirm(`Remover TODOS os ${associados.length} vinculos deste responsavel?`);
+    const confirma = await confirm({ title: "Remover todos os vínculos", message: `Os ${associados.length} dependentes deixam de compartilhar o plano deste responsável.`, confirmText: "Remover todos", variant: "danger" });
     if (!confirma) return;
 
     try {

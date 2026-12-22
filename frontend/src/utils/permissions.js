@@ -33,6 +33,13 @@ export const UI_PERMISSIONS = Object.freeze({
   PLANO_CONTAS_GERENCIAR_REDE: "plano_contas:gerenciar_rede",
   PAGAMENTOS_REGISTRAR: "pagamentos:registrar",
   VENDAS_REGISTRAR: "vendas:registrar",
+  // Leitura (22/12/2026): todos os papeis, menos o operador de acesso.
+  VENDAS_VISUALIZAR: "vendas:visualizar",
+  PRODUTOS_VISUALIZAR: "produtos:visualizar",
+  PLANOS_VISUALIZAR: "planos:visualizar",
+  // Relatorios de operacao (inadimplencia, ausentes, frequencia e vendas):
+  // gestor, financeiro, admin e dono. Os financeiros exigem financeiro:acessar.
+  RELATORIOS_VISUALIZAR: "relatorios:visualizar",
   // Estorno de venda (L04, DN-3): espelha as permissoes do backend, que valida
   // cada etapa no servidor.
   VENDAS_ESTORNO_SOLICITAR: "vendas:estorno_solicitar",
@@ -73,7 +80,11 @@ export const UI_PERMISSIONS = Object.freeze({
   MEIO_CORRIGIR: "financeiro:corrigir_meio",
   TENANT_CONSOLIDADO_VISUALIZAR: "tenant:consolidado_visualizar",
   PLATFORM_ONBOARDING_GERENCIAR: "platform-onboarding:gerenciar",
+  // Rotinas e copias do banco (22/12/2026): so a conta master.
+  PLATFORM_ROTINAS: "platform:rotinas",
 });
+
+const LEITURA_COMERCIAL = [UI_PERMISSIONS.VENDAS_VISUALIZAR, UI_PERMISSIONS.PRODUTOS_VISUALIZAR, UI_PERMISSIONS.PLANOS_VISUALIZAR];
 
 const ROLE_UI_PERMISSIONS = Object.freeze({
   // Conta master (16/12/2026): todas as permissoes.
@@ -81,6 +92,7 @@ const ROLE_UI_PERMISSIONS = Object.freeze({
   [ROLES.OWNER]: Object.values(UI_PERMISSIONS).filter((permission) => ![
     UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING,
     UI_PERMISSIONS.PLATFORM_ONBOARDING_GERENCIAR,
+    UI_PERMISSIONS.PLATFORM_ROTINAS,
     UI_PERMISSIONS.LOGS_VISUALIZAR_TOTAL,
   ].includes(permission)),
   [ROLES.ADMIN]: Object.values(UI_PERMISSIONS).filter((permission) => ![
@@ -89,9 +101,12 @@ const ROLE_UI_PERMISSIONS = Object.freeze({
     UI_PERMISSIONS.PLANO_CONTAS_GERENCIAR_REDE,
     UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING,
     UI_PERMISSIONS.PLATFORM_ONBOARDING_GERENCIAR,
+    UI_PERMISSIONS.PLATFORM_ROTINAS,
     UI_PERMISSIONS.LOGS_VISUALIZAR_TOTAL,
   ].includes(permission)),
   [ROLES.GESTOR]: [
+    ...LEITURA_COMERCIAL,
+    UI_PERMISSIONS.RELATORIOS_VISUALIZAR,
     UI_PERMISSIONS.VENDAS_REGISTRAR,
     UI_PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,
     UI_PERMISSIONS.VENDAS_ESTORNO_APROVAR,
@@ -117,6 +132,8 @@ const ROLE_UI_PERMISSIONS = Object.freeze({
     UI_PERMISSIONS.ALUNOS_ALTERAR_PLANO_COM_DEPENDENTES,
   ],
   [ROLES.FINANCEIRO]: [
+    ...LEITURA_COMERCIAL,
+    UI_PERMISSIONS.RELATORIOS_VISUALIZAR,
     UI_PERMISSIONS.MENSALIDADES_DESCONTO,
     UI_PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,
     UI_PERMISSIONS.VENDAS_ESTORNO_REGISTRAR_AUTORIZACAO,
@@ -137,6 +154,7 @@ const ROLE_UI_PERMISSIONS = Object.freeze({
     UI_PERMISSIONS.FINANCEIRO_VISUALIZAR,
   ],
   [ROLES.RECEPCAO]: [
+    ...LEITURA_COMERCIAL,
     UI_PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR,
     UI_PERMISSIONS.VENDAS_REGISTRAR,
     UI_PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,

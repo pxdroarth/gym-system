@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
+import ModalMotivo from "../../components/ui/ModalMotivo";
 import Pagination from "../../components/ui/Pagination";
 import PillButton from "../../components/ui/PillButton";
 import Table from "../../components/ui/Table";
@@ -47,6 +48,7 @@ export default function SolicitacoesAlunoPage() {
   const [total, setTotal] = useState(0);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(null);
+  const [recusando, setRecusando] = useState(null);
 
   async function carregar() {
     setErro("");
@@ -63,17 +65,17 @@ export default function SolicitacoesAlunoPage() {
   useEffect(() => { carregar(); }, [filtro, pagina, currentUnit?.id]);
   useEffect(() => { setPagina(1); }, [filtro, currentUnit?.id]);
 
-  async function decidir(s, aprovar) {
-    let motivo = null;
-    if (!aprovar) {
-      motivo = window.prompt("Motivo da recusa");
-      if (!motivo) return;
-    }
+  async function recusar(s, motivo) {
+    await recusarSolicitacaoAluno(s.id, motivo);
+    toast.success("Pedido recusado.");
+    await carregar();
+  }
+
+  async function aprovar(s) {
     setOcupado(s.id);
     try {
-      if (aprovar) await aprovarSolicitacaoAluno(s.id);
-      else await recusarSolicitacaoAluno(s.id, motivo);
-      toast.success(aprovar ? `${ROTULO_TIPO[s.tipo]} aprovado.` : "Pedido recusado.");
+      await aprovarSolicitacaoAluno(s.id);
+      toast.success(`${ROTULO_TIPO[s.tipo]} aprovado.`);
       await carregar();
     } catch (e) {
       toast.error(getApiErrorMessage(e));
@@ -120,8 +122,8 @@ export default function SolicitacoesAlunoPage() {
                   <td>
                     {podeAprovar && s.status === "solicitada" && (
                       <div className="flex gap-2">
-                        <Button size="sm" onClick={() => decidir(s, true)} disabled={ocupado === s.id}>Aprovar</Button>
-                        <Button size="sm" variant="ghost" onClick={() => decidir(s, false)} disabled={ocupado === s.id}>Recusar</Button>
+                        <Button size="sm" onClick={() => aprovar(s)} disabled={ocupado === s.id}>Aprovar</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setRecusando(s)} disabled={ocupado === s.id}>Recusar</Button>
                       </div>
                     )}
                   </td>
@@ -137,6 +139,11 @@ export default function SolicitacoesAlunoPage() {
           </div>
         )}
       </div>
+      {recusando && (
+        <ModalMotivo titulo={`Recusar pedido #${recusando.id}`} descricao={`${ROTULO_TIPO[recusando.tipo]} de ${recusando.aluno_nome}. O motivo fica no pedido.`}
+          rotuloMotivo="Motivo da recusa" confirmar="Recusar pedido" perigo
+          onConfirmar={({ motivo }) => recusar(recusando, motivo)} onClose={() => setRecusando(null)} />
+      )}
     </Card>
   );
 }

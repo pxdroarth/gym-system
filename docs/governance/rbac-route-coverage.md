@@ -19,6 +19,18 @@ Mapear como as rotas de negócio do backend estão protegidas hoje, sem alterar 
 | `POST/PUT/DELETE /planos`, `/plano-contas` e `/planoContas` | Permissões distintas de catálogo e financeiro da Rede, disponíveis ao dono. O fluxo combinado Contratar/Renovar usa permissão própria de operação. |
 | `DELETE /usuarios-internos/:id/vinculo-unidade` | Admin ou dono, com vínculo na unidade selecionada, escopo e hierarquia GS-03. Revoga sessões após desativar o vínculo local. |
 
+## Bloco 1 · Operação completa (22/12/2026)
+
+| Rotas | Permissão | Papéis |
+|---|---|---|
+| `GET` de `/vendas-produtos`, `/produtos`, `/planos`, `/plano-associado` e aliases | `vendas:visualizar`, `produtos:visualizar`, `planos:visualizar` | Todos, menos `operador_acesso` (`403`). A guarda fica no início do roteador e vale também para as escritas. |
+| `/contas-financeiras/fornecedores`, `/series`, `/resumo-pagar`, `/:id/anexos` | `financeiro:acessar` | Financeiro, admin, dono e conta master |
+| `GET /relatorios/inadimplencia`, `ausentes`, `frequencia`, `vendas` | `relatorios:visualizar` | Gestor, financeiro, admin, dono e conta master |
+| `GET /relatorios/receita-por-plano`, `despesas-por-categoria`, `contas-a-pagar`, `caixa` | `financeiro:acessar` | Financeiro, admin, dono e conta master |
+| `/rotinas`, `/rotinas/alertas`, `/rotinas/historico`, `POST /rotinas/:chave/executar` | `platform:rotinas` | Só a conta master |
+| `GET /painel` | Sessão e unidade | Todos os papéis da unidade |
+| `GET /units/politica-retorno` | Sessão e unidade | Leitura para a tela de Configurações; alterar segue com dono e conta master |
+
 ## L04 · Escritas de venda, produto e estoque
 
 | Rotas | Permissão | Papéis |

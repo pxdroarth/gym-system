@@ -12,6 +12,9 @@ const { requirePermission, assertActiveOperator } = require('../middlewares/requ
 const AppError = require('../errors/AppError');
 const { actorWithScope, requireScope } = require('../helpers/scope');
 
+// Leitura vedada ao operador de acesso (22/12/2026).
+router.use(requirePermission(PERMISSIONS.VENDAS_VISUALIZAR));
+
 router.get('/', async (req, res, next) => {
   const { data_inicial, data_final, pagina = 1, limite = 10 } = req.query;
   const offset = (parseInt(pagina) - 1) * parseInt(limite);

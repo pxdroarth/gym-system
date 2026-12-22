@@ -6,6 +6,9 @@ const { PERMISSIONS } = require('../constants/userRoles');
 const { requirePermission } = require('../middlewares/requirePermission');
 const { actorWithScope, requireScope } = require('../helpers/scope');
 
+// Leitura vedada ao operador de acesso (22/12/2026).
+router.use(requirePermission(PERMISSIONS.PLANOS_VISUALIZAR));
+
 router.get('/', async (req, res, next) => {
   try {
     const scope = requireScope(req);

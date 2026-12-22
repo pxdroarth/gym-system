@@ -10,6 +10,7 @@ const { PERMISSIONS } = require('../constants/userRoles');
 const { MENSALIDADE_STATUS } = require('../constants/domainStates');
 const { assertPermission, requirePermission } = require('../middlewares/requirePermission');
 const { actorWithScope, requireScope } = require('../helpers/scope');
+const { enviarLista } = require('../utils/paginacao');
 
 function isFinancialMensalidadeStatus(status) {
   const normalized = String(status || '').trim().toLowerCase();
@@ -80,8 +81,7 @@ router.post('/', requirePermission(PERMISSIONS.MENSALIDADES_GERENCIAR), async (r
 router.get('/', async (req, res, next) => {
   try {
     const scope = requireScope(req);
-    const rows = await MensalidadeService.listarMensalidades(req.query || {}, scope);
-    res.json(rows);
+    enviarLista(res, await MensalidadeService.listarMensalidades(req.query || {}, scope));
   } catch (error) {
     next(error);
   }
@@ -100,8 +100,7 @@ router.get('/vigentes', async (req, res, next) => {
 router.get('/alunos', async (req, res, next) => {
   try {
     const scope = requireScope(req);
-    const alunos = await MensalidadeService.listarAlunosComMensalidades(scope);
-    res.json(alunos);
+    enviarLista(res, await MensalidadeService.listarAlunosComMensalidades(scope, req.query || {}));
   } catch (error) {
     next(error);
   }

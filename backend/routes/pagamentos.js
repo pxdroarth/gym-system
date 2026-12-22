@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado, enviarLista } = require('../utils/paginacao');
 const { runQuery } = require('../dbHelper');
 const MensalidadeService = require('../services/MensalidadeService');
 const AuditService = require('../services/AuditService');
@@ -137,14 +138,24 @@ router.post('/:id/estornar', requirePermission(PERMISSIONS.REVERSAO_EXECUTAR), a
 router.get('/', async (req, res, next) => {
   try {
     const scope = requireScope(req);
-    const rows = await runQuery(`
-      SELECT p.*, m.aluno_id, m.vencimento, m.valor_cobrado
-      FROM pagamento p
+    // Com `pagina`: { data, total, pagina, limite }. Sem ela, os 200 mais recentes.
+    const filtros = req.query || {};
+    const partes = ['p.tenant_id = ?', 'p.unit_id = ?'];
+    const params = [scope.tenant_id, scope.unit_id];
+    if (filtros.data_inicial) { partes.push('DATE(p.data_pagamento) >= DATE(?)'); params.push(String(filtros.data_inicial)); }
+    if (filtros.data_final) { partes.push('DATE(p.data_pagamento) <= DATE(?)'); params.push(String(filtros.data_final)); }
+    if (filtros.forma_pagamento) { partes.push('p.forma_pagamento = ?'); params.push(String(filtros.forma_pagamento)); }
+    const pag = lerPaginacao(filtros);
+    const origem = `FROM pagamento p
       LEFT JOIN mensalidade m ON m.id = p.mensalidade_id
-      WHERE p.tenant_id = ? AND p.unit_id = ?
-      ORDER BY DATE(p.data_pagamento) DESC, p.id DESC
-    `, [scope.tenant_id, scope.unit_id]);
-    res.json(rows);
+      LEFT JOIN aluno a ON a.id = m.aluno_id
+      WHERE ${partes.join(' AND ')}`;
+    const itens = await runQuery(
+      `SELECT p.*, m.aluno_id, m.vencimento, m.valor_cobrado, a.nome AS aluno_nome ${origem}
+       ORDER BY DATE(p.data_pagamento) DESC, p.id DESC ${clausulaLimite(pag)}`,
+      paramsLimite(params, pag)
+    );
+    enviarLista(res, await paginado(runQuery, pag, `SELECT COUNT(*) AS total ${origem}`, params, itens));
   } catch (error) {
     next(error);
   }

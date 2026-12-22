@@ -213,7 +213,7 @@ const CHECKS = Object.freeze([
         AND origem IS NOT NULL
         AND origem != ''
         AND origem != 'conta_financeira'
-      GROUP BY origem, origem_id, COALESCE(tenant_id, -1), COALESCE(unit_id, -1)
+      GROUP BY origem, origem_id, tenant_id, unit_id
       HAVING COUNT(*) > 1
       ORDER BY total DESC, origem, origem_id
     `,
@@ -232,7 +232,7 @@ const CHECKS = Object.freeze([
       SELECT mensalidade_id, tenant_id, unit_id, COUNT(*) AS total, GROUP_CONCAT(id) AS pagamento_ids
       FROM pagamento
       WHERE lancamento_id IS NULL
-      GROUP BY mensalidade_id, COALESCE(tenant_id, -1), COALESCE(unit_id, -1)
+      GROUP BY mensalidade_id, tenant_id, unit_id
       HAVING COUNT(*) > 1
       ORDER BY total DESC, mensalidade_id
     `,

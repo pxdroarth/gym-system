@@ -4,9 +4,9 @@ import { toast } from "react-toastify";
 import {
   createAluno,
   fetchAlunoById,
-  fetchAlunosPesquisa,
   updateAluno,
 } from "../../services/alunoService";
+import BuscaAluno from "../../components/alunos/BuscaAluno";
 import useAuth from "../../hooks/useAuth";
 import { createPlanoAssociado } from "../../services/planoAssociadoService";
 import { fetchPlanos } from "../../services/planoService";
@@ -37,9 +37,7 @@ export default function FormAlunoPage() {
   const [erro, setErro] = useState(null);
 
   const [ehResponsavel, setEhResponsavel] = useState(true);
-  const [responsavelBusca, setResponsavelBusca] = useState("");
-  const [responsavelResultados, setResponsavelResultados] = useState([]);
-  const [responsavelId, setResponsavelId] = useState(null);
+  const [responsavel, setResponsavel] = useState(null);
 
   useEffect(() => {
     fetchPlanos()
@@ -72,28 +70,6 @@ export default function FormAlunoPage() {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   }
 
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(async () => {
-      const termo = (responsavelBusca || "").trim();
-      if (!termo) {
-        if (active) setResponsavelResultados([]);
-        return;
-      }
-      try {
-        const data = await fetchAlunosPesquisa({ termo, pagina: 1, limite: 15 });
-        if (active) setResponsavelResultados(data.alunos || []);
-      } catch {
-        if (active) setResponsavelResultados([]);
-      }
-    }, 250);
-
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [responsavelBusca]);
-
   async function handleSubmit(e) {
     e.preventDefault();
     setCarregando(true);
@@ -117,10 +93,10 @@ export default function FormAlunoPage() {
       const alunoId = isNovo ? alunoSalvo.id : Number(id);
 
       if (!ehResponsavel) {
-        if (!responsavelId) throw new Error("Selecione um responsável.");
+        if (!responsavel) throw new Error("Selecione um responsável.");
         await createPlanoAssociado({
           aluno_id: alunoId,
-          responsavel_id: Number(responsavelId),
+          responsavel_id: Number(responsavel.id),
         });
       }
 
@@ -145,19 +121,19 @@ export default function FormAlunoPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         {!isNovo && (
           <div>
-            <label className="font-semibold">Matrícula:</label>
-            <input value={form.matricula} disabled className="w-full bg-gray-100 border rounded px-4 py-2 text-gray-600" />
+            <label className="font-semibold" htmlFor="aluno-matricula">Matrícula:</label>
+            <input id="aluno-matricula" value={form.matricula} disabled className="w-full bg-gray-100 border rounded px-4 py-2 text-gray-600" />
           </div>
         )}
 
         <div>
-          <label className="font-semibold">Nome:</label>
-          <input name="nome" value={form.nome} onChange={handleChange} required className="w-full border rounded px-4 py-2" />
+          <label className="font-semibold" htmlFor="aluno-nome">Nome:</label>
+          <input id="aluno-nome" name="nome" value={form.nome} onChange={handleChange} required className="w-full border rounded px-4 py-2" />
         </div>
 
         <div>
-          <label className="font-semibold">Telefone (opcional):</label>
-          <input name="telefone" value={form.telefone} onChange={handleChange} placeholder="(99) 99999-9999" className="w-full border rounded px-4 py-2" />
+          <label className="font-semibold" htmlFor="aluno-telefone">Telefone (opcional):</label>
+          <input id="aluno-telefone" name="telefone" value={form.telefone} onChange={handleChange} placeholder="(99) 99999-9999" className="w-full border rounded px-4 py-2" />
         </div>
 
         <div>
@@ -168,26 +144,27 @@ export default function FormAlunoPage() {
         </div>
 
         <div>
-          <label className="font-semibold">Data de Nascimento:</label>
-          <input type="date" name="data_nascimento" value={form.data_nascimento} onChange={handleChange} required className="w-full border rounded px-4 py-2" />
+          <label className="font-semibold" htmlFor="aluno-nascimento">Data de Nascimento:</label>
+          <input id="aluno-nascimento" type="date" name="data_nascimento" value={form.data_nascimento} onChange={handleChange} required className="w-full border rounded px-4 py-2" />
         </div>
 
         <div>
-          <label className="font-semibold">Status:</label>
-          <select name="status" value={form.status} onChange={handleChange} disabled={!canAlterarStatusVencimento} className="w-full border rounded px-4 py-2">
+          <label className="font-semibold" htmlFor="aluno-status">Status:</label>
+          <select id="aluno-status" name="status" value={form.status} onChange={handleChange} disabled={!canAlterarStatusVencimento} className="w-full border rounded px-4 py-2">
             <option value="ativo">Ativo</option>
             <option value="inativo">Inativo</option>
           </select>
         </div>
 
         <div>
-          <label className="font-semibold">Dia de Vencimento:</label>
-          <input type="number" name="dia_vencimento" value={form.dia_vencimento} onChange={handleChange} disabled={!isNovo && !canAlterarStatusVencimento} min={1} max={31} required className="w-full border rounded px-4 py-2" />
+          <label className="font-semibold" htmlFor="aluno-vencimento">Dia de Vencimento:</label>
+          <input id="aluno-vencimento" type="number" name="dia_vencimento" value={form.dia_vencimento} onChange={handleChange} disabled={!isNovo && !canAlterarStatusVencimento} min={1} max={31} required className="w-full border rounded px-4 py-2" />
         </div>
 
         <div>
-          <label className="font-semibold">Plano:</label>
+          <label className="font-semibold" htmlFor="aluno-plano">Plano:</label>
           <select
+            id="aluno-plano"
             name="plano_id"
             value={form.plano_id}
             onChange={handleChange}
@@ -206,8 +183,9 @@ export default function FormAlunoPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="font-semibold">É responsável pelo plano?</label>
+          <label className="font-semibold" htmlFor="aluno-responsavel">É responsável pelo plano?</label>
           <input
+            id="aluno-responsavel"
             type="checkbox"
             checked={ehResponsavel}
             disabled={!canAlterarPlano}
@@ -220,40 +198,7 @@ export default function FormAlunoPage() {
         )}
 
         {!ehResponsavel && canAlterarPlano && (
-          <div className="space-y-2">
-            <label className="font-semibold">Buscar Responsável:</label>
-            <input
-              type="text"
-              placeholder="Pesquise por matrícula ou nome..."
-              value={responsavelBusca}
-              onChange={(e) => {
-                setResponsavelBusca(e.target.value);
-                setResponsavelResultados([]);
-                setResponsavelId(null);
-              }}
-              className="w-full border rounded px-4 py-2"
-            />
-
-            {responsavelResultados.length > 0 && (
-              <select
-                value={responsavelId || ""}
-                onChange={(e) => setResponsavelId(Number(e.target.value))}
-                className="w-full border rounded px-4 py-2"
-                required
-              >
-                <option value="">Selecione o responsável</option>
-                {responsavelResultados.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {(a.matricula || "s/mat.") + " - " + a.nome}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {responsavelBusca && responsavelResultados.length === 0 && (
-              <div className="text-sm text-gray-500">Nenhum resultado para "{responsavelBusca}".</div>
-            )}
-          </div>
+          <BuscaAluno label="Responsável" valor={responsavel} onEscolher={setResponsavel} required />
         )}
 
         <div className="flex justify-end space-x-3">

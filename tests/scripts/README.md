@@ -463,6 +463,33 @@ node tests\scripts\smoke-politicas-lote2b-datas.js
 
 Confere o cancelamento com aviso prévio (pedido com menos dias que o aviso cobra o próximo ciclo) e multa de fidelidade (percentual das mensalidades que faltam, como cobrança avulsa paga na recepção, na categoria "Multa de cancelamento"), a entrada até o fim do último ciclo cobrado e o aluno inativo no dia seguinte, a recusa de ciclo novo depois do cancelamento, o pedido da recepção e a decisão do gestor (recepção não aprova, recusa exige motivo, pedido decidido não muda, um pedido pendente por aluno), e o trancamento (mínimo por pedido, máximo por ano, início no passado, aluno em atraso, ciclo e vencimento adiados, entrada barrada no período). A tela tem o teste `tests/e2e/playwright/contrato.spec.js`.
 
+## `smoke-fin-09-contas-pagar.js` (Contas a pagar)
+
+Base descartável com a API no ar. Confere fornecedor, parcelas (centavos e fim de mês), recorrência (sem duplicar, sem recriar mês apagado, duas execuções ao mesmo tempo), reajuste, encerramento, limites das faixas de atraso, comprovante (tipo pelo conteúdo, sessão e unidade) e mês fechado.
+
+## `smoke-relatorios.js` (Relatórios)
+
+Só lê, e aceita qualquer base, inclusive o ano fictício (`--de=` e `--ate=`). Confere a permissão de cada relatório por perfil e que os totais batem com o Dashboard Financeiro e com o banco, na Matriz e na Filial.
+
+## `smoke-rotinas.js` (Rotinas e backup)
+
+A API e o smoke precisam da mesma `BACKUP_DIR` e de `ROTINAS_DESATIVADAS=true`. Confere a retenção 7/4/12, a cópia restaurada com as mesmas linhas, arquivo corrompido, segunda cópia cifrada (sem senha, senha errada e arquivo alterado), execução única com duas APIs, três tentativas e o aviso de falha.
+
+## `smoke-concorrencia.js` (Duas APIs no mesmo banco)
+
+Reenvio do mesmo pagamento, saldo, último item do estoque, cobrança do ciclo e caixa, com pedidos simultâneos. Com `--base-url-2=`, divide os pedidos entre duas APIs.
+
+Os quatro usam `tests/scripts/lib/smoke.js` e rodam no `smoke-sqlite.ps1`.
+
+## `smoke-postgres.js` (A suíte no PostgreSQL)
+
+```cmd
+set "PG_ADMIN_URL=postgresql://postgres:<senha>@localhost:5432/postgres"
+node tests\scripts\smoke-postgres.js
+```
+
+Precisa de um PostgreSQL local, de teste, e do `pg_dump` (`PG_BIN_DIR`). Cria bancos `gym_smoke_*`, roda as migrações, compara o esquema com o SQLite (`smoke-postgres-esquema.js`), sobe duas APIs, roda a suíte e apaga os bancos. Aceita nomes de smokes para rodar só alguns; `smoke-l02` e `smoke-l04-integridade` dependem do `smoke-identidade`. `lib/usar-postgres.js` faz os testes que liam o SQLite direto lerem o PostgreSQL.
+
 ## `smoke-l04-estorno-venda-datas.js` (L04 · Períodos, data operacional e rollback)
 
 Roda em processo, sobre o SQLite da cópia descartável semeada, e controla só o relógio de negócio (como o `smoke-l02-ciclos.js`). Usa os anos de 2030 e 2031 e grava fechamentos e datas de venda direto na base.

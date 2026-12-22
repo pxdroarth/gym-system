@@ -9,7 +9,7 @@ const {
 } = require('../constants/domainStates');
 const { PERMISSIONS, roleHasPermission } = require('../constants/userRoles');
 const AuditService = require('./AuditService');
-const { dataLocalISO } = require('../utils/dataLocal');
+const { dataLocalISO, diaHoraLocal } = require('../utils/dataLocal');
 
 // Carregado sob demanda: PendenciaService depende de userRoles e AuditService.
 const aplicarCoberturaProporcional = (...args) => require('./PendenciaService').aplicarCoberturaProporcional(...args);
@@ -371,7 +371,7 @@ async function avaliarAcessoAlunoComPoliticas(alunoId, options = {}) {
   return base;
 }
 
-async function registrarAcesso(payload = {}, scope = null) {
+async function registrarAcesso(payload = {}, scope = null, actor = null) {
   const { aluno_id, data_hora, resultado, motivo_bloqueio } = payload;
   if (!aluno_id || !resultado) {
     throw new AppError('Campos obrigatorios: aluno_id e resultado', 400, 'ACESSO_PAYLOAD_INVALIDO');
@@ -392,9 +392,16 @@ async function registrarAcesso(payload = {}, scope = null) {
   }
 
   const dataHoraParaInserir = normalizarDataHora(data_hora);
+  // Dia e hora no fuso da academia e o operador que registrou (22/12/2026).
+  // Entrada vinda de equipamento fica sem operador.
+  const local = diaHoraLocal(dataHoraParaInserir);
+  const operadorId = actor?.id !== undefined && actor?.id !== null ? String(actor.id) : null;
+  const operadorNome = operadorId ? (actor?.name || actor?.login || null) : null;
   const result = await runExecute(
-    'INSERT INTO acesso (aluno_id, data_hora, resultado, motivo_bloqueio, tenant_id, unit_id) VALUES (?, ?, ?, ?, ?, ?)',
-    [aluno_id, dataHoraParaInserir, resultadoNormalizado, motivo_bloqueio || null, scope?.tenant_id || null, scope?.unit_id || null]
+    `INSERT INTO acesso (aluno_id, data_hora, resultado, motivo_bloqueio, tenant_id, unit_id, data_operacao, hora_operacao, operador_id, operador_nome)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [aluno_id, dataHoraParaInserir, resultadoNormalizado, motivo_bloqueio || null, scope?.tenant_id || null, scope?.unit_id || null,
+      local?.dia || null, local?.hora ?? null, operadorId, operadorNome]
   );
 
   return {
@@ -405,6 +412,10 @@ async function registrarAcesso(payload = {}, scope = null) {
     motivo_bloqueio: motivo_bloqueio || null,
     tenant_id: scope?.tenant_id || null,
     unit_id: scope?.unit_id || null,
+    data_operacao: local?.dia || null,
+    hora_operacao: local?.hora ?? null,
+    operador_id: operadorId,
+    operador_nome: operadorNome,
   };
 }
 
@@ -434,7 +445,7 @@ async function registrarTentativaAcesso(alunoId, options = {}) {
       aluno_id: alunoId,
       resultado: ACESSO_RESULTADO.PERMITIDO,
       motivo_bloqueio: avaliacao.motivo || null,
-    }, options.scope);
+    }, options.scope, options.actor);
 
     const avaliacaoManual = {
       ok: true,
@@ -489,7 +500,7 @@ async function registrarTentativaAcesso(alunoId, options = {}) {
     aluno_id: alunoId,
     resultado: resultadoBanco,
     motivo_bloqueio: avaliacao.motivo || null,
-  }, options.scope);
+  }, options.scope, options.actor);
 
   return {
     mensagem: `Acesso ${resultadoBanco} registrado com sucesso.`,

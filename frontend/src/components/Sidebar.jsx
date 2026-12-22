@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import gymLogo from "../assets/previa/gym.png";
 import { NavLink, useLocation } from "react-router-dom";
 import {
+  DatabaseBackup,
   House,
   FileText,
   ChevronsLeft,
@@ -77,6 +78,7 @@ export const configMenu = [
   { to: "/usuarios-internos", label: "Usuários", icon: UserCog, permission: UI_PERMISSIONS.USUARIOS_VISUALIZAR },
   { to: "/historico-atividades", label: "Histórico", icon: FileClock, permission: UI_PERMISSIONS.NAV_HISTORICO_ATIVIDADES },
   { to: "/platform/onboarding", label: "Onboarding", icon: Settings2, permission: UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING },
+  { to: "/rotinas", label: "Rotinas e backup", icon: DatabaseBackup, permission: UI_PERMISSIONS.PLATFORM_ROTINAS },
 ];
 
 // Itens que o usuario ve: no grupo, cada subitem tem a propria permissao (ou

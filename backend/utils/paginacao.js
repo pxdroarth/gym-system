@@ -17,4 +17,10 @@ async function paginado(runQuery, pag, sqlContagem, params, itens) {
   return { data: itens, total: Number(linha?.total || 0), pagina: pag.pagina, limite: pag.limite };
 }
 
-module.exports = { lerPaginacao, clausulaLimite, paramsLimite, paginado };
+// Listas sem `pagina` param em 200 itens; o cabecalho avisa que ha mais.
+function enviarLista(res, itens) {
+  if (Array.isArray(itens) && itens.length >= 200) res.set('X-Lista-Limitada', '200');
+  res.json(itens);
+}
+
+module.exports = { enviarLista, lerPaginacao, clausulaLimite, paramsLimite, paginado };

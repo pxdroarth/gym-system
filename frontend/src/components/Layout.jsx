@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import AvisoRotinas from "./AvisoRotinas";
 import useAuth from "../hooks/useAuth";
 import { AvisoPendencias } from "./pendencias/Pendencias";
 import useMediaQuery, { COMPACT_SHELL_QUERY } from "../hooks/useMediaQuery";
@@ -73,8 +74,9 @@ export default function Layout() {
         />
 
         <main className="app-content" key={currentUnit?.id}>
+          <AvisoRotinas />
           <AvisoPendencias />
-          <Outlet />
+          <Suspense fallback={<p role="status">Carregando tela…</p>}><Outlet /></Suspense>
         </main>
       </div>
     </div>

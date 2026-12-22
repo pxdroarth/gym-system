@@ -118,7 +118,8 @@ test.describe('Jornada do piloto de uma unidade', () => {
         await page.goto('/acessos');
         await page.getByRole('button', { name: 'Registrar acesso' }).click();
         const dialog = page.getByRole('dialog', { name: 'Registrar acesso' });
-        await dialog.getByLabel('Aluno').selectOption(String(alunoId));
+        await dialog.getByRole('combobox', { name: 'Aluno' }).fill(nome);
+        await dialog.getByRole('option', { name: new RegExp(nome) }).click();
         const registrar = watchResponse(page, 'POST', '/acessos');
         await dialog.getByRole('button', { name: 'Registrar acesso' }).click();
         expect((await registrar).status()).toBe(201);
@@ -206,7 +207,8 @@ test.describe('Jornada do piloto de uma unidade', () => {
         await page.goto('/acessos');
         await page.getByRole('button', { name: 'Registrar acesso' }).click();
         const dialog = page.getByRole('dialog', { name: 'Registrar acesso' });
-        await dialog.getByLabel('Aluno').selectOption(String(alunoId));
+        await dialog.getByRole('combobox', { name: 'Aluno' }).fill(nome);
+        await dialog.getByRole('option', { name: new RegExp(nome) }).click();
         const registrar = watchResponse(page, 'POST', '/acessos');
         await dialog.getByRole('button', { name: 'Registrar acesso' }).click();
         expect((await registrar).status()).toBe(201);

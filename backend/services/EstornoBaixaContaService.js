@@ -368,11 +368,11 @@ async function executar(estornoId, actor, scope, payload = {}) {
         const vencimento = conta.data_vencimento && String(conta.data_vencimento).slice(0, 10) >= hoje ? conta.data_vencimento : hoje;
         const rNova = await tx.run(
           `INSERT INTO conta_financeira
-            (descricao, tipo, valor, data_lancamento, status, pago, plano_contas_id, observacao, data_vencimento, origem,
+            (descricao, tipo, valor, data_lancamento, status, pago, plano_contas_id, observacao, data_vencimento, fornecedor_id, documento, origem,
              tenant_id, unit_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'pendente', 0, ?, ?, ?, 'conta_financeira', ?, ?, datetime('now'), datetime('now'))`,
+           VALUES (?, ?, ?, ?, 'pendente', 0, ?, ?, ?, ?, ?, 'conta_financeira', ?, ?, datetime('now'), datetime('now'))`,
           [conta.descricao, conta.tipo, valor, hoje, conta.plano_contas_id || null,
-            `Reaberta pelo estorno da baixa da conta #${conta.id} (pedido #${id})`, vencimento, scope.tenant_id, scope.unit_id]
+            `Reaberta pelo estorno da baixa da conta #${conta.id} (pedido #${id})`, vencimento, conta.fornecedor_id || null, conta.documento || null, scope.tenant_id, scope.unit_id]
         );
         novaConta = await tx.get('SELECT * FROM conta_financeira WHERE id = ?', [rNova.lastID]);
       }

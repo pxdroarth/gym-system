@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronRight, Lock, Plus, ShieldAlert } from "lucide-react";
 import { toast } from "react-toastify";
 import RoleGate from "../../components/auth/RoleGate";
+import { confirm } from "../../components/confirm";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
@@ -159,7 +160,7 @@ export default function UsuariosInternosPage() {
   }
 
   async function handleDesativarVinculo(usuario) {
-    if (!window.confirm(`Desativar o acesso de ${usuario.nome} à unidade selecionada?`)) return;
+    if (!(await confirm({ title: "Desativar acesso", message: `${usuario.nome} deixa de acessar a unidade selecionada.`, confirmText: "Desativar", variant: "danger" }))) return;
     setSalvando(true);
     try {
       await desativarVinculoUnidade(usuario.id);

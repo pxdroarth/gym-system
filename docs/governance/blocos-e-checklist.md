@@ -19,7 +19,7 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 | **7 · Catraca e academia sem internet** | API local, primeiro equipamento, 24 h sem internet | L20, L21 | A catraca decide sem internet, e as entradas sobem uma única vez quando a conexão volta |
 | **8 · Fechamento do produto** | Aceite final, casca desktop e o que sobrar da troca de tecnologia | L13.1, L22 | Todos os fluxos combinados homologados |
 
-**Mudanças em relação ao Kanban, para você confirmar no item 0.1:**
+**Mudanças em relação ao Kanban, confirmadas pelo dono em 22/12/2026 (item 0.1):**
 
 - O piloto de uma academia (bloco 2) vai ao ar antes da cobrança do SaaS (bloco 5). No Kanban, a publicação (L15) dependia do gateway (L12).
 - O livro-razão ganhou bloco próprio. A proposta de 03/12 o colocava dentro da troca de banco. O bloco 1 troca só o banco e mantém as regras, para os mesmos testes provarem que nada mudou.
@@ -29,22 +29,22 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 
 ### 0 · Ordem e escopo
 
-- [ ] **0.1 Ordem dos blocos.** a) Como na tabela **(sugestão)** · b) Matriz e Filial antes do livro-razão · c) Outra ordem
+- [x] **0.1 Ordem dos blocos.** a) Como na tabela **(sugestão)** · b) Matriz e Filial antes do livro-razão · c) Outra ordem **→ a (22/12/2026)**
 - [ ] **0.2 Escopo congelado.** a) Ideia nova vai para a lista "Depois do piloto" e não entra no bloco em andamento **(sugestão)** · b) Pode entrar a qualquer momento
 - [ ] **0.3 TypeScript e NestJS (L13.1).** Já aprovado no ADR-004. a) Manter, mas só no bloco 8 **(sugestão)** · b) Tirar do plano · c) Fazer logo depois do bloco 1
 
 ### 1 · Operação completa e PostgreSQL (bloco atual)
 
-- [ ] **1.1 Contas a pagar, como já fiz:** fornecedor vale para a rede toda; cada parcela é lançada no mês do vencimento; conta mensal fica pronta até o fim do mês seguinte; atraso em 1–7, 8–30, 31–60 e mais de 60 dias. a) Confirmo · b) Mudar: ____
-- [ ] **1.2 Quem vê os relatórios, como já fiz:** gestor vê inadimplência, ausentes, frequência e vendas; financeiro, admin e dono veem todos; recepção não vê nenhum. a) Confirmo · b) Mudar: ____
-- [ ] **1.3 O perfil Financeiro cria contas e dá baixa?** Aberta desde novembro. Hoje ele consegue. a) Sim, as duas coisas **(sugestão)** · b) Só cria · c) Nenhuma
-- [ ] **1.4 Onde fica a segunda cópia do backup?** O ADR-006 já exige cópia criptografada fora do provedor. a) Pasta do Google Drive ou OneDrive no computador **(sugestão para começar)** · b) HD externo · c) Armazenamento em nuvem próprio (S3, R2)
-- [ ] **1.5 Como você quer ser avisado se uma rotina falhar?** a) Aviso na tela ao entrar com a conta master **(sugestão até haver e-mail)** · b) E-mail · c) WhatsApp
-- [ ] **1.6 "Rollback programado".** a) Automático só num banco de teste; na produção, só com você mandando **(sugestão)** · b) Automático também na produção
-- [ ] **1.7 Juros por dia de atraso.** a) 1/30 do percentual mensal por dia, como está **(sugestão)** · b) Mês cheio a partir do 1º dia
-- [ ] **1.8 Teto de multa e juros.** a) 2% de multa e 1% ao mês, como está **(sugestão)** · b) Sem teto · c) Outro: ____
-- [ ] **1.9 Estorno devolve também a multa e os juros?** a) Sim, como está **(sugestão)** · b) Não
-- [ ] **1.10 Metas de desempenho e aparelho mínimo (ADR-008).** a) Aprovar como metas a medir **(sugestão)** · b) Mudar: ____
+- [x] **1.1 Contas a pagar, como já fiz:** fornecedor vale para a rede toda; cada parcela é lançada no mês do vencimento; conta mensal fica pronta até o fim do mês seguinte; atraso em 1–7, 8–30, 31–60 e mais de 60 dias. a) Confirmo · b) Mudar: ____ **→ a (22/12/2026)**
+- [x] **1.2 Quem vê os relatórios, como já fiz:** gestor vê inadimplência, ausentes, frequência e vendas; financeiro, admin e dono veem todos; recepção não vê nenhum. a) Confirmo · b) Mudar: ____ **→ a (22/12/2026)**
+- [x] **1.3 O perfil Financeiro cria contas e dá baixa?** Aberta desde novembro. Hoje ele consegue. a) Sim, as duas coisas **(sugestão)** · b) Só cria · c) Nenhuma **→ a (22/12/2026)**
+- [x] **1.4 Onde fica a segunda cópia do backup?** O ADR-006 já exige cópia criptografada fora do provedor. a) Pasta do Google Drive ou OneDrive no computador **(sugestão para começar)** · b) HD externo · c) Armazenamento em nuvem próprio (S3, R2) **→ a (22/12/2026)**
+- [x] **1.5 Como você quer ser avisado se uma rotina falhar?** a) Aviso na tela ao entrar com a conta master **(sugestão até haver e-mail)** · b) E-mail · c) WhatsApp **→ a e c (22/12/2026)**. O aviso na tela já existe; o WhatsApp entra com o conector de mensagens (5.6).
+- [x] **1.6 "Rollback programado".** a) Automático só num banco de teste; na produção, só com você mandando **(sugestão)** · b) Automático também na produção **→ a (22/12/2026)**
+- [x] **1.7 Juros por dia de atraso.** a) 1/30 do percentual mensal por dia, como está **(sugestão)** · b) Mês cheio a partir do 1º dia **→ a (22/12/2026)**
+- [x] **1.8 Teto de multa e juros.** a) 2% de multa e 1% ao mês, como está **(sugestão)** · b) Sem teto · c) Outro: ____ **→ a (22/12/2026)**
+- [x] **1.9 Estorno devolve também a multa e os juros?** a) Sim, como está **(sugestão)** · b) Não **→ a (22/12/2026)**
+- [x] **1.10 Metas de desempenho e aparelho mínimo (ADR-008).** a) Aprovar como metas a medir **(sugestão)** · b) Mudar: ____ **→ a (22/12/2026)**
 
 ### 2 · Piloto no ar
 

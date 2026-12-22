@@ -163,8 +163,14 @@ api.interceptors.response.use(
 );
 
 // ============ ALUNOS ============
-export async function fetchAlunos() {
-  const { data } = await api.get('/alunos');
+// Lista paginada com filtros, totais da unidade e planos em uso.
+export async function fetchAlunosPagina(params = {}) {
+  const { data } = await api.get('/alunos', { params: { pagina: 1, limite: 10, ...params } });
+  return data;
+}
+
+export async function fetchPainel() {
+  const { data } = await api.get('/painel');
   return data;
 }
 
@@ -333,8 +339,9 @@ export async function fetchAcessos(alunoId, pagina = 1, limite = 10) {
   return response.data;
 }
 
-export async function fetchTodosAcessos() {
-  const response = await api.get('/acessos');
+// { data, total, resumo: { permitidos, negados, hora_pico, por_hora } }
+export async function fetchAcessosPagina(params = {}) {
+  const response = await api.get('/acessos', { params: { pagina: 1, limite: 10, ...params } });
   return response.data;
 }
 

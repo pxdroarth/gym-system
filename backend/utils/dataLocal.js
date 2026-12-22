@@ -82,8 +82,26 @@ function dataLocalDeTimestampUtc(valor, timeZone = fusoDaOperacao()) {
   return Number.isNaN(instante.getTime()) ? null : dataLocalISO(instante, timeZone);
 }
 
+// Dia (AAAA-MM-DD) e hora cheia (0 a 23) no fuso da operacao. O formatador fica
+// em cache: esta funcao roda a cada entrada e na carga do historico.
+const formatadoresDiaHora = new Map();
+function diaHoraLocal(referencia = new Date(), timeZone = fusoDaOperacao()) {
+  const texto = typeof referencia === 'string' && /^\d{4}-\d{2}-\d{2}[ T][\d:.]+$/.test(referencia)
+    ? `${referencia.replace(' ', 'T')}Z` : referencia;
+  const instante = texto instanceof Date ? texto : new Date(texto);
+  if (Number.isNaN(instante.getTime())) return null;
+  if (!formatadoresDiaHora.has(timeZone)) {
+    formatadoresDiaHora.set(timeZone, new Intl.DateTimeFormat('en-CA', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+    }));
+  }
+  const partes = Object.fromEntries(formatadoresDiaHora.get(timeZone).formatToParts(instante).map((p) => [p.type, p.value]));
+  return { dia: `${partes.year}-${partes.month}-${partes.day}`, hora: Number(partes.hour) };
+}
+
 module.exports = {
   FUSO_PADRAO,
+  diaHoraLocal,
   dataLocalDeTimestampUtc,
   fusoDaOperacao,
   dataLocalISO,

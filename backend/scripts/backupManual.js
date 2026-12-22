@@ -1,20 +1,14 @@
-const fs = require('fs');
-const path = require('path');
-const fse = require('fs-extra');
+// Copia do banco pela linha de comando, com o mesmo teste de restauracao e a
+// mesma retencao da rotina diaria: npm run db:backup
+const BackupService = require('../services/BackupService');
 
-const dbPath = path.resolve(__dirname, '../backend/academia.sqlite');
-const backupsDir = path.resolve(__dirname, '../backups');
-
-if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir);
-
-const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-const backupName = `academia_backup_${timestamp}.sqlite`;
-const backupPath = path.join(backupsDir, backupName);
-
-fse.copy(dbPath, backupPath)
-  .then(() => {
-    console.log(`✅ Backup criado com sucesso: ${backupPath}`);
+BackupService.gerar()
+  .then((r) => {
+    console.log(`Copia criada e conferida: ${r.nome} (${(r.tamanho / 1024 / 1024).toFixed(1)} MB)`);
+    console.log(`Pasta: ${BackupService.PASTA}`);
+    process.exit(0);
   })
-  .catch((err) => {
-    console.error('❌ Falha ao criar backup:', err.message);
+  .catch((erro) => {
+    console.error('Falha ao criar a copia:', erro.message);
+    process.exit(1);
   });
