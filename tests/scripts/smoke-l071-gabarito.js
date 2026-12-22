@@ -137,6 +137,12 @@ const cent = (v) => Math.round(Number(v || 0) * 100);
   check('nenhum caixa do periodo ficou aberto', abertos.n === 0, abertos);
 
   // ===================================================================
+  // Gabarito v2: tolerancia de atraso da unidade (politica alterada no ano).
+  const tolerancia = (u, data) => (g.operacoes?.politicas || [])
+    .filter((x) => x.unidade === u && x.chave === 'acesso.tolerancia_dias' && x.data <= data)
+    .reduce((t, x) => Number(x.valor), 0);
+  const somar = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
   grupo('Estornos');
   check('estornos de pagamento e de venda nas duas unidades', unidades.every(([u]) => g.falhas.estornos_pagamento.some((x) => x.unidade === u) && g.falhas.estornos_venda.some((x) => x.unidade === u)));
   for (const e of g.falhas.estornos_pagamento) {
@@ -145,7 +151,9 @@ const cent = (v) => Math.round(Number(v || 0) * 100);
       JOIN pagamento_estorno pe ON pe.id = d.pagamento_estorno_id WHERE pe.pagamento_id = ?`, [e.pagamento_id]);
     check(`pagamento ${e.pagamento_id} estornado com devolucao de ${e.valor_cent / 100} em ${e.meio_devolucao}`,
       Boolean(p?.estornado_em) && Number(dev?.total) === e.valor_cent && dev?.meios === e.meio_devolucao, { p, dev });
-    check(`pagamento ${e.pagamento_id}: acesso reavaliado e bloqueado`, String(e.acesso_depois || '').startsWith('bloqueado'), e.acesso_depois);
+    const tol = tolerancia(e.unidade, e.data);
+    check(`pagamento ${e.pagamento_id}: acesso reavaliado e ${tol ? 'bloqueado ou liberado com restricao (tolerancia de ' + tol + ' dias)' : 'bloqueado'}`,
+      String(e.acesso_depois || '').startsWith('bloqueado') || (tol > 0 && e.acesso_depois === 'liberado_com_restricao'), e.acesso_depois);
   }
   for (const e of g.falhas.estornos_venda) {
     const v = await q1("SELECT reversao_controlada_id FROM venda_produto WHERE id = ?", [e.venda_id]);
@@ -182,6 +190,12 @@ const cent = (v) => Math.round(Number(v || 0) * 100);
     const ultima = await q1('SELECT resultado, data_hora FROM acesso WHERE aluno_id = ? ORDER BY data_hora DESC, id DESC LIMIT 1', [e.aluno_id]);
     const saiu = g.falhas.evasao.some((x) => x.aluno_id === e.aluno_id);
     if (!ultima || saiu || ultima.data_hora.slice(0, 10) < e.desde) continue;
+    // Ainda dentro do ultimo ciclo pago (parou de pagar, mas o ciclo cobre): entra.
+    const coberto = await q1("SELECT MAX(data_fim) AS fim FROM mensalidade WHERE aluno_id = ? AND status = 'pago'", [e.aluno_id]);
+    if (coberto?.fim && ultima.data_hora.slice(0, 10) <= coberto.fim) continue;
+    // Com tolerancia, o aluno ainda entra alguns dias depois do vencimento.
+    const tol = tolerancia(e.unidade, ultima.data_hora.slice(0, 10));
+    if (tol > 0 && ultima.resultado === 'permitido' && ultima.data_hora.slice(0, 10) <= somar(e.desde, 31 + tol)) continue;
     check(`aluno ${e.aluno_id} inadimplente desde ${e.desde}: ultima entrada negada`, ultima.resultado === 'negado', ultima);
   }
 

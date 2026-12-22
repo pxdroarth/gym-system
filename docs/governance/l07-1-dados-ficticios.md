@@ -38,6 +38,25 @@ O gerador recusa `NODE_ENV=production`, base sem o seed de desenvolvimento e bas
 
 Perfis de aluno: pontual, atrasa alguns dias, paga em duas partes, para de pagar (inadimplente), sai da academia (evasão) e sai e volta (retorno).
 
+### Versão 2 (16/12/2026): funções que entraram depois de 07/12
+
+O gerador passou a operar também as funções novas, pelas rotas reais. Ano regerado com a semente padrão (a sequência sorteada mudou, então os números da tabela acima variam um pouco: 404 alunos, 3.581 pagamentos, 3.317 vendas, 28.611 entradas).
+
+| Função | No ano | Como entra |
+| --- | --- | --- |
+| Associações (Plano Dupla) | 25 vínculos, 7 encerrados | O titular traz um dependente, que entra pela cobertura do titular; parte dos vínculos é encerrada e o dependente fica inativo |
+| Plano com fidelidade | Plano Anual Fidelidade (12 meses, multa de 30%) | Cerca de 14% das matrículas |
+| Cancelamento | 16 aprovados, 2 recusados | Recepção pede, gestor (dono na Filial) decide no dia seguinte; aviso prévio de 10 dias na Matriz cobra o próximo ciclo; multa de fidelidade paga na recepção; o aluno entra até o fim do ciclo e é barrado no dia seguinte |
+| Trancamento | 27 aprovados | Pedido com ciclo pago, de 7 a 30 dias; ciclo e vencimento adiados, sem entrada no período |
+| Multa e juros por atraso | 1.746 pagamentos com encargo na Matriz | Ligados em março/2026 (2% e 1% ao mês); 20% dos atrasos com dispensa e motivo |
+| Políticas alteradas | 4 | Aviso prévio de 10 dias (Matriz, o ano todo); encargos (Matriz, março); tolerância de 3 dias (Filial, maio); máximo de 45 dias de trancamento por ano (Filial, junho) |
+| Sangria e reforço | 22 sangrias, 34 reforços | Sangria quando a gaveta passa de R$ 500; reforço de troco eventual |
+| Correção de meio | 2 | Pix que era débito, corrigido pelo financeiro no mesmo dia |
+| Contato de pendência | 21 | Depois de cada estorno de pagamento, a recepção registra o contato com o aluno |
+| Pedidos em aberto para dezembro | 9 | Gerados depois do último fechamento: estornos de pagamento pedidos e um aprovado sem execução, estornos de venda pedidos, um cancelamento e um trancamento aguardando o gestor |
+
+Os encargos entram no dinheiro esperado por meio; o fechamento de cada mês continua conferindo o sistema contra o gabarito. O gabarito ganhou a seção `operacoes` com cada uma dessas operações.
+
 ## Falhas plantadas e gabarito
 
 | Falha | No ano | O que o sistema precisa mostrar |
@@ -63,7 +82,11 @@ Só lê a base e o gabarito. Confere, mês a mês e por unidade: a conferência 
 - Teste do próprio smoke: com R$ 1,00 alterado no gabarito de maio e uma falha de caixa apagada, o smoke falha em 4 pontos (conferência de maio, meses conferidos, conjunto de caixas com diferença e de caixas conferidos).
 - Testes curtos em 5% da escala: dezembro a março e junho a julho, cobrindo os dois estornos de baixa.
 
+- **Versão 2 (16/12/2026):** ano completo gerado sem erro, com as 24 autoconferências de fechamento aprovadas (encargos incluídos); `smoke-l071-gabarito` 373/373. O smoke passou a considerar a tolerância de atraso da Filial e o aluno que parou de pagar mas ainda está no ciclo pago.
+
 ## Achados durante a geração
+
+- **Rematrícula depois de cancelamento (16/12/2026).** Reativar um aluno cujo cancelamento já venceu não limpava a data do cancelamento: o acesso seguia barrado como contrato cancelado e nenhum ciclo novo era emitido. Corrigido em `routes/alunos.js`: ao reativar, o cancelamento vencido é encerrado.
 
 - **FIN-11 · "Hoje" calculado em UTC.** A venda define o dia em UTC (`VendaService.js`), assim como outros pontos (`CoberturaService`, `MensalidadeService`, `ReversaoControladaService`, `VinculoService`, `routes/alunos.js`). Uma venda às 22h do dia 31, no horário da academia, cai no dia 1 do mês seguinte. O gerador vende só até 20h59. Nesta entrega, a venda passou a gravar `data_venda` pela aplicação, no mesmo formato UTC de antes, em vez do padrão do banco. **Decisão do dono (07/12/2026):** usar o fuso da academia em todos os pontos; a venda ganhou `data_operacao` (ver requisitos, "FIN-11 e FIN-12").
 - **FIN-12 · Cobrança bloqueada por mês fechado.** Quando um aluno quita com atraso depois do fechamento do mês, a próxima cobrança padrão teria vencimento no mês fechado e o sistema recusa a emissão (`423 PERIODO_FECHADO`). O aluno fica sem cobrança do ciclo seguinte. Aconteceu 2 vezes no ano gerado; o gabarito registra os casos em `achados`. **Decisão do dono (07/12/2026):** a cobrança vence no primeiro dia aberto, sem mudar o ciclo. Com a correção, a emissão desses casos é aceita, com vencimento no primeiro dia aberto.

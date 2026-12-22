@@ -394,6 +394,13 @@ router.put('/:id', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res
 
       if (result.changes === 0) return null;
 
+      // Rematricula depois de cancelamento ja vencido (16/12/2026): reativar o
+      // aluno encerra o cancelamento antigo, senao o acesso seguiria barrado
+      // como contrato cancelado e nenhum ciclo novo seria emitido.
+      if (mudouStatus && statusFinal === 'ativo' && antes.cancelamento_efetivo_em && antes.cancelamento_efetivo_em < dataLocalISO()) {
+        await tx.run('UPDATE aluno SET cancelamento_efetivo_em = NULL WHERE id = ?', [id]);
+      }
+
       if (mudouPlanoComDependentes) {
         await VinculoService.marcarDependentesPendenteRegularizacao(id, actor, tx);
       }
