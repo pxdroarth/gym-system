@@ -128,7 +128,7 @@ test.describe('Operação completa', () => {
     await expect(page).toHaveURL(/data_inicial=/);
     await expect(page.getByRole('table', { name: 'Vendas por produto' })).toContainText('Agua Mineral');
     await page.goto('/relatorios/receita-por-plano');
-    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('Permissao negada para este relatorio');
   });
 
   test('conta master roda o backup e vê a cópia; dono da rede não entra', async ({ page }) => {

@@ -44,6 +44,9 @@ rodar('smoke-rotinas', async () => {
   grupo('Copia do banco');
   r = await req('POST', '/rotinas/backup/executar', { s: master });
   check('copia criada e restauracao conferida', r.s === 201 && r.j.status === 'ok' && r.j.detalhe.verificacao === 'restauracao' && r.j.origem === 'manual', r.t);
+  const versao = 'pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "transaction_timeout"\nCommand was: SET transaction_timeout = 0;';
+  check('restauracao: aceita so a recusa do ajuste de versao', BackupService.soRecusouTransactionTimeout(versao)
+    && !BackupService.soRecusouTransactionTimeout(`${versao}\npg_restore: error: COPY failed for table "aluno"`) && !BackupService.soRecusouTransactionTimeout(''));
   const arquivo = path.join(process.env.BACKUP_DIR, r.j.detalhe.nome);
   if (PG && fs.existsSync(arquivo)) {
     // RESTORE_TEST_DATABASE_URL: o pg_restore acabou de recriar o banco de teste.

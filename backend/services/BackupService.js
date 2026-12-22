@@ -120,15 +120,34 @@ const copiaSqlite = (destino) => comPastaTemporaria(async (tmp) => {
 function executar(programa, argumentos, url) {
   const u = new URL(url);
   const env = {
-    ...process.env, PGHOST: u.hostname, PGPORT: u.port || '5432', PGDATABASE: decodeURIComponent(u.pathname.slice(1)), PGUSER: decodeURIComponent(u.username),
+    ...process.env, LC_ALL: 'C', LC_MESSAGES: 'C', PGHOST: u.hostname, PGPORT: u.port || '5432', PGDATABASE: decodeURIComponent(u.pathname.slice(1)), PGUSER: decodeURIComponent(u.username),
     PGPASSWORD: decodeURIComponent(u.password), ...(u.searchParams.get('sslmode') ? { PGSSLMODE: u.searchParams.get('sslmode') } : {}),
   };
   const binario = process.env.PG_BIN_DIR ? path.join(process.env.PG_BIN_DIR, programa) : programa;
   return new Promise((ok, nao) => execFile(binario, argumentos, { env, maxBuffer: 64 * 1024 * 1024 }, (erro, saida, erros) => {
     if (!erro) return ok(saida);
     if (erro.code === 'ENOENT') return nao(new Error(`${programa} nao encontrado: instale o cliente do PostgreSQL ou informe PG_BIN_DIR`));
-    return nao(new Error(`${programa}: ${String(erros || erro.message).trim().split('\n')[0]}`));
+    const texto = String(erros || erro.message).trim();
+    const linhas = texto.split('\n');
+    return nao(Object.assign(new Error(`${programa}: ${linhas.find((l) => /error:|fatal:/.test(l) && !l.includes('"transaction_timeout"')) || linhas[0]}`), { saida: texto }));
   }));
+}
+
+// O pg_restore 17 ou mais novo liga `transaction_timeout`, que o servidor 16 nao
+// conhece. O ajuste nao muda os dados. So essa recusa e aceita; outra falha reprova.
+const soRecusouTransactionTimeout = (saida) => {
+  const erros = String(saida || '').split('\n').filter((l) => /^pg_restore: (error|fatal):/.test(l));
+  return erros.length > 0 && erros.every((l) => l.includes('"transaction_timeout"'));
+};
+
+async function restaurarPostgres(arquivo, url) {
+  const opcoes = ['--clean', '--if-exists', '--no-owner', '--no-acl', '--dbname', decodeURIComponent(new URL(url).pathname.slice(1)), arquivo];
+  try {
+    await executar('pg_restore', ['--exit-on-error', ...opcoes], url);
+  } catch (erro) {
+    if (!soRecusouTransactionTimeout(erro.saida)) throw erro;
+    await executar('pg_restore', opcoes, url).catch((outro) => { if (!soRecusouTransactionTimeout(outro.saida)) throw outro; });
+  }
 }
 
 async function copiaPostgres(destino) {
@@ -139,7 +158,7 @@ async function copiaPostgres(destino) {
   if (!tabelas) throw new Error('a copia nao tem dados de tabelas');
   if (!process.env.RESTORE_TEST_DATABASE_URL) return { verificacao: 'indice', tabelas };
   if (process.env.RESTORE_TEST_DATABASE_URL === process.env.DATABASE_URL) throw new Error('RESTORE_TEST_DATABASE_URL aponta para o banco em uso');
-  await executar('pg_restore', ['--clean', '--if-exists', '--no-owner', '--no-acl', '--exit-on-error', '--dbname', new URL(process.env.RESTORE_TEST_DATABASE_URL).pathname.slice(1), destino], process.env.RESTORE_TEST_DATABASE_URL);
+  await restaurarPostgres(destino, process.env.RESTORE_TEST_DATABASE_URL);
   return { verificacao: 'restauracao', tabelas };
 }
 
@@ -206,4 +225,4 @@ async function aplicarRetencao(pasta) {
   return saem;
 }
 
-module.exports = { nomeNovo, PASTA, MANTER, gerar, listar, escolherRetencao, conferirSqlite, decifrarArquivo, descompactar, comPastaTemporaria };
+module.exports = { nomeNovo, PASTA, MANTER, gerar, listar, escolherRetencao, conferirSqlite, decifrarArquivo, descompactar, comPastaTemporaria, soRecusouTransactionTimeout };

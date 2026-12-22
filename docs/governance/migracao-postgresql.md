@@ -60,6 +60,8 @@ O que foi registrado no PostgreSQL depois da cópia **não volta** para o SQLite
 
 A rotina diária usa `pg_dump`. Instale o cliente do PostgreSQL na mesma versão do servidor ou mais nova e informe `PG_BIN_DIR`. Com `RESTORE_TEST_DATABASE_URL` (um banco vazio, só para isso), cada cópia é restaurada de verdade. Sem ele, só o arquivo é conferido, e a tela diz isso.
 
+O cliente 17 ou mais novo pede ao servidor 16 um ajuste que ele não conhece (`transaction_timeout`). O ajuste não muda os dados, então a conferência aceita só essa recusa. Qualquer outra falha reprova a cópia. Testado com o cliente 16 e o 18.
+
 ## Mudanças no banco daqui para a frente
 
 Cada mudança de tabela entra em dois lugares: no `ensure...` do SQLite e num arquivo novo `backend/database/postgres/NNN_nome.sql`. Arquivo já aplicado não muda: a API confere o hash e recusa subir. O `smoke-postgres-esquema` acusa coluna que falte de um dos lados.
