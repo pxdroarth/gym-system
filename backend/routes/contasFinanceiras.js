@@ -52,6 +52,10 @@ function assertContaFinanceiraManual(conta) {
   );
 }
 
+// Pendentes primeiro, da mais antiga para a mais nova; depois as outras, da mais recente.
+const PENDENTES_PRIMEIRO = `CASE WHEN cf.status = 'pendente' THEN 0 ELSE 1 END,
+        CASE WHEN cf.status = 'pendente' THEN ${ContasPagarService.VENCIMENTO} END, cf.data_lancamento DESC, cf.id DESC`;
+
 router.get('/', async (req, res, next) => {
   const { tipo, status, data_inicial, data_final, descricao = '', page = 1, perPage = 10, vencimento, fornecedor_id, ordem } = req.query;
   const scope = requireScope(req);
@@ -102,7 +106,7 @@ router.get('/', async (req, res, next) => {
       LEFT JOIN fornecedor f ON f.id = cf.fornecedor_id
       LEFT JOIN conta_baixa_estorno eb ON eb.id = cf.baixa_estorno_id AND eb.tenant_id = cf.tenant_id AND eb.unit_id = cf.unit_id
       ${where}
-      ORDER BY ${ordem === 'vencimento' ? `${ContasPagarService.VENCIMENTO}, cf.id` : 'cf.data_lancamento DESC, cf.id DESC'}
+      ORDER BY ${ordem === 'vencimento' ? `${ContasPagarService.VENCIMENTO}, cf.id` : PENDENTES_PRIMEIRO}
       LIMIT ? OFFSET ?
     `, [...params, limit, offset]);
 

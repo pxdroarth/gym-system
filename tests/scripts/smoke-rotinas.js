@@ -117,6 +117,17 @@ rodar('smoke-rotinas', async () => {
   check('nenhuma conferencia quebrou', r.j.detalhe.achados.every((a) => a.status !== 'erro'), r.j.detalhe.achados.filter((a) => a.status === 'erro'));
   check('detalhe nao leva exemplos com dados de aluno', !JSON.stringify(r.j.detalhe).includes('exemplos'));
 
+  const sobrepostas = async () => (await req('POST', '/rotinas/consistencia/executar', { s: master })).j.detalhe.achados.filter((x) => /sobreposta/i.test(x.titulo)).reduce((n, x) => n + x.total, 0);
+  const base = await db.get("SELECT * FROM mensalidade WHERE status = 'pago' AND deleted_at IS NULL ORDER BY id LIMIT 1");
+  const antes = await sobrepostas();
+  const repetir = (politica) => db.run(`INSERT INTO mensalidade (aluno_id, plano_id, vencimento, valor_cobrado, desconto_aplicado, status, data_inicio, data_fim, tenant_id, unit_id, politica_emissao)
+    VALUES (?, ?, ?, 10, 0, 'pago', ?, ?, ?, ?, ?)`, [base.aluno_id, base.plano_id, base.data_fim, base.data_fim, base.data_fim, base.tenant_id, base.unit_id, politica]);
+  await repetir('multa_cancelamento');
+  check('multa de cancelamento nao conta como mensalidade sobreposta', await sobrepostas() === antes);
+  await repetir('ciclo_integral');
+  check('mensalidade paga em cima de outra continua acusada', await sobrepostas() > antes);
+  await db.run('DELETE FROM mensalidade WHERE aluno_id = ? AND valor_cobrado = 10 AND data_inicio = data_fim', [base.aluno_id]);
+
   grupo('Agendamento');
   const as = (dia, hora) => new Date(`${dia}T${hora}:00-03:00`);
   const D = somarDias(hoje(), 400);
