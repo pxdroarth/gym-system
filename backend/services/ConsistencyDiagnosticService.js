@@ -289,7 +289,7 @@ const CHECKS = Object.freeze([
     descricao: 'Duas mensalidades pagas ativas com intersecao de cobertura para o mesmo aluno financeiro.',
     params: () => [],
     sql: `
-      WITH coberturas AS (
+      WITH coberturas AS MATERIALIZED (
         SELECT m.id, m.aluno_id,
                COALESCE((
                  SELECT pa.responsavel_id
@@ -305,6 +305,8 @@ const CHECKS = Object.freeze([
         FROM mensalidade m
         WHERE m.status = 'pago'
           AND COALESCE(m.deleted_at, '') = ''
+          -- Multa de cancelamento e cobranca, nao periodo de uso.
+          AND COALESCE(m.politica_emissao, '') != 'multa_cancelamento'
       )
       SELECT c1.aluno_financeiro_id, c1.id AS mensalidade_id_1, c2.id AS mensalidade_id_2,
              COALESCE(NULLIF(c1.data_inicio, ''), c1.vencimento) AS inicio_1,

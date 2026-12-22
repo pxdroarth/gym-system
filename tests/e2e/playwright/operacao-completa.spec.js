@@ -80,6 +80,8 @@ test.describe('Operação completa', () => {
     await page.getByLabel('Descrição').fill(`Aluguel ${run}`);
     const linha = page.locator('tr', { hasText: `Aluguel ${run}` }).first();
     await expect(linha).toContainText(`Imobiliária ${run}`);
+    // A pendente mais antiga vem primeiro, para nao pagar o mes errado.
+    await expect(linha).toContainText(hoje().split('-').reverse().join('/'));
     await linha.getByRole('button', { name: 'Comprovantes' }).click();
     const anexos = page.getByRole('dialog', { name: /Comprovantes/ });
     await anexos.getByLabel(/Anexar comprovante/).setInputFiles({ name: 'boleto março.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e') });
