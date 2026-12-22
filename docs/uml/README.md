@@ -28,6 +28,7 @@ O ZIP não deve ser tratado como fonte oficial única. A fonte versionável deve
 - `04-sequencia-acesso.puml`: verificação/liberação de acesso.
 - `05-classes-dominio.puml`: modelo conceitual de domínio.
 - `06-atividade-rotina-operacional.puml`: rotina operacional diária.
+- `09-der-postgresql.mmd`: DER físico do PostgreSQL em Mermaid, com as 40 tabelas e 43 vínculos, gerado do catálogo do banco. O GitHub mostra o desenho.
 - `07-estados-mensalidade.puml`: estados de mensalidade.
 - `08-estados-sessao-refresh.puml`: estados de sessão e refresh token.
 - `09-componentes-arquitetura.puml`: componentes de arquitetura.

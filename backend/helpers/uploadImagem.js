@@ -142,6 +142,7 @@ function servirUploads(pastaAbsoluta) {
 }
 
 module.exports = {
+  tipoPeloConteudo,
   LIMITE_BYTES,
   receberImagem,
   validarImagem,

@@ -11,9 +11,9 @@
 // - Senha dos usuarios: SEED_DEV_PASSWORD (padrao local: dev12345).
 
 const { runGet, runTransaction } = require('../dbHelper');
-const db = require('../database');
 const ensureSchema = require('../database/ensureSchema');
 const seedPlanoContas = require('../seeds/seedPlanoContas');
+const { tableExists } = require('../database/schemaUtil');
 const FinanceiroService = require('../services/FinanceiroService');
 const { hashPassword } = require('../utils/passwordHash');
 const { USER_ROLES, USER_STATUS } = require('../constants/userRoles');
@@ -132,7 +132,7 @@ async function main() {
 
   // Checa antes do ensureSchema: em base ja populada o seed nao deve disparar
   // nenhum bootstrap nem gravar nada.
-  const tabelaAluno = await runGet("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'aluno'");
+  const tabelaAluno = await tableExists('aluno');
   const existentes = tabelaAluno ? await runGet('SELECT COUNT(*) AS total FROM aluno') : { total: 0 };
   if (Number(existentes?.total || 0) > 0) {
     throw new Error(`seedDev recusado: a base ja possui ${existentes.total} aluno(s). Use uma base nova (veja docs/setup/ambiente-local.md).`);
@@ -309,8 +309,8 @@ async function main() {
 }
 
 main()
-  .then(() => db.close())
+  .then(() => process.exit(0))
   .catch((error) => {
     console.error(`[seedDev] ${error.message}`);
-    db.close(() => process.exit(1));
+    process.exit(1);
   });

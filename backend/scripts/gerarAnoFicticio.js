@@ -17,6 +17,14 @@
 // - Ao final grava o gabarito (falhas plantadas e dinheiro esperado por meio,
 //   mes e unidade), conferido por tests/scripts/smoke-l071-gabarito.js.
 //
+// Versao 2 (16/12/2026): cobre tambem o que entrou depois de 07/12 -
+// associacoes (Plano Dupla com dependente, vinculo encerrado), cancelamento
+// pelo fluxo de pedido e aprovacao (aviso previo, plano com fidelidade e multa,
+// pedido recusado), trancamento (inclusive recusado), multa e juros por atraso
+// (com dispensa), politicas da unidade alteradas no ano, sangria e reforco,
+// correcao de meio, contato de pendencia e, no fim, pedidos em aberto para a
+// operacao ao vivo de dezembro (estornos e solicitacoes pendentes).
+//
 // Recusa NODE_ENV=production, base sem o seed de desenvolvimento e base que ja
 // tenha recebido este gerador.
 
@@ -124,13 +132,18 @@ async function login(loginNome) {
 
 // ---------------------------------------------------------------- gabarito
 const gabarito = {
-  versao: 1,
+  versao: 2,
   gerado_por: 'backend/scripts/gerarAnoFicticio.js',
   semente: SEMENTE,
   escala: ESCALA,
   periodo: { inicio: INICIO, fim: FIM },
   unidades: {},
   falhas: { caixa_diferenca: [], caixa_esquecido: [], estornos_pagamento: [], estornos_venda: [], estornos_baixa: [], inadimplentes: [], evasao: [], retorno: [] },
+  // Versao 2: operacoes das funcoes novas (nao sao falhas; servem de conferencia).
+  operacoes: {
+    vinculos: [], vinculos_encerrados: [], cancelamentos: [], cancelamentos_recusados: [], trancamentos: [], trancamentos_recusados: [],
+    encargos: [], sangrias: [], reforcos: [], correcoes_meio: [], contatos: [], politicas: [], pendentes_dezembro: [],
+  },
   // Comportamentos do sistema encontrados durante a geracao, para decisao do dono.
   achados: { cobranca_bloqueada_mes_fechado: [] },
   esperado: { conferencia: {} },
@@ -138,7 +151,7 @@ const gabarito = {
   // pelo dia real da semeadura). O sistema deve mostrar base + gerado.
   base: { conferencia: {} },
   fechamentos: [],
-  totais: { alunos: 0, pagamentos: 0, vendas: 0, acessos: 0, contas: 0, caixas: 0 },
+  totais: { alunos: 0, pagamentos: 0, vendas: 0, acessos: 0, contas: 0, caixas: 0, dependentes: 0 },
 };
 const MEIOS = ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto'];
 function contaEsperada(unidade, mes) {
@@ -155,8 +168,8 @@ function lancarEsperado(unidade, dia, meio, tipo, valorCent) {
 
 // ---------------------------------------------------------------- unidades
 const UNIDADES = {
-  matriz: { recepcao: 'recepcao', alunosAlvo: Math.round(250 * ESCALA), vendasDia: 7 * ESCALA, financeiro: 'financeiro', aprovador: 'admin.academia', fecha: 'admin.academia', solicitante: 'gestor', responsavelRessalva: 'financeiro', gestorAluno: 'gestor' },
-  filial: { recepcao: 'recepcao.filial', alunosAlvo: Math.round(120 * ESCALA), vendasDia: 3 * ESCALA, financeiro: 'owner', aprovador: 'owner', fecha: 'owner', solicitante: 'recepcao.filial', responsavelRessalva: 'owner', gestorAluno: 'owner' },
+  matriz: { recepcao: 'recepcao', alunosAlvo: Math.round(250 * ESCALA), vendasDia: 7 * ESCALA, financeiro: 'financeiro', aprovador: 'admin.academia', fecha: 'admin.academia', solicitante: 'gestor', responsavelRessalva: 'financeiro', gestorAluno: 'gestor', aprovadorAluno: 'gestor' },
+  filial: { recepcao: 'recepcao.filial', alunosAlvo: Math.round(120 * ESCALA), vendasDia: 3 * ESCALA, financeiro: 'owner', aprovador: 'owner', fecha: 'owner', solicitante: 'recepcao.filial', responsavelRessalva: 'owner', gestorAluno: 'owner', aprovadorAluno: 'owner' },
 };
 const DESPESAS_FIXAS = [
   ['Aluguel', 5, { matriz: 6500, filial: 3800 }, 'boleto'],
@@ -167,7 +180,7 @@ const DESPESAS_FIXAS = [
 ];
 
 // ---------------------------------------------------------------- estado
-const estado = { alunos: [], caixas: {}, produtos: {}, planos: {}, pagamentosDoDia: {}, vendasDoDia: {}, contasPagas: {}, falhasPlanejadas: {} };
+const estado = { alunos: [], caixas: {}, produtos: {}, planos: {}, pagamentosDoDia: {}, pagamentosDoMes: {}, vendasDoDia: {}, vendasDoMes: {}, contasPagas: {}, falhasPlanejadas: {}, encargosAtivos: {} };
 const MEIO_PAGAMENTO = () => ponderado([['pix', 45], ['cartao_debito', 20], ['cartao_credito', 20], ['dinheiro', 15]]);
 const MEIO_VENDA = () => ponderado([['pix', 40], ['dinheiro', 30], ['cartao_debito', 20], ['cartao_credito', 10]]);
 
@@ -196,11 +209,12 @@ async function encerrarCaixa(u, dia, { faltando = 0 } = {}) {
 }
 
 // ---------------------------------------------------------------- alunos
-const PERFIS = [['pontual', 70], ['atrasa', 15], ['parcial', 5], ['inadimplente', 4], ['evasao', 4], ['retorno', 2]];
+const PERFIS = [['pontual', 67], ['atrasa', 15], ['parcial', 5], ['inadimplente', 4], ['evasao', 7], ['retorno', 2]];
 
 async function cadastrarAluno(u, dia) {
   const cfg = UNIDADES[u];
-  const plano = sorte(0.15) ? estado.planos[u].trimestral : estado.planos[u].basico;
+  const tipoPlano = ponderado([['basico', 63], ['trimestral', 13], ['fiel', 14], ['dupla', 10]]);
+  const plano = estado.planos[u][tipoPlano];
   const nome = nomeFicticio();
   const ano = entre(1970, 2007);
   const nascimento = `${ano}-${String(entre(1, 12)).padStart(2, '0')}-${String(entre(1, 28)).padStart(2, '0')}`;
@@ -214,7 +228,8 @@ async function cadastrarAluno(u, dia) {
       telefone: `(85) 9${entre(8000, 9999)}-${entre(1000, 9999)}`, email: `aluno${seqNome}@${MARCA}`,
     },
   }), 201, `cadastrar aluno ${u}`);
-  const perfil = ponderado(PERFIS);
+  // Titular do Plano Dupla e pontual: o cancelamento dele encerraria o dependente.
+  const perfil = tipoPlano === 'dupla' ? 'pontual' : ponderado(PERFIS);
   const aluno = {
     id: r.d.id, nome, u, plano, perfil, entrada: dia, ativo: true, nascimento, diaVencimento,
     paraDePagarEm: perfil === 'inadimplente' ? somarDias(dia, entre(60, 200)) : null,
@@ -224,13 +239,69 @@ async function cadastrarAluno(u, dia) {
     cobrancaAberta: null,
   };
   if (perfil === 'retorno' && aluno.saiEm) aluno.voltaEm = somarDias(aluno.saiEm, entre(40, 90));
+  // Trancamento: uma parte dos alunos pede uma vez no ano.
+  if (sorte(0.07) && !['evasao', 'inadimplente'].includes(perfil)) aluno.trancaEm = somarDias(dia, entre(30, 280));
   estado.alunos.push(aluno);
   gabarito.totais.alunos += 1;
   await emitirCobranca(aluno, dia);
+  if (tipoPlano === 'dupla') await cadastrarDependente(aluno, dia);
   return aluno;
 }
 
+// Associacao: o titular do Plano Dupla traz um dependente, que entra pela
+// cobertura do titular (sem cobranca propria). Parte dos vinculos e encerrada.
+async function cadastrarDependente(titular, dia) {
+  const u = titular.u;
+  const unit = gabarito.unidades[u].id;
+  const nome = nomeFicticio();
+  const nascimento = `${entre(1975, 2008)}-${String(entre(1, 12)).padStart(2, '0')}-${String(entre(1, 28)).padStart(2, '0')}`;
+  const r = await exigir(req('POST', '/alunos', {
+    s: UNIDADES[u].recepcao, unit,
+    body: {
+      nome, data_nascimento: nascimento, plano_id: titular.plano.id, dia_vencimento: titular.diaVencimento, status: 'ativo',
+      telefone: `(85) 9${entre(8000, 9999)}-${entre(1000, 9999)}`, email: `aluno${seqNome}@${MARCA}`,
+    },
+  }), 201, `cadastrar dependente ${u}`);
+  const v = await exigir(req('POST', '/plano-associado', { s: UNIDADES[u].aprovadorAluno, unit, body: { aluno_id: r.d.id, responsavel_id: titular.id } }), 201, `vincular ${r.d.id}`);
+  const dep = {
+    id: r.d.id, nome, u, plano: titular.plano, perfil: 'dependente', entrada: dia, ativo: true, nascimento, diaVencimento: titular.diaVencimento,
+    titular, vinculoId: v.d.id, frequencia: ponderado([[0.2, 40], [0.35, 40], [0.5, 20]]), cobrancaAberta: null,
+    encerraEm: sorte(0.25) ? somarDias(dia, entre(40, 250)) : null,
+  };
+  estado.alunos.push(dep);
+  gabarito.totais.alunos += 1;
+  gabarito.totais.dependentes += 1;
+  gabarito.operacoes.vinculos.push({ unidade: u, data: dia, vinculo_id: v.d.id, titular_id: titular.id, dependente_id: dep.id });
+}
+
+async function rotinaDependente(dep, dia) {
+  if (!dep.ativo) return;
+  const unit = gabarito.unidades[dep.u].id;
+  if (dep.encerraEm && dia >= dep.encerraEm) {
+    relogio(dia, '11:00');
+    await exigir(req('DELETE', `/plano-associado/${dep.vinculoId}`, { s: UNIDADES[dep.u].aprovadorAluno, unit }), 200, `encerrar vinculo ${dep.vinculoId}`);
+    await exigir(req('PUT', `/alunos/${dep.id}`, {
+      s: UNIDADES[dep.u].gestorAluno, unit,
+      body: { nome: dep.nome, status: 'inativo', dia_vencimento: dep.diaVencimento, plano_id: dep.plano.id, data_nascimento: dep.nascimento },
+    }), 200, `inativar dependente ${dep.id}`);
+    dep.ativo = false;
+    gabarito.operacoes.vinculos_encerrados.push({ unidade: dep.u, data: dia, vinculo_id: dep.vinculoId, dependente_id: dep.id });
+    return;
+  }
+  if (!dep.titular.ativo) return;
+  await registrarEntrada(dep, dia);
+}
+
+async function registrarEntrada(aluno, dia) {
+  const p = aluno.frequencia * (diaSemana(dia) === 0 ? 0.2 : diaSemana(dia) === 6 ? 0.5 : 1);
+  if (!sorte(p)) return;
+  relogio(dia, `${String(ponderado([[6, 3], [7, 3], [8, 2], [12, 1], [17, 3], [18, 4], [19, 3], [20, 2]])).padStart(2, '0')}:${String(entre(0, 59)).padStart(2, '0')}`);
+  await exigir(req('POST', '/acessos', { s: UNIDADES[aluno.u].recepcao, unit: gabarito.unidades[aluno.u].id, body: { aluno_id: aluno.id } }), 201, `acesso ${aluno.id}`);
+  gabarito.totais.acessos += 1;
+}
+
 async function emitirCobranca(aluno, dia) {
+  if (aluno.cancelado) return;
   const cfg = UNIDADES[aluno.u];
   const unit = gabarito.unidades[aluno.u].id;
   const previa = await exigir(req('POST', '/mensalidades/padrao/previa', { s: cfg.recepcao, unit, body: { aluno_id: aluno.id } }), 200, `previa ${aluno.id}`);
@@ -251,25 +322,40 @@ async function emitirCobranca(aluno, dia) {
   aluno.pagarEm = somarDias(String(r.d.vencimento || dia).slice(0, 10) < dia ? dia : String(r.d.vencimento).slice(0, 10), atraso);
 }
 
-async function receber(aluno, dia, valorCent) {
+async function receber(aluno, dia, valorCent, mensalidadeId = aluno.cobrancaAberta.id, { contaNaCobranca = true } = {}) {
   const u = aluno.u;
   const cfg = UNIDADES[u];
   const meio = MEIO_PAGAMENTO();
   relogio(dia, `${String(entre(7, 21)).padStart(2, '0')}:${String(entre(0, 59)).padStart(2, '0')}`);
+  // Multa e juros (quando a unidade cobra): parte dos atrasos tem a dispensa.
+  const dispensar = estado.encargosAtivos[u] && sorte(0.2);
   const r = await exigir(req('POST', '/pagamentos', {
     s: cfg.recepcao, unit: gabarito.unidades[u].id, idem: true,
-    body: { mensalidade_id: aluno.cobrancaAberta.id, valor_pago: reais(valorCent), forma_pagamento: meio },
+    body: {
+      mensalidade_id: mensalidadeId, valor_pago: reais(valorCent), forma_pagamento: meio,
+      ...(dispensar ? { dispensar_encargos: true, motivo_dispensa: 'Primeiro atraso do aluno; dispensa autorizada pela recepcao' } : {}),
+    },
   }), 201, `pagamento aluno ${aluno.id}`);
-  estado.caixas[u].esperado[meio] += valorCent;
-  lancarEsperado(u, dia, meio, 'entrada', valorCent);
-  aluno.cobrancaAberta.pago += valorCent;
-  gabarito.totais.pagamentos += 1;
   const pagamento = r.d.pagamento || r.d;
-  (estado.pagamentosDoDia[u] = estado.pagamentosDoDia[u] || []).push({ id: pagamento.id, valorCent, meio, aluno, dia });
+  const encargoCent = cent(r.d.encargos ?? pagamento.encargos ?? 0);
+  const total = valorCent + encargoCent;
+  estado.caixas[u].esperado[meio] += total;
+  lancarEsperado(u, dia, meio, 'entrada', total);
+  if (contaNaCobranca) aluno.cobrancaAberta.pago += valorCent;
+  gabarito.totais.pagamentos += 1;
+  const calculado = cent(r.d.encargos_detalhe?.calculado ?? r.d.encargos_info?.calculado ?? 0);
+  if (encargoCent > 0 || (dispensar && r.d.encargo_dispensado)) {
+    gabarito.operacoes.encargos.push({ unidade: u, data: dia, pagamento_id: pagamento.id, encargo_cent: encargoCent, dispensado: Boolean(r.d.encargo_dispensado), calculado_cent: calculado || null });
+  }
+  (estado.pagamentosDoDia[u] = estado.pagamentosDoDia[u] || []).push({ id: pagamento.id, valorCent, meio, aluno, dia, encargoCent });
+  (estado.pagamentosDoMes[u] = estado.pagamentosDoMes[u] || []).push({ id: pagamento.id, aluno, dia, encargoCent });
   return { pagamento, meio };
 }
 
 async function rotinaAluno(aluno, dia) {
+  if (aluno.perfil === 'dependente') return rotinaDependente(aluno, dia);
+  await pagarExtras(aluno, dia);
+  await andamentoContrato(aluno, dia);
   if (!aluno.ativo) {
     if (aluno.voltaEm && dia >= aluno.voltaEm) {
       relogio(dia, '10:00');
@@ -277,12 +363,33 @@ async function rotinaAluno(aluno, dia) {
         s: UNIDADES[aluno.u].gestorAluno, unit: gabarito.unidades[aluno.u].id,
         body: { nome: aluno.nome, status: 'ativo', dia_vencimento: aluno.diaVencimento, plano_id: aluno.plano.id, data_nascimento: aluno.nascimento },
       }), 200, `retorno ${aluno.id}`);
-      aluno.ativo = true; aluno.voltaEm = null;
+      aluno.ativo = true; aluno.voltaEm = null; aluno.cancelado = false; aluno.fimAcesso = null;
       gabarito.falhas.retorno.push({ aluno_id: aluno.id, unidade: aluno.u, data: dia });
       await emitirCobranca(aluno, dia);
     }
     return;
   }
+  if (aluno.cancelado) {
+    // Cancelamento aprovado: entra ate o fim do ultimo ciclo cobrado; no dia
+    // seguinte tenta entrar, e barrado e o sistema o deixa inativo.
+    if (aluno.fimAcesso && dia > aluno.fimAcesso) {
+      relogio(dia, '18:15');
+      await exigir(req('POST', '/acessos', { s: UNIDADES[aluno.u].recepcao, unit: gabarito.unidades[aluno.u].id, body: { aluno_id: aluno.id } }), 201, `acesso pos-cancelamento ${aluno.id}`);
+      gabarito.totais.acessos += 1;
+      aluno.ativo = false;
+      gabarito.falhas.evasao.push({ aluno_id: aluno.id, unidade: aluno.u, data: dia, por_cancelamento: true });
+      return;
+    }
+    if (dia <= aluno.fimAcesso) await registrarEntrada(aluno, dia);
+    return;
+  }
+  // Evasao com o ciclo em dia: cancelamento formal (pedido e aprovacao). Com
+  // cobranca em aberto, o aluno some e a academia so o inativa.
+  if (aluno.saiEm && dia >= aluno.saiEm && aluno.cobrancaAberta && aluno.cobrancaAberta.pago >= aluno.cobrancaAberta.valor && !aluno.pedidoContrato) {
+    await pedirCancelamento(aluno, dia);
+    return;
+  }
+  if (aluno.pedidoContrato) return registrarEntrada(aluno, dia);
   if (aluno.saiEm && dia >= aluno.saiEm) {
     relogio(dia, '10:00');
     await exigir(req('PUT', `/alunos/${aluno.id}`, {
@@ -313,13 +420,94 @@ async function rotinaAluno(aluno, dia) {
   if (inadimplente && cob && cob.pago >= cob.valor && cob.fim && dia > String(cob.fim).slice(0, 10) && !aluno.cobrancaVencidaEmitida) {
     aluno.cobrancaVencidaEmitida = true;
   }
-  // Entrada na academia (fim de semana com menos movimento).
-  const p = aluno.frequencia * (diaSemana(dia) === 0 ? 0.2 : diaSemana(dia) === 6 ? 0.5 : 1);
-  if (sorte(p)) {
-    relogio(dia, `${String(ponderado([[6, 3], [7, 3], [8, 2], [12, 1], [17, 3], [18, 4], [19, 3], [20, 2]])).padStart(2, '0')}:${String(entre(0, 59)).padStart(2, '0')}`);
-    await exigir(req('POST', '/acessos', { s: UNIDADES[aluno.u].recepcao, unit: gabarito.unidades[aluno.u].id, body: { aluno_id: aluno.id } }), 201, `acesso ${aluno.id}`);
-    gabarito.totais.acessos += 1;
+  if (aluno.trancaEm && dia >= aluno.trancaEm && !aluno.trancado) await pedirTrancamento(aluno, dia);
+  // Entrada na academia (fim de semana com menos movimento); trancado nao vem.
+  if (aluno.trancado && dia >= aluno.trancado.inicio && dia <= aluno.trancado.fim) return;
+  await registrarEntrada(aluno, dia);
+}
+
+// ---------------------------------------------------------------- contrato
+// Cobrancas criadas pelo cancelamento (ciclo do aviso previo e multa de
+// fidelidade), pagas na recepcao.
+async function pagarExtras(aluno, dia) {
+  for (const x of (aluno.extras || []).filter((e) => !e.pago && dia >= e.pagarEm)) {
+    await receber(aluno, dia, x.valorCent, x.id, { contaNaCobranca: false });
+    x.pago = true;
   }
+}
+
+async function pedirCancelamento(aluno, dia) {
+  const u = aluno.u;
+  relogio(dia, '16:20');
+  const r = await exigir(req('POST', '/solicitacoes-aluno', {
+    s: UNIDADES[u].recepcao, unit: gabarito.unidades[u].id,
+    body: { aluno_id: aluno.id, tipo: 'cancelamento', motivo: escolher(['Mudou de cidade', 'Sem tempo por causa do trabalho', 'Vai treinar em casa', 'Questoes financeiras']) },
+  }), 201, `pedir cancelamento ${aluno.id}`);
+  aluno.pedidoContrato = { id: r.d.solicitacao.id, tipo: 'cancelamento', decidirEm: somarDias(dia, 1) };
+  aluno.saiEm = null;
+}
+
+async function pedirTrancamento(aluno, dia) {
+  const u = aluno.u;
+  const cob = aluno.cobrancaAberta;
+  aluno.tentativasTranca = (aluno.tentativasTranca || 0) + 1;
+  const emDia = cob && cob.pago >= cob.valor && cob.fim && somarDias(dia, 3) <= String(cob.fim).slice(0, 10);
+  if (!emDia || aluno.pedidoContrato || aluno.cancelado) {
+    aluno.trancaEm = aluno.tentativasTranca < 12 ? somarDias(dia, 5) : null;
+    return;
+  }
+  const inicio = somarDias(dia, 1);
+  const dias = entre(7, 30);
+  relogio(dia, '17:40');
+  const r = await req('POST', '/solicitacoes-aluno', {
+    s: UNIDADES[u].recepcao, unit: gabarito.unidades[u].id,
+    body: { aluno_id: aluno.id, tipo: 'trancamento', inicio, dias, motivo: escolher(['Viagem a trabalho', 'Cirurgia e recuperacao', 'Ferias da familia', 'Lesao no joelho']) },
+  });
+  if (r.s !== 201) {
+    // A regra da unidade recusou o pedido (ex.: atraso, limite do ano): tenta depois.
+    aluno.trancaEm = aluno.tentativasTranca < 12 ? somarDias(dia, 7) : null;
+    return;
+  }
+  aluno.pedidoContrato = { id: r.j.solicitacao.id, tipo: 'trancamento', decidirEm: inicio };
+  aluno.trancaEm = null;
+}
+
+// O gestor decide os pedidos no dia seguinte; uma parte e recusada.
+async function andamentoContrato(aluno, dia) {
+  const pedido = aluno.pedidoContrato;
+  if (!pedido || dia < pedido.decidirEm) return;
+  const u = aluno.u;
+  const unit = gabarito.unidades[u].id;
+  const quem = UNIDADES[u].aprovadorAluno;
+  relogio(dia, '09:20');
+  aluno.pedidoContrato = null;
+  if (sorte(0.12)) {
+    const motivo = pedido.tipo === 'cancelamento' ? 'Aluno conversou com o professor e decidiu continuar' : 'Periodo pedido coincide com a renovacao; pedir de novo depois';
+    await exigir(req('POST', `/solicitacoes-aluno/${pedido.id}/recusar`, { s: quem, unit, body: { motivo } }), 200, `recusar ${pedido.tipo} ${pedido.id}`);
+    gabarito.operacoes[`${pedido.tipo === 'cancelamento' ? 'cancelamentos' : 'trancamentos'}_recusados`].push({ unidade: u, data: dia, solicitacao_id: pedido.id, aluno_id: aluno.id });
+    return;
+  }
+  const r = await exigir(req('POST', `/solicitacoes-aluno/${pedido.id}/aprovar`, { s: quem, unit, body: {} }), 200, `aprovar ${pedido.tipo} ${pedido.id}`);
+  if (pedido.tipo === 'trancamento') {
+    const c = r.d.calculo;
+    aluno.trancado = { inicio: c.inicio, fim: c.fim };
+    aluno.cobrancaAberta.fim = c.ciclo.data_fim_nova;
+    aluno.diaVencimento = c.dia_vencimento_novo;
+    gabarito.operacoes.trancamentos.push({ unidade: u, data: dia, solicitacao_id: pedido.id, aluno_id: aluno.id, inicio: c.inicio, fim: c.fim, dias: c.dias });
+    return;
+  }
+  const c = r.d.calculo;
+  aluno.cancelado = true;
+  aluno.fimAcesso = c.acesso_ate || dia;
+  if (aluno.voltaEm && aluno.voltaEm < somarDias(aluno.fimAcesso, 20)) aluno.voltaEm = somarDias(aluno.fimAcesso, entre(20, 60));
+  aluno.extras = (r.d.resultado.cobrancas_criadas || []).map((x) => ({
+    id: x.id, tipo: x.tipo, valorCent: cent(x.valor),
+    pagarEm: x.tipo === 'multa_cancelamento' ? somarDias(dia, entre(0, 3)) : String(x.vencimento).slice(0, 10),
+  }));
+  gabarito.operacoes.cancelamentos.push({
+    unidade: u, data: dia, solicitacao_id: pedido.id, aluno_id: aluno.id, plano: aluno.plano.nome, efetivo_em: c.efetivo_em,
+    aviso_previo: Boolean(c.proximo_ciclo_cobrado), multa_cent: c.multa ? cent(c.multa.valor) : 0,
+  });
 }
 
 // ---------------------------------------------------------------- vendas
@@ -345,6 +533,7 @@ async function vender(u, dia) {
   gabarito.totais.vendas += 1;
   const venda = { id: (r.d.venda || r.d).id, pagamentos, produto, quantidade, dia };
   (estado.vendasDoDia[u] = estado.vendasDoDia[u] || []).push(venda);
+  (estado.vendasDoMes[u] = estado.vendasDoMes[u] || []).push(venda);
   return venda;
 }
 
@@ -443,7 +632,8 @@ async function encerrarEsquecido(u, dia) {
 }
 
 async function estornarPagamento(u, dia) {
-  const candidatos = (estado.pagamentosDoDia[u] || []).filter((p) => p.dia === dia && p.aluno.ativo);
+  const candidatos = (estado.pagamentosDoDia[u] || []).filter((p) => p.dia === dia && p.aluno.ativo && !p.encargoCent && !p.aluno.cancelado && p.aluno.perfil !== 'dependente'
+    && p.aluno.cobrancaAberta && p.id && !p.corrigido);
   if (!candidatos.length) return false;
   const pg = escolher(candidatos);
   const cfg = UNIDADES[u];
@@ -467,9 +657,13 @@ async function estornarPagamento(u, dia) {
     unidade: u, data: dia, pagamento_id: pg.id, aluno_id: pg.aluno.id, valor_cent: pg.valorCent, meio_original: pg.meio, meio_devolucao: meioDevolucao,
     acesso_depois: ex.d.acesso?.status || null,
   });
-  // O aluno desistiu: sai da academia.
+  // O aluno desistiu: sai da academia. A recepcao registra o contato da pendencia.
   pg.aluno.cobrancaAberta.pago -= pg.valorCent;
   pg.aluno.saiEm = dia;
+  pg.aluno.pedidoContrato = null;
+  pg.aluno.trancaEm = null;
+  estado.contatosPendentes = estado.contatosPendentes || [];
+  estado.contatosPendentes.push({ u, dia: somarDias(dia, entre(1, 4)), aluno: pg.aluno, mensalidadeId: pg.aluno.cobrancaAberta.id });
   return true;
 }
 
@@ -539,6 +733,122 @@ async function falhasDoDia(u, dia) {
   if (pl.estornoVenda === dia && !(await estornarVenda(u, dia))) pl.estornoVenda = somarDias(dia, 1);
   if (pl.estornoBaixaAberta === dia) await estornarBaixa(u, dia, { mesFechado: false });
   if (pl.estornoBaixaFechada === dia) await estornarBaixa(u, dia, { mesFechado: true });
+}
+
+// ---------------------------------------------------------------- rotina da recepcao e do financeiro
+// Sangria quando a gaveta passa de R$ 500 (Matriz) e reforco de troco eventual.
+async function movimentosCaixa(u, dia) {
+  const cx = estado.caixas[u];
+  if (!cx) return;
+  const unit = gabarito.unidades[u].id;
+  if (cx.esperado.dinheiro > 50000 && sorte(0.7)) {
+    const valorCent = Math.floor((cx.esperado.dinheiro - 20000) / 5000) * 5000;
+    relogio(dia, '18:30');
+    await exigir(req('POST', `/caixa/${cx.id}/movimentos`, { s: UNIDADES[u].recepcao, unit, body: { tipo: 'sangria', valor: reais(valorCent), motivo: 'Deposito no cofre' } }), 201, `sangria ${cx.id}`);
+    cx.esperado.dinheiro -= valorCent;
+    gabarito.operacoes.sangrias.push({ unidade: u, data: dia, caixa_id: cx.id, valor_cent: valorCent });
+  }
+  if (sorte(0.04)) {
+    relogio(dia, '12:10');
+    await exigir(req('POST', `/caixa/${cx.id}/movimentos`, { s: UNIDADES[u].recepcao, unit, body: { tipo: 'reforco', valor: 50, motivo: 'Troco em moedas do cofre' } }), 201, `reforco ${cx.id}`);
+    cx.esperado.dinheiro += 5000;
+    gabarito.operacoes.reforcos.push({ unidade: u, data: dia, caixa_id: cx.id, valor_cent: 5000 });
+  }
+}
+
+// Correcao de meio: uma por mes na Matriz, no dia 18 (Pix registrado que era debito).
+async function corrigirMeioDoDia(u, dia) {
+  if (u !== 'matriz' || diaDoMes(dia) !== 18) return;
+  const pg = (estado.pagamentosDoDia[u] || []).find((x) => x.dia === dia && x.meio === 'pix' && !x.encargoCent && !x.corrigido);
+  if (!pg) return;
+  relogio(dia, '19:30');
+  await exigir(req('POST', '/correcoes-meio', {
+    s: UNIDADES[u].financeiro, unit: gabarito.unidades[u].id,
+    body: { tipo: 'pagamento', registro_id: pg.id, meio: 'cartao_debito', motivo: 'Recepcao marcou Pix, mas o aluno pagou no debito', evidencia: `Comprovante da maquininha NSU ${entre(100000, 999999)}` },
+  }), [200, 201], `corrigir meio ${pg.id}`);
+  estado.caixas[u].esperado.pix -= pg.valorCent;
+  estado.caixas[u].esperado.cartao_debito += pg.valorCent;
+  lancarEsperado(u, dia, 'pix', 'entrada', -pg.valorCent);
+  lancarEsperado(u, dia, 'cartao_debito', 'entrada', pg.valorCent);
+  pg.meio = 'cartao_debito';
+  pg.corrigido = true;
+  gabarito.operacoes.correcoes_meio.push({ unidade: u, data: dia, pagamento_id: pg.id, de: 'pix', para: 'cartao_debito', valor_cent: pg.valorCent });
+}
+
+// Contato com o aluno da pendencia aberta pelo estorno.
+async function registrarContatos(u, dia) {
+  for (const c of (estado.contatosPendentes || []).filter((x) => x.u === u && x.dia === dia && !x.feito)) {
+    relogio(dia, '11:30');
+    const canal = escolher(['whatsapp', 'telefone', 'presencial']);
+    const r = await req('POST', '/pendencias/contatos', {
+      s: UNIDADES[u].gestorAluno, unit: gabarito.unidades[u].id,
+      body: { aluno_id: c.aluno.id, mensalidade_id: c.mensalidadeId, canal, observacao: 'Aluno avisado do saldo em aberto depois do estorno' },
+    });
+    c.feito = true;
+    if (r.s === 201 || r.s === 200) gabarito.operacoes.contatos.push({ unidade: u, data: dia, aluno_id: c.aluno.id, mensalidade_id: c.mensalidadeId, canal });
+  }
+}
+
+// Politicas e encargos alterados ao longo do ano.
+const AGENDA_POLITICAS = [
+  { dia: null, u: 'matriz', chave: 'contrato.aviso_previo_dias', valor: 10 },
+  { dia: '2026-03-01', u: 'matriz', encargos: { multa_ativa: true, multa_percentual: 2, juros_ativo: true, juros_mensal_percentual: 1 } },
+  { dia: '2026-05-01', u: 'filial', chave: 'acesso.tolerancia_dias', valor: 3 },
+  { dia: '2026-06-01', u: 'filial', chave: 'trancamento.max_dias_ano', valor: 45 },
+];
+async function aplicarPoliticas(dia, inicio = false) {
+  for (const a of AGENDA_POLITICAS.filter((x) => (inicio ? x.dia === null : x.dia === dia))) {
+    const unit = gabarito.unidades[a.u].id;
+    relogio(inicio ? INICIO : dia, '06:00');
+    if (a.encargos) {
+      await exigir(req('PATCH', '/units/encargos', { s: 'owner', unit, body: a.encargos }), 200, `encargos ${a.u}`);
+      estado.encargosAtivos[a.u] = true;
+    } else {
+      await exigir(req('PATCH', `/politicas/${a.chave}`, { s: 'owner', unit, body: { valor: a.valor } }), 200, `politica ${a.chave} ${a.u}`);
+    }
+    gabarito.operacoes.politicas.push({ unidade: a.u, data: inicio ? INICIO : dia, ...(a.encargos ? { encargos: a.encargos } : { chave: a.chave, valor: a.valor }) });
+  }
+}
+
+// Depois do ultimo fechamento: pedidos em aberto para operar ao vivo em
+// dezembro (estornos pedidos e aprovados sem execucao, cancelamento e
+// trancamento aguardando o gestor).
+async function pendentesDeDezembro(dia) {
+  for (const u of Object.keys(UNIDADES)) {
+    const cfg = UNIDADES[u];
+    const unit = gabarito.unidades[u].id;
+    relogio(dia, '10:00');
+    const pagamentos = (estado.pagamentosDoMes[u] || []).filter((x) => x.aluno.ativo && !x.encargoCent && !x.aluno.cancelado && x.aluno.perfil !== 'dependente').slice(-6);
+    for (const [i, pg] of pagamentos.slice(0, u === 'matriz' ? 2 : 1).entries()) {
+      const r = await req('POST', `/pagamentos/${pg.id}/estornos`, { s: cfg.solicitante, unit, body: { motivo: 'Cobranca em duplicidade reclamada pelo aluno' } });
+      if (![200, 201].includes(r.s)) continue;
+      let status = 'solicitada';
+      if (i === 1) {
+        const a = await req('POST', `/pagamentos/estornos/${r.j.id}/aprovar`, { s: cfg.aprovador, unit });
+        if (a.s === 200) status = 'aprovada';
+      }
+      gabarito.operacoes.pendentes_dezembro.push({ unidade: u, tipo: 'estorno_pagamento', id: r.j.id, pagamento_id: pg.id, status });
+    }
+    const venda = (estado.vendasDoMes[u] || []).slice(-1)[0];
+    if (venda) {
+      const r = await req('POST', `/vendas-produtos/${venda.id}/estornos`, { s: cfg.recepcao, unit, body: { motivo: 'Cliente devolveu o produto lacrado' } });
+      if ([200, 201].includes(r.s)) gabarito.operacoes.pendentes_dezembro.push({ unidade: u, tipo: 'estorno_venda', id: r.j.id, venda_id: venda.id, status: 'solicitada' });
+    }
+    const candidatos = estado.alunos.filter((a) => a.u === u && a.ativo && !a.cancelado && a.perfil === 'pontual' && !a.pedidoContrato
+      && a.cobrancaAberta && a.cobrancaAberta.pago >= a.cobrancaAberta.valor);
+    const cancelar = candidatos[0];
+    if (cancelar) {
+      await pedirCancelamento(cancelar, dia);
+      gabarito.operacoes.pendentes_dezembro.push({ unidade: u, tipo: 'cancelamento', id: cancelar.pedidoContrato.id, aluno_id: cancelar.id, status: 'solicitada' });
+    }
+    for (const t of candidatos.slice(1, 15)) {
+      await pedirTrancamento(t, dia);
+      if (t.pedidoContrato) {
+        gabarito.operacoes.pendentes_dezembro.push({ unidade: u, tipo: 'trancamento', id: t.pedidoContrato.id, aluno_id: t.id, status: 'solicitada' });
+        break;
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------- fechamento
@@ -633,10 +943,20 @@ async function principal() {
     const unit = gabarito.unidades[u].id;
     await exigir(req('PATCH', '/caixa/politica', { s: 'owner', unit, body: { caixa_obrigatorio: true } }), 200, `politica caixa ${u}`);
     const planos = (await exigir(req('GET', '/planos', { s: 'owner', unit }), 200, 'planos')).d;
+    if (!planos.some((p) => p.nome === 'Plano Anual Fidelidade')) {
+      relogio(INICIO, '06:00');
+      planos.push((await exigir(req('POST', '/planos', {
+        s: 'owner', unit,
+        body: { nome: 'Plano Anual Fidelidade', valor_base: 70, descricao: 'Mensal com fidelidade de 12 meses', duracao_em_dias: 30, quantidade_max_pessoas: 1, compartilhado: false, fidelidade_meses: 12, multa_fidelidade_percentual: 30 },
+      }), [200, 201], 'plano fidelidade')).d);
+    }
     estado.planos[u] = {
       basico: planos.find((p) => p.nome === 'Plano Basico'),
       trimestral: planos.find((p) => p.nome === 'Plano Trimestral'),
+      fiel: planos.find((p) => p.nome === 'Plano Anual Fidelidade'),
+      dupla: planos.find((p) => p.nome === 'Plano Dupla'),
     };
+    if (!estado.planos[u].fiel || !estado.planos[u].dupla) throw new Error(`planos de fidelidade ou dupla ausentes na unidade ${u}`);
     estado.produtos[u] = (await exigir(req('GET', '/produtos', { s: 'owner', unit }), 200, 'produtos')).d;
     if (!estado.planos[u].basico || !estado.produtos[u].length) throw new Error(`seed incompleto na unidade ${u}`);
   }
@@ -658,12 +978,14 @@ async function principal() {
 
   const meses = [...new Set(dias.map(mesDe))];
   await fotografarBase(meses);
+  await aplicarPoliticas(INICIO, true);
 
   let mesAnterior = null;
   for (const dia of dias) {
     if (diaDoMes(dia) === 1) {
-      for (const u of Object.keys(UNIDADES)) { planejarMes(u, mesDe(dia)); await reporEstoque(u, dia); }
+      for (const u of Object.keys(UNIDADES)) { planejarMes(u, mesDe(dia)); await reporEstoque(u, dia); estado.pagamentosDoMes[u] = []; estado.vendasDoMes[u] = []; }
     }
+    await aplicarPoliticas(dia);
     // O mes anterior fecha no dia 3, antes da abertura do caixa.
     if (diaDoMes(dia) === 3 && mesAnterior) {
       for (const u of Object.keys(UNIDADES)) await fecharMes(u, mesAnterior, dia);
@@ -678,7 +1000,10 @@ async function principal() {
       for (let i = 0; i < vendas; i += 1) await vender(u, dia);
       await pagarContasDoDia(u, dia);
       await repagarContas(u, dia);
+      await registrarContatos(u, dia);
       await falhasDoDia(u, dia);
+      await corrigirMeioDoDia(u, dia);
+      await movimentosCaixa(u, dia);
       await encerrarDoDia(u, dia);
     }
     if (diaDoMes(dia) === ultimoDia(dia)) mesAnterior = mesDe(dia);
@@ -692,6 +1017,7 @@ async function principal() {
     await conferirCaixasPendentes(u, fechamentoFinal);
     await fecharMes(u, mesDe(FIM), fechamentoFinal);
   }
+  await pendentesDeDezembro(fechamentoFinal);
 
   // No gabarito, o esperado fica em reais e ja somado a base do seed.
   for (const chave of Object.keys(gabarito.esperado.conferencia)) {

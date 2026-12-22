@@ -20,7 +20,9 @@ function escopoDono(req) {
 
 router.get('/politica-retorno', async (req, res, next) => {
   try {
-    const scope = escopoDono(req);
+    // Leitura para a tela de Configuracoes, como encargos e politicas.
+    assertActiveOperator(req);
+    const scope = requireScope(req);
     const unit = await runGet('SELECT politica_retorno_mensal FROM unit WHERE id = ? AND tenant_id = ?', [scope.unit_id, scope.tenant_id]);
     res.json({ politica: unit.politica_retorno_mensal || 'proporcional', configurada: !!unit.politica_retorno_mensal });
   } catch (error) {

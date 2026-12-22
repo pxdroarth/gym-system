@@ -1,13 +1,13 @@
 import {
   createAluno,
   fetchAlunoById,
-  fetchAlunos,
+  fetchAlunosPagina,
   fetchAlunosPesquisa,
   updateAluno,
 } from "./Api";
 
 export {
-  fetchAlunos,
+  fetchAlunosPagina,
   fetchAlunoById,
   createAluno,
   updateAluno,
@@ -15,7 +15,7 @@ export {
 };
 
 export const alunoService = {
-  fetchAlunos,
+  fetchAlunosPagina,
   fetchAlunoById,
   createAluno,
   updateAluno,

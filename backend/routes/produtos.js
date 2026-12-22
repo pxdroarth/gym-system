@@ -37,6 +37,9 @@ function validarProduto(payload) {
   return null;
 }
 
+// Leitura vedada ao operador de acesso (22/12/2026).
+router.use(requirePermission(PERMISSIONS.PRODUTOS_VISUALIZAR));
+
 router.get('/', async (req, res) => {
   try {
     const scope = requireScope(req);

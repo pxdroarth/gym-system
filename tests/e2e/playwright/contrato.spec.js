@@ -87,9 +87,11 @@ test.describe('Cancelamento e trancamento', () => {
     await signIn(gestor, 'gestor');
     await gestor.goto('/solicitacoes-aluno');
     const linha = gestor.getByTestId('fila-solicitacoes-aluno').locator('tr', { hasText: aluno.nome });
-    gestor.once('dialog', (d) => d.accept('Fim do limite anual'));
     const recusar = gestor.waitForResponse((r) => r.url().includes('/recusar'));
     await linha.getByRole('button', { name: 'Recusar' }).click();
+    const recusa = gestor.getByRole('dialog', { name: /Recusar pedido/ });
+    await recusa.getByLabel('Motivo da recusa').fill('Fim do limite anual');
+    await recusa.getByRole('button', { name: 'Recusar pedido' }).click();
     expect((await recusar).status()).toBe(200);
     await gestor.getByRole('button', { name: 'Recusados' }).click();
     await expect(gestor.getByTestId('fila-solicitacoes-aluno')).toContainText('Fim do limite anual');

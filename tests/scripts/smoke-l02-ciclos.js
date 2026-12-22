@@ -29,7 +29,7 @@ async function main() {
     FROM unit u JOIN tenant t ON t.id = u.tenant_id
     WHERE t.documento = 'bootstrap-local' AND u.codigo = 'matriz'`);
   assert.ok(scope, 'Matriz sintetica ausente: rode o seed na copia descartavel');
-  const actor = { id: 'smoke-l02-ciclos', name: 'Smoke L02 ciclos', role: 'recepcao', ...scope };
+  const actor = { id: 999001, name: 'Smoke L02 ciclos', role: 'recepcao', ...scope };
   const plano = await runExecute(`
     INSERT INTO plano (nome, valor_base, duracao_em_dias, tipo_cobranca, desconto_percentual, tenant_id)
     VALUES ('Smoke L02 ciclo R$ 100', 100, 30, 'AVULSO_MENSAL', 0, ?)`, [scope.tenant_id]);

@@ -17,7 +17,11 @@ const ROTAS = [
   '/planos', '/planos/associacoes', '/produtos', '/vendas-produtos', '/caixa', '/usuarios-internos',
   '/historico-atividades', '/tenant/overview', '/financeiro', '/financeiro/contas-financeiras',
   '/financeiro/plano-contas', '/financeiro/estornos-venda', '/financeiro/estornos-pagamento',
-  '/financeiro/estornos-baixa', '/financeiro/caixas', '/financeiro/fechamento', '/configuracoes',
+  '/financeiro/estornos-baixa', '/financeiro/caixas', '/financeiro/fechamento', '/configuracoes', '/solicitacoes-aluno',
+  '/financeiro/contas-financeiras?ver=recorrentes', '/financeiro/contas-financeiras?ver=fornecedores',
+  '/relatorios/inadimplencia', '/relatorios/ausentes', '/relatorios/frequencia', '/relatorios/vendas',
+  '/relatorios/receita-por-plano', '/relatorios/despesas-por-categoria', '/relatorios/contas-a-pagar',
+  '/relatorios/caixa', '/rotinas',
 ];
 const PERFIS = ['owner', 'admin.academia', 'gestor', 'financeiro', 'recepcao', 'operador'];
 const relatorio = {};
@@ -66,7 +70,8 @@ test.describe('Varredura de telas por perfil', () => {
         rotaAtual = modelo.replace(':id', String(alunoId));
         await page.goto(rotaAtual);
         await page.waitForLoadState('networkidle').catch(() => {});
-        const url = new URL(page.url()).pathname;
+        const { pathname, search } = new URL(page.url());
+        const url = pathname + search;
         if (url !== rotaAtual) achados.redirecionadas.push({ rota: rotaAtual, para: url });
         const texto = (await page.locator('main').first().innerText().catch(() => '')).trim();
         if (texto.length < 20) achados.vazias.push({ rota: rotaAtual, texto: texto.slice(0, 80) });
@@ -78,6 +83,9 @@ test.describe('Varredura de telas por perfil', () => {
 
       expect.soft(achados.erros_js, 'erros de JavaScript').toEqual([]);
       expect.soft(achados.respostas_5xx, 'respostas 5xx da API').toEqual([]);
+      // A tela recusa antes de chamar a API. A exceção são os relatórios abertos
+      // direto pela URL: quem decide é o servidor.
+      expect.soft(achados.recusas_403.filter((x) => !x.rota.startsWith('/relatorios/')), 'recusas 403').toEqual([]);
     });
   }
 });

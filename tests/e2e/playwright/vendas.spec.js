@@ -43,6 +43,8 @@ test.describe('Cadastro de venda', () => {
       const otherBefore = other && await productStock(request, session, other.id);
       if (other) await page.getByRole('combobox', { name: 'Selecionar unidade' }).selectOption(String(unit.id));
       await page.getByRole('link', { name: 'Vendas', exact: true }).click();
+      // A tela é baixada ao abrir: espere por ela antes de ler a unidade.
+      await expect(page.getByRole('heading', { name: 'Vendas de Produtos' })).toBeVisible();
       await expect(page.locator('main').getByText(unit.nome, { exact: true })).toBeVisible();
 
       await page.getByLabel('Data inicial').fill('2025-01-01');
@@ -76,23 +78,25 @@ test.describe('Cadastro de venda', () => {
   }
 
   test('operador de acesso não vê o cadastro e a API recusa a venda', async ({ page, request }) => {
+    // Decisão do dono (22/12/2026): nem a leitura. O estoque é conferido pela dona.
+    const dona = (await (await request.post(`${api}/auth/login`, { data: { login: 'owner', senha: password } })).json()).data;
     const session = await signIn(page, 'operador');
     const unit = session.usuario.allowedUnits.find((item) => item.codigo === 'matriz');
-    const before = await productStock(request, session, unit.id);
+    const before = await productStock(request, dona, unit.id);
+    // A API primeiro: recarregar a página troca o token desta sessão.
+    const headers = { Authorization: `Bearer ${session.token}`, 'X-Unit-Id': String(unit.id) };
+    const respostas = [
+      await request.get(`${api}/vendas-produtos`, { headers }),
+      await request.post(`${api}/vendas-produtos`, { headers, data: { produto_id: before.id, quantidade: quantity, pagamentos: [{ meio: 'dinheiro', valor: Number(before.preco) * quantity }] } }),
+    ];
+    for (const response of respostas) {
+      expect(response.status()).toBe(403);
+      expect((await response.json()).code).toBe('PERMISSAO_NEGADA');
+    }
+    expect((await productStock(request, dona, unit.id)).estoque).toBe(before.estoque);
     await expect(page.getByRole('link', { name: 'Vendas', exact: true })).toHaveCount(0);
-    const products = watchResponse(page, 'GET', '/produtos');
     await page.goto('/vendas-produtos');
-    const currentScope = (await products).request();
-    const authorization = await currentScope.headerValue('authorization');
-    await expect(page.getByRole('heading', { name: 'Vendas de Produtos' })).toBeVisible();
+    await expect(page.getByText('Área restrita')).toBeVisible();
     await expect(page.getByRole('button', { name: /Nova venda|Registrar Venda/i })).toHaveCount(0);
-    const response = await request.post(`${api}/vendas-produtos`, {
-      headers: { Authorization: authorization, 'X-Unit-Id': String(unit.id) },
-      data: { produto_id: before.id, quantidade: quantity, pagamentos: [{ meio: 'dinheiro', valor: Number(before.preco) * quantity }] },
-    });
-    expect(response.status()).toBe(403);
-    expect((await response.json()).code).toBe('PERMISSAO_NEGADA');
-    const currentSession = { token: authorization.slice('Bearer '.length) };
-    expect((await productStock(request, currentSession, unit.id)).estoque).toBe(before.estoque);
   });
 });

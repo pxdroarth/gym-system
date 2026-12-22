@@ -1,7 +1,8 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 
-const dbPath = path.resolve(__dirname, 'academia.sqlite');
+// SQLITE_PATH serve a testes e scripts que usam uma base separada.
+const dbPath = path.resolve(process.env.SQLITE_PATH || path.join(__dirname, 'academia.sqlite'));
 
 const db = new sqlite3.Database(dbPath, sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE, (err) => {
   if (err) {

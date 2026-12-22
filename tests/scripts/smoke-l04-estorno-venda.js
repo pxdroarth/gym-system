@@ -152,7 +152,8 @@ async function semEfeito(label, vendaId, chamada, status, codigo) {
   grupo('Permissoes por etapa');
   const v1 = await vender(3);
   await semEfeito('operador de acesso solicita', v1.id, () => solicitar(operador, v1.id), 403, 'PERMISSAO_NEGADA');
-  await semEfeito('suporte da plataforma solicita', v1.id, () => solicitar(platform, v1.id, 'x', matriz), 403, 'PERMISSAO_NEGADA');
+  // Conta master (16/12/2026): o admin da plataforma participa do fluxo; a
+  // recusa por papel segue coberta pelo operador de acesso acima.
   await semEfeito('atendente solicita sem motivo', v1.id, () => solicitar(recepcao, v1.id, '   '), 400, 'MOTIVO_OBRIGATORIO');
   let r = await solicitar(recepcao, v1.id, 'Cliente devolveu 3 unidades');
   const e1 = r.j;
@@ -463,6 +464,13 @@ async function semEfeito(label, vendaId, chamada, status, codigo) {
   check('fila pelo alias /vendasProdutos/estornos com filtro de estado', r.s === 200 && r.j.every((x) => ['solicitada', 'aprovada'].includes(x.status)) && r.j.some((x) => x.venda_id === v5.id),
     `${r.s} ${r.j?.length}`);
 
+  // Paginacao (16/12/2026): com `pagina`, a fila vem com total e pagina, sem repetir pedido.
+  {
+    const a = await req('GET', `/vendas-produtos/estornos?pagina=1&limite=1`, { s: financeiro });
+    const b = await req('GET', `/vendas-produtos/estornos?pagina=2&limite=1`, { s: financeiro });
+    check('fila paginada: 1 por pagina, total e paginas diferentes', a.s === 200 && a.j?.data?.length === 1 && a.j.total >= 2 && a.j.pagina === 1 && a.j.limite === 1
+      && b.j?.pagina === 2 && b.j.data.length === 1 && b.j.data[0].id !== a.j.data[0].id, { total: a.j?.total });
+  }
   console.log('\nResumo por grupo:');
   let falhas = 0;
   for (const [nome, x] of Object.entries(resultados)) {

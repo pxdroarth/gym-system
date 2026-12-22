@@ -19,6 +19,7 @@
 //    (unit.estorno_baixa_contas_distintas).
 // O mes da conta e o mes da baixa precisam estar abertos. Consumo da aprovacao,
 // volta a pendente e auditoria ficam numa unica transacao.
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado } = require('../utils/paginacao');
 const { runQuery, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
@@ -367,11 +368,11 @@ async function executar(estornoId, actor, scope, payload = {}) {
         const vencimento = conta.data_vencimento && String(conta.data_vencimento).slice(0, 10) >= hoje ? conta.data_vencimento : hoje;
         const rNova = await tx.run(
           `INSERT INTO conta_financeira
-            (descricao, tipo, valor, data_lancamento, status, pago, plano_contas_id, observacao, data_vencimento, origem,
+            (descricao, tipo, valor, data_lancamento, status, pago, plano_contas_id, observacao, data_vencimento, fornecedor_id, documento, origem,
              tenant_id, unit_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'pendente', 0, ?, ?, ?, 'conta_financeira', ?, ?, datetime('now'), datetime('now'))`,
+           VALUES (?, ?, ?, ?, 'pendente', 0, ?, ?, ?, ?, ?, 'conta_financeira', ?, ?, datetime('now'), datetime('now'))`,
           [conta.descricao, conta.tipo, valor, hoje, conta.plano_contas_id || null,
-            `Reaberta pelo estorno da baixa da conta #${conta.id} (pedido #${id})`, vencimento, scope.tenant_id, scope.unit_id]
+            `Reaberta pelo estorno da baixa da conta #${conta.id} (pedido #${id})`, vencimento, conta.fornecedor_id || null, conta.documento || null, scope.tenant_id, scope.unit_id]
         );
         novaConta = await tx.get('SELECT * FROM conta_financeira WHERE id = ?', [rNova.lastID]);
       }
@@ -423,7 +424,7 @@ async function executar(estornoId, actor, scope, payload = {}) {
   });
 }
 
-async function listar(scope, filtros = {}) {
+async function listarItens(scope, filtros = {}, pag = null, consulta = {}) {
   scope = exigirEscopo(scope);
   const params = [scope.tenant_id, scope.unit_id];
   let where = 'WHERE e.tenant_id = ? AND e.unit_id = ?';
@@ -438,6 +439,7 @@ async function listar(scope, filtros = {}) {
     where += ' AND e.conta_id = ?';
     params.push(Number(filtros.conta_id));
   }
+  Object.assign(consulta, { where, params });
   const linhas = await runQuery(
     `SELECT e.*, c.descricao AS conta_descricao, c.data_lancamento AS conta_data, c.status AS conta_status,
             c.data_baixa AS conta_data_baixa, c.tipo AS conta_tipo
@@ -445,8 +447,8 @@ async function listar(scope, filtros = {}) {
      JOIN conta_financeira c ON c.id = e.conta_id AND c.tenant_id = e.tenant_id AND c.unit_id = e.unit_id
      ${where}
      ORDER BY e.id DESC
-     LIMIT 200`,
-    params
+     ${clausulaLimite(pag)}`,
+    paramsLimite(params, pag)
   );
   // Pedidos em aberto: avisa se a execucao vai virar ajuste no mes atual.
   for (const linha of linhas) {
@@ -460,6 +462,13 @@ async function listar(scope, filtros = {}) {
     linha.modo_previsto = fechados.length ? MODO.AJUSTE : MODO.PENDENTE;
   }
   return linhas;
+}
+
+async function listar(scope, filtros = {}) {
+  const pag = lerPaginacao(filtros);
+  const consulta = {};
+  const itens = await listarItens(scope, filtros, pag, consulta);
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total FROM conta_baixa_estorno e JOIN conta_financeira c ON c.id = e.conta_id AND c.tenant_id = e.tenant_id AND c.unit_id = e.unit_id ${consulta.where}`, consulta.params, itens);
 }
 
 async function listarAutorizadores(scope, actor) {

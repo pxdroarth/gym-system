@@ -1,0 +1,748 @@
+%% DER fisico do PostgreSQL, gerado do catalogo do banco em 22/12/2026.
+%% Fonte da verdade: backend/database/postgres/*.sql
+erDiagram
+  access_credentials {
+    bigint id PK
+    bigint tenant_id FK
+    bigint unit_id FK
+    bigint aluno_id FK
+    text tipo
+    text identificador_hash
+    text provider
+    text external_credential_id
+    text status
+    text enrolled_at
+    text revoked_at
+    text metadata_json
+    text created_at
+    text updated_at
+    text deleted_at
+  }
+  access_devices {
+    bigint id PK
+    bigint tenant_id FK
+    bigint unit_id FK
+    text nome
+    text provider
+    text tipo
+    text external_device_id
+    text serial
+    text status
+    text last_seen_at
+    text metadata_json
+    text created_at
+    text updated_at
+    text deleted_at
+  }
+  access_events {
+    bigint id PK
+    bigint tenant_id FK
+    bigint unit_id FK
+    bigint device_id FK
+    bigint credential_id FK
+    text provider
+    text credential_type
+    text external_identifier_masked
+    text correlation_id
+    text raw_payload_ref
+    text received_at
+    text decision_status
+    text decision_reason
+    bigint acesso_id FK
+    text metadata_json
+  }
+  acesso {
+    bigint id PK
+    bigint aluno_id FK
+    text data_hora
+    text resultado
+    text motivo_bloqueio
+    bigint tenant_id
+    bigint unit_id
+    text data_operacao
+    bigint hora_operacao
+    text operador_id
+    text operador_nome
+  }
+  aluno {
+    bigint id PK
+    bigint matricula
+    text nome
+    text status
+    bigint dia_vencimento
+    bigint plano_id FK
+    text telefone
+    text data_nascimento
+    bigint tenant_id FK
+    bigint unit_id FK
+    text email
+    text cancelamento_efetivo_em
+    text trancado_inicio
+    text trancado_fim
+    text nome_busca
+  }
+  aluno_contato {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint aluno_id FK
+    bigint mensalidade_id
+    text canal
+    text observacao
+    text registrado_por
+    text registrado_por_nome
+    text registrado_por_papel
+    text registrado_em
+  }
+  aluno_solicitacao {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint aluno_id
+    text tipo
+    text status
+    text motivo
+    text dados_json
+    text resultado_json
+    text solicitado_por
+    text solicitado_por_nome
+    text solicitado_por_papel
+    text solicitado_em
+    text decidido_por
+    text decidido_por_nome
+    text decidido_por_papel
+    text decidido_em
+    text decisao_motivo
+    text created_at
+  }
+  ativo {
+    bigint id PK
+    text nome
+    text tipo
+    numeric_14_2 valor_aquisicao
+    text data_aquisicao
+    text status
+    text observacao
+    bigint tenant_id
+    bigint unit_id
+    text created_at
+    text updated_at
+  }
+  audit_log {
+    bigint id PK
+    text actor_id
+    text actor_name
+    text action
+    text module
+    text record_type
+    text record_id
+    text before_json
+    text after_json
+    text metadata_json
+    text created_at
+    bigint tenant_id
+    bigint unit_id
+  }
+  auth_refresh_token {
+    bigint id PK
+    bigint session_id FK
+    bigint usuario_id FK
+    text family_id
+    text token_hash
+    text status
+    text created_at
+    text expires_at
+    text used_at
+    text rotated_at
+    text revoked_at
+    bigint replaced_by_id FK
+    text ip
+    text user_agent
+  }
+  auth_session {
+    bigint id PK
+    bigint usuario_id FK
+    text token_hash
+    text status
+    text created_at
+    text expires_at
+    text revoked_at
+    text last_used_at
+    text ip
+    text user_agent
+  }
+  caixa_movimento {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint caixa_id FK
+    text tipo
+    bigint valor_centavos
+    text motivo
+    text registrado_por
+    text registrado_por_nome
+    text registrado_em
+  }
+  caixa_sessao {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    text operador_id
+    text operador_nome
+    text operador_papel
+    text status
+    bigint troco_inicial_centavos
+    text data_operacao
+    text aberto_em
+    text encerrado_em
+    text encerrado_por
+    text encerrado_por_nome
+    text encerramento_motivo
+    text observacao
+    text resultado_json
+    bigint tem_diferenca
+    bigint diferenca_total_centavos
+    text conferido_em
+    text conferido_por
+    text conferido_por_nome
+    text conferencia_explicacao
+    text recalculos_json
+  }
+  conta_anexo {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint conta_id FK
+    text nome
+    text arquivo
+    text mime
+    bigint tamanho
+    text enviado_por
+    text enviado_por_nome
+    text enviado_em
+    text removido_em
+  }
+  conta_baixa_estorno {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint conta_id FK
+    text status
+    text motivo
+    numeric_14_2 valor
+    text tipo_conta
+    text data_baixa
+    bigint data_baixa_estimada
+    text baixa_meio
+    text solicitado_por
+    text solicitado_por_nome
+    text solicitado_por_papel
+    text solicitado_em
+    text aprovado_por
+    text aprovado_por_nome
+    text aprovado_por_papel
+    text aprovado_em
+    text autorizacao_canal
+    text autorizacao_referencia
+    text autorizacao_registrada_por
+    text autorizacao_registrada_por_nome
+    text autorizacao_registrada_por_papel
+    text autorizacao_registrada_em
+    text executado_por
+    text executado_por_nome
+    text executado_por_papel
+    text executado_em
+    text data_operacao
+    bigint contas_distintas_exigidas
+    text encerrado_em
+    text encerrado_motivo
+    text modo
+    bigint ajuste_conta_id
+    bigint nova_conta_id
+    text ajuste_meio
+    text ajuste_meio_motivo
+    bigint valor_continua_devido
+  }
+  conta_financeira {
+    bigint id PK
+    text descricao
+    text tipo
+    numeric_14_2 valor
+    text data_lancamento
+    text status
+    bigint plano_contas_id FK
+    text observacao
+    bigint pago
+    text data_vencimento
+    text origem
+    bigint origem_id
+    bigint tenant_id
+    bigint unit_id
+    text created_at
+    text updated_at
+    text deleted_at
+    bigint reversao_controlada_id
+    text data_baixa
+    bigint data_baixa_estimada
+    text baixa_meio
+    text baixa_por
+    text baixa_por_nome
+    text baixa_em
+    bigint baixa_estorno_id
+    text baixa_estornada_em
+    bigint fornecedor_id
+    text documento
+    bigint serie_id
+    bigint parcela
+    bigint parcelas
+  }
+  conta_serie {
+    bigint id PK
+    bigint tenant_id FK
+    bigint unit_id FK
+    text modo
+    text descricao
+    text tipo
+    numeric_14_2 valor
+    bigint parcelas
+    bigint dia_vencimento
+    text inicio
+    text fim
+    bigint fornecedor_id FK
+    bigint plano_contas_id
+    text documento
+    text observacao
+    text status
+    text criado_por
+    text criado_por_nome
+    text criado_em
+    text encerrado_por_nome
+    text encerrado_em
+  }
+  correcao_meio {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    text tipo
+    bigint registro_id
+    text antes_json
+    text depois_json
+    text motivo
+    text evidencia
+    text caixas_recalculados_json
+    text registrado_por
+    text registrado_por_nome
+    text registrado_por_papel
+    text registrado_em
+  }
+  fechamento_mensal {
+    bigint id PK
+    bigint ano
+    bigint mes
+    text status
+    text inconsistencias_json
+    text fechado_em
+    text reaberto_em
+    bigint tenant_id
+    bigint unit_id
+    text created_at
+    text updated_at
+    text ressalva_json
+    text conferencia_json
+    text fechado_por
+    text fechado_por_nome
+  }
+  fornecedor {
+    bigint id PK
+    bigint tenant_id FK
+    text nome
+    text nome_busca
+    text documento
+    text telefone
+    text email
+    text observacao
+    bigint ativo
+    text criado_em
+    text atualizado_em
+  }
+  mensalidade {
+    bigint id PK
+    bigint aluno_id FK
+    bigint plano_id FK
+    text vencimento
+    numeric_14_2 valor_cobrado
+    numeric_14_2 desconto_aplicado
+    text status
+    text data_inicio
+    text data_fim
+    text observacoes
+    text updated_at
+    bigint tenant_id
+    bigint unit_id
+    text politica_emissao
+    text deleted_at
+    bigint reversao_controlada_id
+  }
+  orcamento {
+    bigint id PK
+    bigint ano
+    bigint mes
+    text tipo
+    numeric_14_2 valor_previsto
+    text descricao
+    bigint tenant_id
+    bigint unit_id
+    text created_at
+    text updated_at
+  }
+  pagamento {
+    bigint id PK
+    bigint mensalidade_id FK
+    text data_pagamento
+    numeric_14_2 valor_pago
+    numeric_14_2 valor_previsto
+    bigint tenant_id
+    bigint unit_id
+    text chave_idempotencia
+    text idempotencia_hash
+    text resposta_json
+    bigint lancamento_id
+    text estornado_em
+    bigint estornado_por
+    bigint reversao_controlada_id
+    text created_at
+    bigint created_by
+    text forma_pagamento
+    bigint caixa_id
+    bigint multa_centavos
+    bigint juros_centavos
+    bigint dias_atraso
+    bigint encargo_calculado_centavos
+    bigint encargo_dispensado
+    text encargo_dispensa_motivo
+    bigint encargo_lancamento_id
+  }
+  pagamento_devolucao {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint pagamento_id FK
+    bigint pagamento_estorno_id FK
+    text meio
+    bigint valor_centavos
+    text comprovante_referencia
+    text registrado_por
+    text registrado_por_nome
+    text registrado_em
+    bigint caixa_id
+  }
+  pagamento_estorno {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint pagamento_id FK
+    bigint mensalidade_id
+    bigint aluno_id
+    text status
+    text motivo
+    numeric_14_2 valor_estornado
+    text meio_original
+    text solicitado_por
+    text solicitado_por_nome
+    text solicitado_por_papel
+    text solicitado_em
+    text aprovado_por
+    text aprovado_por_nome
+    text aprovado_por_papel
+    text aprovado_em
+    text autorizacao_canal
+    text autorizacao_referencia
+    text autorizacao_registrada_por
+    text autorizacao_registrada_por_nome
+    text autorizacao_registrada_por_papel
+    text autorizacao_registrada_em
+    text executado_por
+    text executado_por_nome
+    text executado_por_papel
+    text executado_em
+    text data_operacao
+    bigint contas_distintas_exigidas
+    text status_mensalidade_depois
+    bigint reversao_controlada_id
+    bigint lancamento_inverso_id
+    bigint devolucao_meio_alternativo
+    text devolucao_motivo
+    text devolucao_comprovante
+    text devolucao_confirmada_em
+    text encerrado_em
+    text encerrado_motivo
+  }
+  plano {
+    bigint id PK
+    text nome
+    numeric_14_2 valor_base
+    text descricao
+    bigint compartilhado
+    numeric_14_2 valor
+    bigint duracao_em_dias
+    bigint quantidade_max_pessoas
+    bigint tenant_id FK
+    text tipo_cobranca
+    bigint exige_pagamento_ato
+    bigint gera_divida_automatica
+    bigint gera_cobertura_apos_pagamento
+    bigint permite_renovacao_avulsa
+    numeric desconto_percentual
+    text horario_acesso_json
+    bigint fidelidade_meses
+    numeric multa_fidelidade_percentual
+  }
+  plano_associado {
+    bigint id PK
+    bigint aluno_id
+    bigint responsavel_id
+    text status
+    bigint tenant_id
+    bigint unit_id
+    text created_at
+    text updated_at
+    text encerrado_em
+  }
+  plano_contas {
+    bigint id PK
+    text nome
+    text tipo
+    text descricao
+    bigint quantidade_sugerida
+    bigint dia_sugerido
+    bigint tenant_id
+    text created_at
+    text updated_at
+  }
+  politica_unidade {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    text chave
+    text valor_json
+    text updated_at
+    text updated_by
+    text updated_by_nome
+  }
+  produto {
+    bigint id PK
+    text nome
+    text descricao
+    numeric_14_2 preco
+    bigint estoque
+    text imagem
+    text criado_em
+    bigint tenant_id
+    bigint unit_id
+  }
+  reversao_controlada {
+    bigint id PK
+    text modulo
+    text registro_origem_id
+    text lancamento_inverso_id
+    text motivo
+    text actor_id
+    text actor_name
+    text created_at
+    text tipo
+    text metadata_json
+    bigint tenant_id
+    bigint unit_id
+  }
+  rotina_execucao {
+    bigint id PK
+    text rotina
+    text origem
+    text dia
+    text status
+    bigint tentativas
+    text iniciada_em
+    text terminada_em
+    bigint duracao_ms
+    text resumo
+    text detalhe_json
+    text executada_por_nome
+  }
+  tenant {
+    bigint id PK
+    text nome
+    text documento
+    text status
+    text created_at
+    text updated_at
+    text plano_comercial
+    text onboarding_status
+  }
+  unit {
+    bigint id PK
+    bigint tenant_id FK
+    text nome
+    text codigo
+    text status
+    bigint is_matriz
+    text created_at
+    text updated_at
+    text politica_retorno_mensal
+    bigint estorno_venda_contas_distintas
+    bigint estorno_pagamento_contas_distintas
+    bigint estorno_baixa_contas_distintas
+    bigint caixa_obrigatorio
+    bigint encargo_multa_ativa
+    numeric encargo_multa_percentual
+    bigint encargo_juros_ativo
+    numeric encargo_juros_mensal_percentual
+  }
+  usuario_interno {
+    bigint id PK
+    text nome
+    text email
+    text login
+    text papel
+    text status
+    text senha_hash
+    text ultimo_acesso_em
+    text created_at
+    text updated_at
+    text created_by
+    text updated_by
+  }
+  usuario_tenant {
+    bigint id PK
+    bigint usuario_id FK
+    bigint tenant_id FK
+    text papel_no_tenant
+    text status
+    text created_at
+    text origem
+    text updated_at
+  }
+  usuario_unit {
+    bigint id PK
+    bigint usuario_id FK
+    bigint unit_id FK
+    bigint is_default
+    text status
+    text created_at
+    text origem
+    text created_by
+    text updated_at
+    text updated_by
+  }
+  venda_estorno {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint venda_id FK
+    text status
+    text motivo
+    numeric_14_2 valor_estornado
+    bigint quantidade_vendida
+    text solicitado_por
+    text solicitado_por_nome
+    text solicitado_por_papel
+    text solicitado_em
+    text aprovado_por
+    text aprovado_por_nome
+    text aprovado_por_papel
+    text aprovado_em
+    text executado_por
+    text executado_por_nome
+    text executado_por_papel
+    text executado_em
+    text data_operacao
+    bigint quantidade_reposta
+    bigint reversao_controlada_id
+    bigint lancamento_inverso_id
+    text encerrado_em
+    text encerrado_motivo
+    text autorizacao_canal
+    text autorizacao_referencia
+    text autorizacao_registrada_por
+    text autorizacao_registrada_por_nome
+    text autorizacao_registrada_por_papel
+    text autorizacao_registrada_em
+    bigint contas_distintas_exigidas
+    bigint devolucao_meio_alternativo
+    text devolucao_motivo
+    text devolucao_comprovante
+    text devolucao_confirmada_em
+  }
+  venda_pagamento {
+    bigint id PK
+    bigint tenant_id
+    bigint unit_id
+    bigint venda_id FK
+    bigint venda_estorno_id FK
+    text tipo
+    text meio
+    bigint valor_centavos
+    text comprovante_referencia
+    text registrado_por
+    text registrado_por_nome
+    text registrado_em
+    bigint caixa_id
+  }
+  venda_produto {
+    bigint id PK
+    bigint produto_id FK
+    text produto_nome
+    bigint quantidade
+    numeric_14_2 preco_unitario
+    numeric_14_2 valor_total
+    text data_venda
+    bigint tenant_id
+    bigint unit_id
+    text deleted_at
+    bigint reversao_controlada_id
+    text chave_idempotencia
+    text idempotencia_payload
+    text data_operacao
+  }
+  aluno ||--o{ access_credentials : "aluno_id"
+  tenant ||--o{ access_credentials : "tenant_id"
+  unit ||--o{ access_credentials : "unit_id"
+  tenant ||--o{ access_devices : "tenant_id"
+  unit ||--o{ access_devices : "unit_id"
+  acesso |o--o{ access_events : "acesso_id"
+  access_credentials |o--o{ access_events : "credential_id"
+  access_devices |o--o{ access_events : "device_id"
+  tenant ||--o{ access_events : "tenant_id"
+  unit ||--o{ access_events : "unit_id"
+  aluno |o--o{ acesso : "aluno_id"
+  plano |o--o{ aluno : "plano_id"
+  tenant |o--o{ aluno : "tenant_id"
+  unit |o--o{ aluno : "unit_id"
+  aluno ||--o{ aluno_contato : "aluno_id"
+  auth_refresh_token |o--o{ auth_refresh_token : "replaced_by_id"
+  auth_session ||--o{ auth_refresh_token : "session_id"
+  usuario_interno ||--o{ auth_refresh_token : "usuario_id"
+  usuario_interno ||--o{ auth_session : "usuario_id"
+  caixa_sessao ||--o{ caixa_movimento : "caixa_id"
+  conta_financeira ||--o{ conta_anexo : "conta_id"
+  conta_financeira ||--o{ conta_baixa_estorno : "conta_id"
+  plano_contas |o--o{ conta_financeira : "plano_contas_id"
+  fornecedor |o--o{ conta_serie : "fornecedor_id"
+  tenant ||--o{ conta_serie : "tenant_id"
+  unit ||--o{ conta_serie : "unit_id"
+  tenant ||--o{ fornecedor : "tenant_id"
+  aluno |o--o{ mensalidade : "aluno_id"
+  plano |o--o{ mensalidade : "plano_id"
+  mensalidade |o--o{ pagamento : "mensalidade_id"
+  pagamento_estorno ||--o{ pagamento_devolucao : "pagamento_estorno_id"
+  pagamento ||--o{ pagamento_devolucao : "pagamento_id"
+  pagamento ||--o{ pagamento_estorno : "pagamento_id"
+  tenant |o--o{ plano : "tenant_id"
+  tenant ||--o{ unit : "tenant_id"
+  tenant ||--o{ usuario_tenant : "tenant_id"
+  usuario_interno ||--o{ usuario_tenant : "usuario_id"
+  unit ||--o{ usuario_unit : "unit_id"
+  usuario_interno ||--o{ usuario_unit : "usuario_id"
+  venda_produto ||--o{ venda_estorno : "venda_id"
+  venda_estorno |o--o{ venda_pagamento : "venda_estorno_id"
+  venda_produto ||--o{ venda_pagamento : "venda_id"
+  produto |o--o{ venda_produto : "produto_id"

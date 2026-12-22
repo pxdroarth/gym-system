@@ -43,9 +43,9 @@ export function contagemParaApi(contagem) {
   return { contagem: saida };
 }
 
-export function CamposContagem({ contagem, onChange, idPrefixo = "contagem" }) {
+export function CamposContagem({ contagem, onChange, idPrefixo = "contagem", className = "grid gap-3 sm:grid-cols-2" }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className={className}>
       {MEIOS_CAIXA.map((m) => (
         <Input key={m.value} id={`${idPrefixo}-${m.value}`} label={`${m.label} (${m.ajuda})`} inputMode="decimal" placeholder="0,00"
           value={contagem[m.value]} onChange={(e) => onChange({ ...contagem, [m.value]: e.target.value })} />

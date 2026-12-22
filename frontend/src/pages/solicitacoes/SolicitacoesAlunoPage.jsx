@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
+import ModalMotivo from "../../components/ui/ModalMotivo";
+import Pagination from "../../components/ui/Pagination";
 import PillButton from "../../components/ui/PillButton";
 import Table from "../../components/ui/Table";
 import useAuth from "../../hooks/useAuth";
@@ -35,37 +37,45 @@ function detalhe(s) {
   return `Vale em ${dataBR(c.efetivo_em)}${c.multa ? ` · multa ${moeda(c.multa.valor)}` : ""}`;
 }
 
+const POR_PAGINA = 20;
+
 export default function SolicitacoesAlunoPage() {
   const { user, currentUnit } = useAuth();
   const podeAprovar = userHasUiPermission(user, UI_PERMISSIONS.ALUNOS_CONTRATO_APROVAR);
   const [filtro, setFiltro] = useState("solicitada");
   const [lista, setLista] = useState([]);
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(null);
+  const [recusando, setRecusando] = useState(null);
 
   async function carregar() {
     setErro("");
     try {
-      setLista(await fetchSolicitacoesAluno(filtro ? { status: filtro } : {}));
+      const r = await fetchSolicitacoesAluno({ ...(filtro ? { status: filtro } : {}), pagina, limite: POR_PAGINA });
+      setLista(Array.isArray(r) ? r : r.data || []);
+      setTotal(Array.isArray(r) ? r.length : Number(r.total || 0));
     } catch (e) {
       setErro(getApiErrorMessage(e));
       setLista([]);
     }
   }
 
-  useEffect(() => { carregar(); }, [filtro, currentUnit?.id]);
+  useEffect(() => { carregar(); }, [filtro, pagina, currentUnit?.id]);
+  useEffect(() => { setPagina(1); }, [filtro, currentUnit?.id]);
 
-  async function decidir(s, aprovar) {
-    let motivo = null;
-    if (!aprovar) {
-      motivo = window.prompt("Motivo da recusa");
-      if (!motivo) return;
-    }
+  async function recusar(s, motivo) {
+    await recusarSolicitacaoAluno(s.id, motivo);
+    toast.success("Pedido recusado.");
+    await carregar();
+  }
+
+  async function aprovar(s) {
     setOcupado(s.id);
     try {
-      if (aprovar) await aprovarSolicitacaoAluno(s.id);
-      else await recusarSolicitacaoAluno(s.id, motivo);
-      toast.success(aprovar ? `${ROTULO_TIPO[s.tipo]} aprovado.` : "Pedido recusado.");
+      await aprovarSolicitacaoAluno(s.id);
+      toast.success(`${ROTULO_TIPO[s.tipo]} aprovado.`);
       await carregar();
     } catch (e) {
       toast.error(getApiErrorMessage(e));
@@ -112,8 +122,8 @@ export default function SolicitacoesAlunoPage() {
                   <td>
                     {podeAprovar && s.status === "solicitada" && (
                       <div className="flex gap-2">
-                        <Button size="sm" onClick={() => decidir(s, true)} disabled={ocupado === s.id}>Aprovar</Button>
-                        <Button size="sm" variant="ghost" onClick={() => decidir(s, false)} disabled={ocupado === s.id}>Recusar</Button>
+                        <Button size="sm" onClick={() => aprovar(s)} disabled={ocupado === s.id}>Aprovar</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setRecusando(s)} disabled={ocupado === s.id}>Recusar</Button>
                       </div>
                     )}
                   </td>
@@ -122,7 +132,18 @@ export default function SolicitacoesAlunoPage() {
             </tbody>
           </Table>
         )}
+        {total > POR_PAGINA && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+            <span>{total} pedidos neste filtro</span>
+            <Pagination page={pagina} totalPages={Math.ceil(total / POR_PAGINA)} onPageChange={setPagina} />
+          </div>
+        )}
       </div>
+      {recusando && (
+        <ModalMotivo titulo={`Recusar pedido #${recusando.id}`} descricao={`${ROTULO_TIPO[recusando.tipo]} de ${recusando.aluno_nome}. O motivo fica no pedido.`}
+          rotuloMotivo="Motivo da recusa" confirmar="Recusar pedido" perigo
+          onConfirmar={({ motivo }) => recusar(recusando, motivo)} onClose={() => setRecusando(null)} />
+      )}
     </Card>
   );
 }

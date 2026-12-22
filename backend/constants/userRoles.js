@@ -36,6 +36,14 @@ const PERMISSIONS = Object.freeze({
   RELATORIOS_REDE_INTEGRAL: 'relatorios:rede_integral',
   PAGAMENTOS_REGISTRAR: 'pagamentos:registrar',
   VENDAS_REGISTRAR: 'vendas:registrar',
+  // Leitura de vendas, produtos e planos (decisao do dono, 22/12/2026): todos
+  // os papeis, menos o operador de acesso.
+  VENDAS_VISUALIZAR: 'vendas:visualizar',
+  PRODUTOS_VISUALIZAR: 'produtos:visualizar',
+  PLANOS_VISUALIZAR: 'planos:visualizar',
+  // Relatorios de operacao (inadimplencia, ausentes, frequencia e vendas):
+  // gestor, financeiro, admin e dono. Os financeiros exigem financeiro:acessar.
+  RELATORIOS_VISUALIZAR: 'relatorios:visualizar',
   PRODUTOS_GERENCIAR: 'produtos:gerenciar',
   REVERSAO_EXECUTAR: 'reversao:executar',
   // Estorno de venda (L04, DN-3). Cada etapa tem permissao propria, ligada ao
@@ -87,12 +95,15 @@ const PERMISSIONS = Object.freeze({
   TENANT_CONSOLIDADO_VISUALIZAR: 'tenant:consolidado_visualizar',
   PLATFORM_ONBOARDING_EXECUTAR: 'platform:onboarding_executar',
   PLATFORM_TENANT_CONFIGURAR: 'platform:tenant_configurar',
+  // Rotinas e copias do banco: a copia tem dados de todas as Redes.
+  PLATFORM_ROTINAS: 'platform:rotinas',
 });
 
 const PLATFORM_ONLY_PERMISSIONS = [
   PERMISSIONS.LOGS_VISUALIZAR_TOTAL,
   PERMISSIONS.PLATFORM_ONBOARDING_EXECUTAR,
   PERMISSIONS.PLATFORM_TENANT_CONFIGURAR,
+  PERMISSIONS.PLATFORM_ROTINAS,
 ];
 
 const OWNER_ONLY_PERMISSIONS = [
@@ -106,43 +117,25 @@ const ACADEMIA_ADMIN_PERMISSIONS = Object.values(PERMISSIONS).filter(
   (permission) => !PLATFORM_ONLY_PERMISSIONS.includes(permission)
 );
 
-// O fluxo de estorno de venda nao vale para o suporte da plataforma, que
-// depende do sublote de controles master.
-const ESTORNO_VENDA_PERMISSIONS = [
-  PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,
-  PERMISSIONS.VENDAS_ESTORNO_APROVAR,
-  PERMISSIONS.VENDAS_ESTORNO_REGISTRAR_AUTORIZACAO,
-  PERMISSIONS.VENDAS_ESTORNO_EXECUTAR,
-  PERMISSIONS.PAGAMENTOS_ESTORNO_SOLICITAR,
-  PERMISSIONS.PAGAMENTOS_ESTORNO_APROVAR,
-  PERMISSIONS.PAGAMENTOS_ESTORNO_REGISTRAR_AUTORIZACAO,
-  PERMISSIONS.PAGAMENTOS_ESTORNO_EXECUTAR,
-  PERMISSIONS.PENDENCIAS_VER,
-  PERMISSIONS.ALUNOS_CONTATO_REGISTRAR,
-  PERMISSIONS.CONTAS_BAIXA_ESTORNO_SOLICITAR,
-  PERMISSIONS.CONTAS_BAIXA_ESTORNO_APROVAR,
-  PERMISSIONS.CONTAS_BAIXA_ESTORNO_REGISTRAR_AUTORIZACAO,
-  PERMISSIONS.CONTAS_BAIXA_ESTORNO_EXECUTAR,
-  PERMISSIONS.CAIXA_OPERAR,
-  PERMISSIONS.CAIXA_ENCERRAR_OUTROS,
-  PERMISSIONS.CAIXA_CONFERIR,
-  PERMISSIONS.MEIO_CORRIGIR,
+const LEITURA_COMERCIAL = [
+  PERMISSIONS.VENDAS_VISUALIZAR,
+  PERMISSIONS.PRODUTOS_VISUALIZAR,
+  PERMISSIONS.PLANOS_VISUALIZAR,
 ];
 
 const ROLE_PERMISSIONS = Object.freeze({
-  [USER_ROLES.PLATFORM_ADMIN]: Object.values(PERMISSIONS).filter(
-    (permission) => !OWNER_ONLY_PERMISSIONS.includes(permission)
-      && permission !== PERMISSIONS.FECHAMENTO_FECHAR
-      && permission !== PERMISSIONS.MENSALIDADES_DESCONTO
-      && permission !== PERMISSIONS.VENDAS_REGISTRAR
-      && permission !== PERMISSIONS.PRODUTOS_GERENCIAR
-      && !ESTORNO_VENDA_PERMISSIONS.includes(permission)
-  ),
+  // Conta master (decisao do dono, 16/12/2026): o admin da plataforma tem
+  // todas as permissoes, inclusive as operacionais da academia (caixa,
+  // vendas, estornos, fechamento). Cada acao continua na auditoria com o nome
+  // e o papel de quem fez.
+  [USER_ROLES.PLATFORM_ADMIN]: Object.values(PERMISSIONS),
   [USER_ROLES.OWNER]: ACADEMIA_ADMIN_PERMISSIONS,
   [USER_ROLES.ADMIN]: ACADEMIA_ADMIN_PERMISSIONS.filter(
     (permission) => !OWNER_ONLY_PERMISSIONS.includes(permission)
   ),
   [USER_ROLES.GESTOR]: [
+    ...LEITURA_COMERCIAL,
+    PERMISSIONS.RELATORIOS_VISUALIZAR,
     PERMISSIONS.VENDAS_REGISTRAR,
     PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,
     PERMISSIONS.VENDAS_ESTORNO_APROVAR,
@@ -162,6 +155,8 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.ALUNOS_ALTERAR_PLANO_COM_DEPENDENTES,
   ],
   [USER_ROLES.FINANCEIRO]: [
+    ...LEITURA_COMERCIAL,
+    PERMISSIONS.RELATORIOS_VISUALIZAR,
     PERMISSIONS.MENSALIDADES_DESCONTO,
     PERMISSIONS.FINANCEIRO_ACESSAR,
     PERMISSIONS.REVERSAO_EXECUTAR,
@@ -181,6 +176,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.MEIO_CORRIGIR,
   ],
   [USER_ROLES.RECEPCAO]: [
+    ...LEITURA_COMERCIAL,
     PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR,
     PERMISSIONS.VENDAS_REGISTRAR,
     PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,

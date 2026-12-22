@@ -605,7 +605,7 @@ Decisões do dono de 07 e 08/12/2026.
 - **Recebimento.** Antes de receber, a tela mostra mensalidade, multa, juros e total. Se o valor mudou entre a tela e o registro, o pagamento é recusado (`409 ENCARGOS_ALTERADOS`). A recepção pode dispensar multa e juros de um pagamento, com motivo obrigatório; a dispensa fica registrada com o valor que seria cobrado e na auditoria.
 - **Financeiro.** O encargo é uma receita separada, na categoria "Multas e juros" da Rede, pela data do pagamento. Entra no caixa do turno e na conferência por meio (componente `encargos_entrada`) pelo mesmo meio do pagamento, e nos indicadores (`encargos_recebidos`).
 - **Estorno.** O estorno do pagamento devolve também multa e juros: a devolução por meio soma o valor integral recebido, e a receita do encargo recebe contrapartida própria.
-- **Configurações.** A tela Configurações (dono e admin) reúne, em abas, as regras da unidade: Cobrança (multa e juros, política de retorno), Caixa (caixa obrigatório) e Estornos e aprovações (pessoas distintas em estorno de venda, de pagamento e de baixa). Cada regra mantém a rota e a permissão que já tinha; os controles antigos nas outras telas continuam. **Conta master (10/12/2026):** alteram as configurações o dono da rede e o admin da plataforma (`podeConfigurarUnidade`, no backend e na tela); o admin da academia vê em modo leitura. A auditoria registra quem alterou.
+- **Configurações.** A tela Configurações (dono e admin) reúne, em abas, as regras da unidade: Cobrança (multa e juros, política de retorno), Caixa (caixa obrigatório) e Estornos e aprovações (pessoas distintas em estorno de venda, de pagamento e de baixa). Cada regra mantém a rota e a permissão que já tinha; os controles antigos nas outras telas continuam. **Conta master (10/12/2026):** alteram as configurações o dono da rede e o admin da plataforma (`podeConfigurarUnidade`, no backend e na tela); o admin da academia vê em modo leitura. A auditoria registra quem alterou. Em 16/12/2026 a conta master passou a ter **todas** as permissões, inclusive as operacionais (caixa, vendas, estornos, fechamento, desconto sem limite), e entra nas listas de autorizadores.
 - **Validação:** `tests/scripts/smoke-fin-10-encargos-datas.js`, `tests/e2e/playwright/encargos.spec.js` e `/configuracoes` na `varredura.spec.js`.
 
 ### Políticas da unidade (primeiro lote)
@@ -630,6 +630,23 @@ Decisões do dono de 09/12/2026: políticas de negócio alteráveis pelo dono, n
   - **Trancamento.** Adia o fim do ciclo pago e o vencimento pelos dias trancados, sem taxa; durante o período a entrada é barrada. Exige o aluno sem mensalidade em atraso, o ciclo do início pago e início a partir de hoje. Políticas `trancamento.min_dias` (padrão 7) e `trancamento.max_dias_ano` (padrão 60, por ano civil, somando os trancamentos aprovados).
   - **Permissões.** `alunos:contrato_solicitar` (recepção, gestor) e `alunos:contrato_aprovar` (gestor); admin e dono têm as duas.
 - **Validação:** `tests/scripts/smoke-politicas-datas.js`, `tests/scripts/smoke-politicas-lote2-datas.js`, `tests/scripts/smoke-politicas-lote2b-datas.js`, `tests/e2e/playwright/politicas.spec.js` e `tests/e2e/playwright/contrato.spec.js`.
+
+### Bloco 1 — Operação completa (22/12/2026)
+
+**FIN-09 — Contas a pagar.**
+
+- **Fornecedor** da Rede, com nome único sem diferenciar acento e maiúscula, CNPJ ou CPF opcional, contato e situação. Inativo some da escolha e continua nas contas antigas.
+- **Parcelada:** 2 a 60 parcelas mensais. O centavo que sobra da divisão vai na primeira. Cada parcela é lançada no mês do vencimento; mês fechado recusa a criação inteira (`423`).
+- **Todo mês:** a rotina diária deixa as contas prontas até o fim do mês seguinte, pula mês fechado e não recria a que alguém apagou. Reajuste vale para as pendentes de hoje em diante. Encerrar remove as pendentes futuras e preserva vencidas e pagas.
+- **Vencidas** em quatro faixas: 1 a 7, 8 a 30, 31 a 60 e mais de 60 dias. O cartão, a lista filtrada e o relatório usam a mesma regra.
+- **Comprovante** em PDF, JPEG, PNG ou WebP até 5 MB, conferido pelo conteúdo, fora da pasta pública. Só abre com sessão e na unidade da conta. Removido sai da lista, e o arquivo fica.
+- **Aceite:** `smoke-fin-09-contas-pagar` 46/46 e `operacao-completa.spec.js`.
+
+**REL-01 — Relatórios.** Inadimplência, ausentes, frequência, vendas por produto, receita por plano, despesas por categoria, contas a pagar e caixas, com CSV para Excel e impressão. Gestor vê os quatro primeiros; financeiro, admin e dono veem todos. Os totais batem com o Dashboard Financeiro. Aceite: `smoke-relatorios` 29/29, também sobre o ano fictício.
+
+**OPS-01 — Rotinas e backup (ADR-006).** Todo dia depois das 3h, ou quando a API subir: contas recorrentes, cópia do banco e conferência dos dados. Uma execução por dia mesmo com duas APIs, até três tentativas, com histórico. A cópia só vale depois de restaurada e conferida. Retenção de 7 dias, 4 semanas e 12 meses. A segunda cópia sai cifrada (AES-256-GCM) para a pasta escolhida. Só a conta master vê a tela e recebe o aviso de falha, porque a cópia tem dados de todas as Redes. Aceite: `smoke-rotinas` 39/39.
+
+**ACE-01 — Entrada com operador e listas no servidor.** A entrada grava quem registrou, o dia e a hora no fuso da academia. Alunos, acessos, mensalidades e pagamentos têm busca, filtro e página no banco; sem `pagina`, a lista para em 200 itens e o cabeçalho `X-Lista-Limitada` avisa.
 
 ### FIN-11 e FIN-12 — Dia no fuso da academia e cobrança com vencimento em mês fechado
 

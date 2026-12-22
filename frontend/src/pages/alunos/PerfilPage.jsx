@@ -15,6 +15,8 @@ import { fetchMensalidadesPorAluno, emitirMensalidadePadrao, preverMensalidadePa
 import { fetchEncargosPagamento, fetchPagamentosAluno, registrarPagamento } from "../../services/pagamentoService";
 import { ConfirmarEncargosModal } from "../../components/pagamentos/EncargosPagamento";
 import { MEIOS_PAGAMENTO, PagamentosMensalidadeModal, usePermissoesEstornoPagamento } from "../../components/pagamentos/EstornoPagamento";
+import { numeroBR } from "../../utils/formato";
+import ModalMotivo from "../../components/ui/ModalMotivo";
 import { fetchPlanos } from "../../services/planoService";
 import { PendenciasAluno, mensagemAcessoPendencia } from "../../components/pendencias/Pendencias";
 import Badge from "../../components/ui/Badge";
@@ -203,9 +205,10 @@ export default function PerfilPage() {
     carregarAcessos();
   }, [id, paginaAcesso]);
 
+  const canVerPlanos = userHasUiPermission(user, UI_PERMISSIONS.PLANOS_VISUALIZAR);
   useEffect(() => {
-    fetchPlanos().then(setPlanos).catch(() => setPlanos([]));
-  }, []);
+    if (canVerPlanos) fetchPlanos().then(setPlanos).catch(() => setPlanos([]));
+  }, [canVerPlanos]);
 
   const planoAtual = useMemo(() => planos.find((plano) => plano.id === aluno?.plano_id), [planos, aluno]);
   const ultimoAcesso = acessos[0]?.data_hora ? accessDateTime(acessos[0].data_hora) : "Sem registros";
@@ -217,22 +220,16 @@ export default function PerfilPage() {
   const canEmitirMensalidadePadrao = userHasUiPermission(user, UI_PERMISSIONS.MENSALIDADES_EMITIR_PADRAO);
   const canConcederDesconto = userHasUiPermission(user, UI_PERMISSIONS.MENSALIDADES_DESCONTO);
 
-  async function concederDesconto(mensalidade) {
-    const valor = window.prompt("Valor do desconto excepcional");
-    if (!valor) return;
-    const motivo = window.prompt("Motivo do desconto excepcional");
-    if (!motivo?.trim()) return;
-    try {
-      await concederDescontoMensalidade(mensalidade.id, {
-        desconto: valor,
-        motivo,
-        valor_cobrado_esperado: mensalidade.valor_cobrado,
-      });
-      setToastMsg("Desconto registrado.");
-      await carregarMensalidades();
-    } catch (error) {
-      setToastMsg(getApiErrorMessage(error));
-    }
+  const [descontoDe, setDescontoDe] = useState(null);
+
+  async function concederDesconto(mensalidade, { valor, motivo }) {
+    await concederDescontoMensalidade(mensalidade.id, {
+      desconto: numeroBR(valor),
+      motivo,
+      valor_cobrado_esperado: mensalidade.valor_cobrado,
+    });
+    setToastMsg("Desconto registrado.");
+    await carregarMensalidades();
   }
 
   const canEditarAluno = userHasUiPermission(user, UI_PERMISSIONS.ALUNOS_EDITAR);
@@ -581,7 +578,7 @@ export default function PerfilPage() {
                     <td>{mensalidade.observacoes || "-"}</td>
                     <td>
                       {canConcederDesconto && ["em_aberto", "vencido"].includes(mensalidade.status) && (
-                        <Button size="sm" variant="ghost" onClick={() => concederDesconto(mensalidade)}>
+                        <Button size="sm" variant="ghost" onClick={() => setDescontoDe(mensalidade)}>
                           Conceder desconto
                         </Button>
                       )}
@@ -745,6 +742,11 @@ export default function PerfilPage() {
             />
           </div>
         </Card>
+      )}
+      {descontoDe && (
+        <ModalMotivo titulo="Desconto excepcional" rotuloValor="Valor do desconto (R$)" rotuloMotivo="Motivo do desconto"
+          descricao="O desconto vale só para esta mensalidade e fica registrado com o seu nome." confirmar="Conceder desconto"
+          onConfirmar={(dados) => concederDesconto(descontoDe, dados)} onClose={() => setDescontoDe(null)} />
       )}
     </div>
   );

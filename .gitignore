@@ -84,10 +84,14 @@ Desktop.ini
 # uploads/
 # backend/uploads/
 *.sqbpro
-backend/*.sqbprodocs/uml/sistema-academia-uml.zip
+backend/*.sqbpro
+docs/uml/sistema-academia-uml.zip
 backend/uploads/
 paletas-telas
 tests/e2e/playwright-report/
 tests/e2e/results/
 tests/e2e/screenshots/*.png
 tests/e2e/traces/*.zip
+# Comprovantes e copias do banco: dados pessoais e financeiros, nunca no Git
+backend/anexos/
+backups/

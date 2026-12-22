@@ -7,6 +7,10 @@
     "start": "node backend/server.js",
     "backend": "node backend/server.js",
     "db:seed:dev": "node backend/scripts/seedDev.js",
+    "db:backup": "node backend/scripts/backupManual.js",
+    "db:restore": "node backend/scripts/restaurarBackup.js",
+    "db:pg:migrar": "node backend/database/postgres/migrar.js",
+    "db:pg:copiar": "node backend/scripts/copiarParaPostgres.js",
     "frontend": "npm --prefix frontend run dev",
     "build:frontend": "npm --prefix frontend run build",
     "e2e": "powershell -ExecutionPolicy Bypass -File tests/scripts/e2e-playwright.ps1",
@@ -23,6 +27,7 @@
     "express": "^5.1.0",
     "multer": "^2.0.0",
     "mysql2": "^3.14.1",
+    "pg": "^8.23.1",
     "sqlite3": "^5.1.7"
   },
   "devDependencies": {

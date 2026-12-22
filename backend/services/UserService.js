@@ -241,7 +241,7 @@ async function listarUsuarios(operator, scope, query = {}) {
     `);
   } else {
     users = await db.all(`
-      SELECT DISTINCT u.id, u.nome, u.email, u.login, u.papel, u.status, u.ultimo_acesso_em, u.created_at, u.updated_at, u.created_by, u.updated_by
+      SELECT u.id, u.nome, u.email, u.login, u.papel, u.status, u.ultimo_acesso_em, u.created_at, u.updated_at, u.created_by, u.updated_by
       FROM usuario_interno u
       WHERE (
         EXISTS (SELECT 1 FROM usuario_tenant ut WHERE ut.usuario_id = u.id AND ut.tenant_id = ? AND ut.status = 'ativo')

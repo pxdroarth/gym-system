@@ -50,11 +50,17 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - (10/12/2026) Regras do 2º lote de políticas: horário de acesso por plano em faixas por dia da semana; aluno fora do horário do plano é barrado; multa de fidelidade em percentual das mensalidades que faltam; duração da fidelidade e percentual da multa em cada plano; trancamento adia o vencimento, sem taxa; aviso prévio de cancelamento de N dias antes do vencimento; cancelamento e trancamento: a recepção pede e o gestor aprova; com o pró-rata da 1ª matrícula desligado, cobra o mês cheio e o vencimento passa a ser o dia da matrícula.
 - (10/12/2026) Regras da parte B (cancelamento e trancamento): no cancelamento, o aluno entra até o fim do último ciclo cobrado; a multa de fidelidade vira cobrança no aluno, paga na recepção; trancamento de no mínimo 7 dias e no máximo 60 por ano; só pode trancar quem está em dia, sem atraso.
 - (10/12/2026) Quer uma conta master: o admin da plataforma altera tudo nas configurações (políticas, encargos, caixa e estornos) de qualquer unidade, com registro na auditoria.
+- (16/12/2026) A conta master ainda não deixava acessar muita coisa (estornos, caixa): o admin da plataforma passa a ter acesso a tudo. Configurações saem do menu lateral para uma engrenagem no topo, e o menu é agrupado em subabas.
+- (22/12/2026) Organizar um bloco grande de alterações e aplicar. Entram as quatro partes: listas rápidas, relatórios, contas a pagar completas e rotinas com backup. A troca para PostgreSQL também entra neste bloco.
+- (22/12/2026) A entrada do aluno grava o operador que registrou. O operador de acesso fica bloqueado em vendas, produtos e planos, na tela e na API.
+- (22/12/2026) Fazer blocos com as partes que faltam e um checklist do que não foi decidido: ver [blocos-e-checklist.md](blocos-e-checklist.md). Ordem dos blocos aprovada: piloto no ar, livro-razão, Matriz e Filial, assinatura do SaaS, recorrência, catraca e fechamento. O piloto vai ao ar antes de cobrar pelo SaaS.
+- (22/12/2026) A segunda cópia do backup, criptografada, fica no Google Drive ou OneDrive. Rotina que falhar avisa na tela, ao entrar com a conta master, e por WhatsApp.
+- (22/12/2026) Aprovou as sugestões dos itens 1.1 a 1.3 e 1.6 a 1.10 do checklist: contas a pagar e relatórios como foram feitos; o Financeiro cria conta e dá baixa; restauração automática só em banco de teste, produção só com ordem dele; juros por dia de atraso (1/30 do mês); teto de 2% de multa e 1% ao mês; o estorno devolve também multa e juros; metas de desempenho e aparelho mínimo como metas a medir.
 - A fidelidade pode existir ou não, conforme a academia. Exemplo do dono: numa academia que ele frequenta não há fidelidade; a recorrência é cobrada automaticamente e só funciona via cartão, informado na hora da assinatura.
 
 ## 1.1. Notas e perguntas do Claude (não são decisões)
 
-- **FIN-10, suposições do Claude a confirmar (08/12/2026).** Juros proporcionais por dia (1/30 do percentual mensal por dia de atraso); limites de 2% para a multa e 1% ao mês para os juros, que a unidade pode baixar e não subir; o estorno do pagamento devolve também multa e juros. As três perguntas ficaram sem resposta.
+- **FIN-10, suposições do Claude de 08/12/2026, confirmadas pelo dono em 22/12/2026.** Juros proporcionais por dia (1/30 do percentual mensal por dia de atraso); limites de 2% para a multa e 1% ao mês para os juros, que a unidade pode baixar e não subir; o estorno do pagamento devolve também multa e juros.
 - **Políticas da unidade, divisão do Claude (09/12/2026).** Entregues primeiro as políticas que só parametrizam regras que já existem, com padrão igual ao comportamento anterior. Ficam para um segundo lote, porque criam funções novas e pedem regras do dono: horário de acesso por plano, fidelidade e multa, trancamento, aviso prévio de cancelamento e pró-rata da 1ª matrícula (o que cobrar quando desligado). Campos obrigatórios cobrem telefone e e-mail; CPF e atestado não existem no cadastro.
 - **Relação com decisões anteriores.** O uso do SQLite no desenvolvimento e a migração depois do L05 estão no ADR-004. As APIs local e web estão no ADR-001. O ano de dados fictícios corresponde ao L07.1.
 - **Tríade.** A terceira ponta citada ("a outra") é a confidencialidade.
@@ -64,7 +70,7 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 
 ## 2. Proposta do Claude · ADR-007 · Rotinas agendadas e operação
 
-**Estado:** proposta do Claude, a validar pelo dono. Nada desta parte foi decidido.
+**Estado:** proposta do Claude. Aprovada pelo dono em 22/12/2026 só a regra 6 (restauração automática apenas em banco de teste). Rotinas de backup, consistência e contas recorrentes entregues no bloco 1; o restante segue como proposta.
 
 ### Onde cada coisa roda
 
@@ -96,7 +102,7 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 
 ## 3. Proposta do Claude · ADR-008 · Piso de qualidade e testes
 
-**Estado:** proposta do Claude, a validar pelo dono. Nada desta parte foi decidido. As metas e o piso de dispositivo são estimativas iniciais do Claude, para medir e ajustar; o único valor medido é a linha de base abaixo.
+**Estado:** metas e aparelho mínimo aprovados pelo dono em 22/12/2026 como metas a medir. As metas e o piso de dispositivo são estimativas iniciais do Claude, para medir e ajustar; o único valor medido é a linha de base abaixo.
 
 ### Linha de base medida (03/12/2026, `main` em `a995a01`)
 
@@ -202,5 +208,5 @@ Encontrados ao gerar o ano fictício (ver [l07-1-dados-ficticios.md](l07-1-dados
 1. **Imediato (pilha atual):** corrigir FIN-01 na conferência; corrigir FIN-03 (categoria da própria rede); criar o teste "as telas batem entre si", que roda a jornada do piloto e exige o mesmo número na conferência, nos indicadores, no painel da Rede e na soma dos caixas. **Integrado em 07/12/2026** (`62bf067`, PR #16), com o `smoke-fin-telas-batem`. A FIN-03 também cobria a receita de venda, que usava o id fixo 2 ("Água", de despesa, na base de desenvolvimento).
 2. **Na migração para o PostgreSQL (L13):** livro-razão de movimentos imutáveis em centavos inteiros, com data de caixa e data de competência; todos os relatórios derivados dele; estorno como movimento de saída, nunca como despesa. Resolve FIN-01, FIN-02, FIN-04, FIN-05 e FIN-06. Fazer antes da migração obrigaria a refazer o trabalho.
 3. **Com o plugin de pagamentos (L10 a L12):** FIN-07 (taxa, repasse e parcelamento do cartão).
-4. **Depois:** FIN-09 (contas a pagar completas) e FIN-08 (conciliação por extrato). FIN-10 **integrada em 10/12/2026** (`8b97374`, PR #19), com o `smoke-fin-10-encargos-datas` e a tela Configurações.
+4. **Depois:** FIN-08 (conciliação por extrato). FIN-09 (contas a pagar completas) **feita no bloco de 22/12/2026**, com o `smoke-fin-09-contas-pagar`. FIN-10 **integrada em 10/12/2026** (`8b97374`, PR #19), com o `smoke-fin-10-encargos-datas` e a tela Configurações.
 5. **Antes do piloto:** FIN-11 e FIN-12. **Integrado em 07/12/2026** (`4cbf9e6`, PR #18), com o `smoke-fin-11-12-datas`.

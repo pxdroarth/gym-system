@@ -1,3 +1,4 @@
+require('./config/env');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -76,9 +77,13 @@ app.use(cors({
   exposedHeaders: ['X-Correlation-Id', 'Idempotent-Replayed'],
 }));
 
-const db = require('./database');
+const { runGet, dialeto } = require('./dbHelper');
 
 async function start() {
+  if (dialeto === 'postgres') {
+    const faltam = await require('./database/postgres/migrar').pendentes();
+    if (faltam.length) throw new Error(`Banco desatualizado (${faltam.join(', ')}). Rode: npm run db:pg:migrar`);
+  }
   await ensureSchema();
 
   app.use(express.json());
@@ -107,6 +112,7 @@ async function start() {
   app.use('/caixa', require('./routes/caixa'));
   app.use('/correcoes-meio', require('./routes/correcoesMeio'));
   app.use('/acessos', require('./routes/acessos'));
+  app.use('/painel', require('./routes/painel'));
   app.use('/access-devices', accessDeviceRoutes.devicesRouter);
   app.use('/access-credentials', accessDeviceRoutes.credentialsRouter);
 
@@ -133,6 +139,7 @@ async function start() {
   app.use('/audit-logs', require('./routes/auditLogs'));
   app.use('/usuarios-internos', require('./routes/usuariosInternos'));
   app.use('/relatorios', require('./routes/relatorios'));
+  app.use('/rotinas', require('./routes/rotinas'));
 
   app.get('/health', (_req, res) => {
     res.json({
@@ -144,11 +151,10 @@ async function start() {
     });
   });
 
-  app.get('/test-db', (req, res) => {
-    db.get('SELECT datetime("now") AS agora', [], (err, row) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ db_time: row.agora });
-    });
+  app.get('/test-db', (_req, res, next) => {
+    runGet("SELECT datetime('now') AS agora")
+      .then((row) => res.json({ db_time: row.agora, banco: dialeto }))
+      .catch(next);
   });
 
   app.use((req, res) => {
@@ -166,6 +172,7 @@ async function start() {
     console.log(`API rodando em http://localhost:${port}`);
     console.log(`Dashboard: http://localhost:${port}/dashboard/financeiro/kpis`);
     console.log(`Sync:      http://localhost:${port}/dashboard/financeiro/sincronizar`);
+    require('./services/RotinaService').agendar();
   });
 }
 

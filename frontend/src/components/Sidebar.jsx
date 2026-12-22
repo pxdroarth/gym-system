@@ -2,38 +2,51 @@ import { useEffect, useRef, useState } from "react";
 import gymLogo from "../assets/previa/gym.png";
 import { NavLink, useLocation } from "react-router-dom";
 import {
+  DatabaseBackup,
   House,
-  Radio,
   FileText,
   ChevronsLeft,
   ChevronsRight,
-  Building2,
-  CalendarDays,
   ChevronDown,
   ChevronRight,
   CircleDollarSign,
   Wallet,
   FileClock,
-  Link2,
   Package,
   Settings2,
   SlidersHorizontal,
   ShoppingCart,
   UserCog,
   Users,
-  X, UserMinus } from "lucide-react";
+  X } from "lucide-react";
 import useAuth from "../hooks/useAuth";
 import { UI_PERMISSIONS, userHasUiPermission } from "../utils/permissions";
 
+// Menu lateral agrupado (16/12/2026): o dia a dia fica no primeiro nivel
+// (Vendas, Caixa); o resto em grupos. Configuracoes, usuarios, historico e
+// onboarding ficam na engrenagem do topo (configMenu).
 export const menu = [
   { to: "/dashboard", label: "Dashboard", icon: House, permission: UI_PERMISSIONS.NAV_DASHBOARD },
-  { to: "/alunos", label: "Alunos", icon: Users, permission: UI_PERMISSIONS.NAV_ALUNOS },
-  { to: "/solicitacoes-aluno", label: "Cancelamentos", icon: UserMinus, permission: UI_PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR },
-  { to: "/produtos", label: "Produtos", icon: Package, permission: UI_PERMISSIONS.NAV_PRODUTOS },
+  {
+    label: "Alunos",
+    icon: Users,
+    submenu: [
+      { to: "/alunos", label: "Alunos", permission: UI_PERMISSIONS.NAV_ALUNOS },
+      { to: "/solicitacoes-aluno", label: "Cancelamentos", permission: UI_PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR },
+      { to: "/acessos", label: "Acessos", permission: UI_PERMISSIONS.NAV_DASHBOARD },
+    ],
+  },
   { to: "/vendas-produtos", label: "Vendas", icon: ShoppingCart, permission: UI_PERMISSIONS.NAV_VENDAS },
   { to: "/caixa", label: "Caixa", icon: Wallet, permission: UI_PERMISSIONS.CAIXA_OPERAR },
-  { to: "/planos", label: "Planos", icon: CalendarDays, permission: UI_PERMISSIONS.NAV_PLANOS },
-  { to: "/planos/associacoes", label: "Associações", icon: Link2, permission: UI_PERMISSIONS.NAV_ASSOCIACOES },
+  {
+    label: "Cadastros",
+    icon: Package,
+    submenu: [
+      { to: "/produtos", label: "Produtos", permission: UI_PERMISSIONS.NAV_PRODUTOS },
+      { to: "/planos", label: "Planos", permission: UI_PERMISSIONS.NAV_PLANOS },
+      { to: "/planos/associacoes", label: "Associações", permission: UI_PERMISSIONS.NAV_ASSOCIACOES },
+    ],
+  },
   {
     label: "Financeiro",
     icon: CircleDollarSign,
@@ -49,26 +62,49 @@ export const menu = [
       { to: "/financeiro/fechamento", label: "Fechamento mensal" },
     ],
   },
-  { to: "/acessos", label: "Acessos", icon: Radio, permission: UI_PERMISSIONS.NAV_DASHBOARD },
-  { to: "/relatorios", label: "Relatórios", icon: FileText, permission: UI_PERMISSIONS.NAV_DASHBOARD },
-  { to: "/tenant/overview", label: "Consolidado", icon: Building2, permission: UI_PERMISSIONS.NAV_TENANT_OVERVIEW },
+  {
+    label: "Relatórios",
+    icon: FileText,
+    submenu: [
+      { to: "/relatorios", label: "Relatórios", permission: UI_PERMISSIONS.NAV_DASHBOARD },
+      { to: "/tenant/overview", label: "Consolidado da rede", permission: UI_PERMISSIONS.NAV_TENANT_OVERVIEW },
+    ],
+  },
+];
+
+// Engrenagem do topo: administracao do sistema.
+export const configMenu = [
+  { to: "/configuracoes", label: "Configurações", icon: SlidersHorizontal, permission: UI_PERMISSIONS.NAV_CONFIGURACOES },
   { to: "/usuarios-internos", label: "Usuários", icon: UserCog, permission: UI_PERMISSIONS.USUARIOS_VISUALIZAR },
   { to: "/historico-atividades", label: "Histórico", icon: FileClock, permission: UI_PERMISSIONS.NAV_HISTORICO_ATIVIDADES },
-  { to: "/configuracoes", label: "Configurações", icon: SlidersHorizontal, permission: UI_PERMISSIONS.NAV_CONFIGURACOES },
   { to: "/platform/onboarding", label: "Onboarding", icon: Settings2, permission: UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING },
+  { to: "/rotinas", label: "Rotinas e backup", icon: DatabaseBackup, permission: UI_PERMISSIONS.PLATFORM_ROTINAS },
 ];
+
+// Itens que o usuario ve: no grupo, cada subitem tem a propria permissao (ou
+// herda a do grupo); grupo sem subitem visivel some.
+export function menuVisivel(user) {
+  return menu.flatMap((item) => {
+    if (!item.submenu) return userHasUiPermission(user, item.permission) ? [item] : [];
+    if (item.permission && !userHasUiPermission(user, item.permission)) return [];
+    const submenu = item.submenu.filter((sub) => !sub.permission || userHasUiPermission(user, sub.permission));
+    return submenu.length ? [{ ...item, submenu }] : [];
+  });
+}
+
+const grupoAtivo = (item, pathname) => item.submenu.some((sub) => pathname === sub.to || pathname.startsWith(`${sub.to}/`));
 
 // compacto: abaixo de 1024 px o menu vira gaveta (mesmos links, submenu abre dentro).
 export default function Sidebar({ aberta = true, compacto = false, gavetaAberta = false, onFechar, onAlternar }) {
   const [hovering, setHovering] = useState(false);
   const location = useLocation();
-  const [open, setOpen] = useState(() => (
-    location.pathname.startsWith("/financeiro") ? { Financeiro: true } : {}
+  const [open, setOpen] = useState(() => Object.fromEntries(
+    menu.filter((item) => item.submenu && grupoAtivo(item, location.pathname)).map((item) => [item.label, true])
   ));
   const asideRef = useRef(null);
   const { user } = useAuth();
   const expanded = compacto || hovering || aberta;
-  const visibleMenu = menu.filter((item) => userHasUiPermission(user, item.permission));
+  const visibleMenu = menuVisivel(user);
 
   // Ao abrir a gaveta, o foco vai para o primeiro link.
   useEffect(() => {
@@ -119,7 +155,7 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
               <div key={item.label}>
                 <button
                   type="button"
-                  className={`app-sidebar__submenu-trigger ${location.pathname.startsWith("/financeiro") ? "active" : ""}`}
+                  className={`app-sidebar__submenu-trigger ${grupoAtivo(item, location.pathname) ? "active" : ""}`}
                   onClick={() => expanded && handleToggle(item.label)}
                   aria-expanded={Boolean(open[item.label])}
                   aria-controls={`submenu-${item.label}`}
@@ -143,6 +179,7 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
                       <NavLink
                         key={sub.to}
                         to={sub.to}
+                        end
                         className={({ isActive }) => `app-sidebar__subitem ${isActive ? "active" : ""}`}
                       >
                         {sub.label}

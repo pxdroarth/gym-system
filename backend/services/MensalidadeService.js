@@ -1,4 +1,5 @@
 const { runGet, runExecute, runQuery, runTransaction } = require('../dbHelper');
+const { lerPaginacao, clausulaLimite, paramsLimite, paginado } = require('../utils/paginacao');
 const AppError = require('../errors/AppError');
 const { MENSALIDADE_STATUS, MENSALIDADE_STATUS_VALUES } = require('../constants/domainStates');
 const AuditService = require('./AuditService');
@@ -189,7 +190,7 @@ async function criarMensalidade(payload = {}, scope = null, client = null) {
     `SELECT id FROM mensalidade
      WHERE aluno_id = ?
        ${scope?.tenant_id && scope?.unit_id ? 'AND tenant_id = ? AND unit_id = ?' : ''}
-       AND strftime('%Y-%m', vencimento) = strftime('%Y-%m', ?)
+       AND SUBSTR(vencimento, 1, 7) = SUBSTR(?, 1, 7)
        AND status != ?`,
     scope?.tenant_id && scope?.unit_id
       ? [aluno_id, scope.tenant_id, scope.unit_id, venc, MENSALIDADE_STATUS.CANCELADO]
@@ -382,43 +383,30 @@ function conferirPrevia(atual, previa) {
   }
 }
 
+// Com `pagina`, devolve { data, total, pagina, limite }; sem ela, as 200 de
+// vencimento mais recente (22/12/2026).
 async function listarMensalidades(filtros = {}, scope = null) {
-  let sql = `
-    SELECT m.*, a.nome AS aluno_nome, p.nome AS plano_nome
+  const origem = `
     FROM mensalidade m
     LEFT JOIN aluno a ON a.id = m.aluno_id
-    LEFT JOIN plano p ON p.id = m.plano_id
-    WHERE m.deleted_at IS NULL`;
+    LEFT JOIN plano p ON p.id = m.plano_id`;
+  const partes = ['m.deleted_at IS NULL'];
   const params = [];
-
-  if (scope?.tenant_id && scope?.unit_id) {
-    sql += ' AND m.tenant_id = ? AND m.unit_id = ?';
-    params.push(scope.tenant_id, scope.unit_id);
-  }
-
-  if (filtros.aluno_id) {
-    sql += ' AND m.aluno_id = ?';
-    params.push(filtros.aluno_id);
-  }
-  if (filtros.plano_id) {
-    sql += ' AND m.plano_id = ?';
-    params.push(filtros.plano_id);
-  }
-  if (filtros.status) {
-    sql += ' AND m.status = ?';
-    params.push(filtros.status);
-  }
-  if (filtros.vencimento_de) {
-    sql += ' AND m.vencimento >= ?';
-    params.push(filtros.vencimento_de);
-  }
-  if (filtros.vencimento_ate) {
-    sql += ' AND m.vencimento <= ?';
-    params.push(filtros.vencimento_ate);
-  }
-
-  sql += ' ORDER BY DATE(m.vencimento) DESC, m.id DESC';
-  return runQuery(sql, params);
+  const se = (condicao, sql, ...valores) => { if (condicao) { partes.push(sql); params.push(...valores); } };
+  se(scope?.tenant_id && scope?.unit_id, 'm.tenant_id = ? AND m.unit_id = ?', scope?.tenant_id, scope?.unit_id);
+  se(filtros.aluno_id, 'm.aluno_id = ?', filtros.aluno_id);
+  se(filtros.plano_id, 'm.plano_id = ?', filtros.plano_id);
+  se(filtros.status, 'm.status = ?', filtros.status);
+  se(filtros.vencimento_de, 'm.vencimento >= ?', filtros.vencimento_de);
+  se(filtros.vencimento_ate, 'm.vencimento <= ?', filtros.vencimento_ate);
+  const where = `WHERE ${partes.join(' AND ')}`;
+  const pag = lerPaginacao(filtros);
+  const itens = await runQuery(
+    `SELECT m.*, a.nome AS aluno_nome, p.nome AS plano_nome ${origem} ${where}
+     ORDER BY DATE(m.vencimento) DESC, m.id DESC ${clausulaLimite(pag)}`,
+    paramsLimite(params, pag)
+  );
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total ${origem} ${where}`, params, itens);
 }
 
 async function listarMensalidadesPorAluno(alunoId, filtros = {}, scope = null) {
@@ -445,9 +433,7 @@ async function listarMensalidadesPorAluno(alunoId, filtros = {}, scope = null) {
   const mensalidades = await runQuery(
     `SELECT m.*, p.nome AS plano_nome,
             (SELECT COALESCE(SUM(pg.valor_pago), 0) FROM pagamento pg
-              WHERE pg.mensalidade_id = m.id AND pg.estornado_em IS NULL) AS total_pago,
-            MAX(COALESCE(m.valor_cobrado, 0) - (SELECT COALESCE(SUM(pg.valor_pago), 0) FROM pagamento pg
-              WHERE pg.mensalidade_id = m.id AND pg.estornado_em IS NULL), 0) AS saldo_em_aberto
+              WHERE pg.mensalidade_id = m.id AND pg.estornado_em IS NULL) AS total_pago
      FROM mensalidade m
      LEFT JOIN plano p ON p.id = m.plano_id
      ${where}
@@ -456,29 +442,37 @@ async function listarMensalidadesPorAluno(alunoId, filtros = {}, scope = null) {
     [...params, limite, offset]
   );
 
+  const emCentavos = (valor) => Math.round(Number(valor || 0) * 100);
   return {
-    mensalidades,
+    mensalidades: mensalidades.map((m) => ({
+      ...m,
+      total_pago: deCentavos(emCentavos(m.total_pago)),
+      saldo_em_aberto: deCentavos(Math.max(0, emCentavos(m.valor_cobrado) - emCentavos(m.total_pago))),
+    })),
     total: totalRow?.total || 0,
     pagina,
     limite,
   };
 }
 
-async function listarAlunosComMensalidades(scope = null) {
-  const alunos = scope?.tenant_id && scope?.unit_id
-    ? await runQuery('SELECT * FROM aluno WHERE tenant_id = ? AND unit_id = ? ORDER BY nome ASC', [scope.tenant_id, scope.unit_id])
-    : await runQuery('SELECT * FROM aluno ORDER BY nome ASC');
-  for (const aluno of alunos) {
-    const params = [aluno.id];
-    let sql = 'SELECT * FROM mensalidade WHERE aluno_id = ? AND deleted_at IS NULL';
-    if (scope?.tenant_id && scope?.unit_id) {
-      sql += ' AND tenant_id = ? AND unit_id = ?';
-      params.push(scope.tenant_id, scope.unit_id);
-    }
-    sql += ' ORDER BY DATE(vencimento) DESC, id DESC';
-    aluno.mensalidades = await runQuery(sql, params);
+async function listarAlunosComMensalidades(scope = null, filtros = {}) {
+  const pag = lerPaginacao(filtros);
+  const escopo = scope?.tenant_id && scope?.unit_id;
+  const where = escopo ? 'WHERE tenant_id = ? AND unit_id = ?' : '';
+  const params = escopo ? [scope.tenant_id, scope.unit_id] : [];
+  const alunos = await runQuery(`SELECT * FROM aluno ${where} ORDER BY nome ASC, id ASC ${clausulaLimite(pag)}`, paramsLimite(params, pag));
+  // Uma consulta para todas as mensalidades da pagina (antes, uma por aluno).
+  const porAluno = new Map(alunos.map((aluno) => [aluno.id, (aluno.mensalidades = [])]));
+  if (alunos.length) {
+    const mensalidades = await runQuery(
+      `SELECT * FROM mensalidade WHERE aluno_id IN (${alunos.map(() => '?').join(', ')}) AND deleted_at IS NULL
+         ${escopo ? 'AND tenant_id = ? AND unit_id = ?' : ''}
+       ORDER BY DATE(vencimento) DESC, id DESC`,
+      [...alunos.map((aluno) => aluno.id), ...params]
+    );
+    for (const m of mensalidades) porAluno.get(m.aluno_id)?.push(m);
   }
-  return alunos;
+  return paginado(runQuery, pag, `SELECT COUNT(*) AS total FROM aluno ${where}`, params, alunos);
 }
 
 async function atualizarMensalidade(id, payload = {}, scope = null, actor = null) {

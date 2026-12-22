@@ -8,7 +8,7 @@ Este repositório está em fase de portfólio e evolução técnica. Os dados at
 
 - Backend: Node.js + Express.
 - Frontend: React + Vite.
-- Banco atual: SQLite local.
+- Banco: SQLite local por padrão; PostgreSQL (Supabase) quando `DATABASE_URL` existe. Ver [guia da troca](docs/governance/migracao-postgresql.md).
 - Autenticação: token opaco validado server-side, não JWT.
 - Refresh token: backend com cookie HttpOnly no Bloco 3A e consumo frontend com `withCredentials` no Bloco 3B.
 - Access token no frontend: mantido somente em memoria desde o Bloco 4; reload depende do refresh cookie HttpOnly.
@@ -133,7 +133,7 @@ Resposta esperada:
 }
 ```
 
-Esse endpoint consulta o SQLite local e confirma que a API conseguiu acessar o banco.
+Esse endpoint consulta o banco em uso, confirma o acesso e diz qual é (`sqlite` ou `postgres`).
 
 ## Portas
 
@@ -148,7 +148,7 @@ Esse endpoint consulta o SQLite local e confirma que a API conseguiu acessar o b
 - O backend executa `ensureSchema` na inicialização.
 - O bootstrap cria/ajusta dados mínimos para ambiente local quando necessário.
 - Dados presentes no projeto devem ser tratados como fictícios/teste.
-- PostgreSQL é objetivo futuro para deploy web/SaaS, não o banco atual.
+- PostgreSQL já é aceito com `DATABASE_URL` e será o banco do deploy web/SaaS.
 
 ## Variáveis de ambiente
 
@@ -219,7 +219,7 @@ Não existe `backend/package.json`; o backend usa o `package.json` da raiz.
 - Revisar auditoria B1/B2/B3 e escopo por Rede/Unidade.
 - Documentar smoke tests manuais repetíveis.
 - Fazer schema-freeze antes das migrations.
-- Planejar migração SQLite -> PostgreSQL.
+- Medir o PostgreSQL no Supabase e fazer a troca com os dados do piloto.
 - Tratar Electron apenas como etapa opcional posterior.
 
 ## Troubleshooting

@@ -106,16 +106,18 @@ Não deve acessar financeiro. Não deve registrar pagamento por padrão. Não de
 | Usuários internos | Total | Escopo Rede | Escopo das suas Unidades | Não permitido | Não permitido | Não permitido | Alterar papel/status/unidades é ação crítica. Regras na seção 7.1 (GS-03). |
 | Alunos | Total | Escopo Rede | Escopo Rede/Unidade | Escopo Unidade | Operação limitada | Leitura limitada | Recepção pode cadastrar/consultar conforme fluxo operacional. |
 | Perfil do aluno | Total | Escopo Rede | Escopo Rede/Unidade | Escopo Unidade | Operação limitada | Leitura limitada | Operador deve ver apenas o necessário para acesso. |
-| Planos | Leitura | Gestão do catálogo compartilhado | Leitura | Leitura | Leitura | Não permitido | Catálogo exclusivo por unidade depende de L08. |
+| Planos | Leitura | Gestão do catálogo compartilhado | Leitura | Leitura | Leitura | Não permitido | Leitura com `planos:visualizar` (22/12/2026): `403` para o operador de acesso na tela e na API. Catálogo exclusivo por unidade depende de L08. |
 | Associações/vínculos | Total | Escopo Rede | Escopo Rede/Unidade | Escopo Unidade | Operação limitada | Não permitido | Impacta acesso e mensalidade. |
 | Mensalidades | Total | Escopo Rede | Escopo Rede/Unidade | Escopo Unidade | Operação limitada | Leitura limitada | Cancelamento é ação crítica. Pendências por estorno e "Contatar aluno" (L04 sublote B): recepção, gestor, financeiro, admin e dono veem e registram contato; operador de acesso não. |
 | Pagamentos | Escopo vinculado | Receber com o meio; solicitar, aprovar, registrar autorização externa e executar estorno na unidade; configurar três contas distintas | Receber com o meio; solicitar, aprovar, registrar autorização externa e executar estorno na unidade | Receber com o meio; solicitar estorno na unidade | Receber com o meio; solicitar estorno e registrar autorização externa na unidade | Não permitido | Estorno de pagamento do aluno (L04, sublote A): o financeiro solicita, registra autorização externa e executa; só dono e admin aprovam. Rota direta `POST /pagamentos/:id/estornar` bloqueada. |
-| Produtos | Leitura no escopo | Gestão na unidade | Gestão na unidade | Gestão na unidade | Leitura no escopo | Leitura no escopo pela API | Escritas com `produtos:gerenciar`. |
-| Vendas | Leitura no escopo | Registrar; solicitar, aprovar, registrar autorização externa e executar estorno na unidade; configurar três contas distintas | Registrar; solicitar, aprovar, registrar autorização externa e executar estorno na unidade | Registrar; solicitar e aprovar estorno na unidade | Registrar; solicitar, registrar autorização externa e executar estorno na unidade | Leitura no escopo pela API | Registro com `vendas:registrar`. Estorno conforme seção 8: o financeiro solicita, registra autorização externa e executa. Reversão direta bloqueada. |
+| Produtos | Leitura no escopo | Gestão na unidade | Gestão na unidade | Gestão na unidade | Leitura no escopo | Não permitido | Leitura com `produtos:visualizar` e escritas com `produtos:gerenciar`. |
+| Vendas | Leitura no escopo | Registrar; solicitar, aprovar, registrar autorização externa e executar estorno na unidade; configurar três contas distintas | Registrar; solicitar, aprovar, registrar autorização externa e executar estorno na unidade | Registrar; solicitar e aprovar estorno na unidade | Registrar; solicitar, registrar autorização externa e executar estorno na unidade | Não permitido | Leitura com `vendas:visualizar`. Registro com `vendas:registrar`. Estorno conforme seção 8: o financeiro solicita, registra autorização externa e executa. Reversão direta bloqueada. |
 | Financeiro | Acesso no escopo vinculado | Acesso no escopo | Acesso no escopo | Não permitido | Não permitido | Não permitido | `financeiro:acessar` inclui o perfil `financeiro`. Estorno de baixa de conta (L04 sublote C): financeiro, admin e dono solicitam, registram autorização externa e executam; só admin e dono aprovam; o dono configura três contas distintas. |
 | Plano de contas | Leitura | Gestão de Rede | Leitura | Não permitido | Não permitido | Não permitido | Financeiro também consulta. A escrita exige `plano_contas:gerenciar_rede`, hoje exclusiva do dono. |
-| Contas financeiras | Acesso no escopo vinculado | Unidade autorizada | Unidade autorizada | Não permitido | Não permitido | Não permitido | A API também permite ao financeiro criar e marcar como paga na unidade autorizada. Decisões em aberto na seção 6.1. |
+| Contas financeiras | Acesso no escopo vinculado | Unidade autorizada | Unidade autorizada | Não permitido | Não permitido | Não permitido | A API também permite ao financeiro criar e marcar como paga na unidade autorizada. Confirmado pelo dono em 22/12/2026 (seção 6.1). |
 | Fechamento mensal | Análise no escopo vinculado | Analisar, fechar e reabrir | Analisar e fechar | Não permitido | Não permitido | Não permitido | Financeiro analisa. Reabertura exige motivo e auditoria. |
+| Relatórios de operação | Total | Escopo Rede | Escopo Unidade | Escopo Unidade | Não permitido | Não permitido | `relatorios:visualizar`: inadimplência, ausentes, frequência e vendas. O financeiro também vê. Os financeiros exigem `financeiro:acessar`. |
+| Rotinas e backup | Total | Não permitido | Não permitido | Não permitido | Não permitido | Não permitido | `platform:rotinas`. A cópia tem dados de todas as Redes. |
 | Acessos | Total | Escopo Rede | Escopo Rede/Unidade | Escopo Unidade | Operação limitada | Operação limitada | Operação deve respeitar regra de mensalidade/status. |
 | Liberação manual de acesso | Total | Escopo Rede | Escopo Rede/Unidade | Pendente | Pendente | Operação limitada | Deve gerar Auditoria. |
 | Histórico de Atividades | Total | Leitura / Escopo Rede | Leitura / Escopo Rede/Unidade | Não permitido | Não permitido | Não permitido | Módulo visual somente leitura. |
@@ -145,8 +147,8 @@ Não deve acessar financeiro. Não deve registrar pagamento por padrão. Não de
 | reverter venda | Fluxo da DN-3 pendente | Rede/Unidade | Sim | Execução direta bloqueada. |
 | criar, editar e excluir produto e ajustar estoque | owner, admin, gestor | Rede/Unidade | Regra de governança | `produtos:gerenciar`. As rotas atuais de gestão de produto não gravam evento próprio de auditoria. A baixa pela venda é auditada no registro da venda. |
 | acessar financeiro | platform_admin, owner, admin, financeiro | Escopo vinculado | Conforme ação | `financeiro:acessar`. Política de suporte master pendente. |
-| criar conta financeira | owner, admin na matriz | Rede/Unidade | Sim | A API também permite ao financeiro. Decisão pendente na seção 6.1. |
-| marcar conta financeira como paga | owner, admin na matriz | Rede/Unidade | Sim | A API também permite ao financeiro. Decisão pendente na seção 6.1. |
+| criar conta financeira | owner, admin, financeiro | Rede/Unidade | Sim | Seção 6.1. |
+| marcar conta financeira como paga | owner, admin, financeiro | Rede/Unidade | Sim | Seção 6.1. |
 | analisar fechamento mensal | platform_admin, owner, admin, financeiro | Rede/Unidade | Leitura | `financeiro:acessar`. |
 | fechar período mensal | owner, admin | Rede/Unidade | Sim | `financeiro:acessar` e `fechamento:fechar`. |
 | reabrir fechamento mensal | owner | Rede/Unidade | Sim | `financeiro:acessar`, `fechamento:reabrir` e motivo obrigatório. |
@@ -161,8 +163,7 @@ A matriz lista dono e admin para criar uma conta e marcá-la como paga. As duas 
 
 - Na Matriz autorizada, os três receberam `201` ao criar conta pendente e `200` ao marcar outra conta como paga. A auditoria identificou ator e unidade.
 - Ao selecionar uma unidade sem vínculo, as duas ações devolveram `403 UNIT_FORBIDDEN`. Ao tentar marcar uma conta externa como paga com a Matriz selecionada, os três receberam `404 CONTA_NAO_ENCONTRADA`. As recusas preservaram as contas e a auditoria de conclusão.
-- Decisão aberta 1. O financeiro deve poder criar contas financeiras?
-- Decisão aberta 2. O financeiro deve poder marcar contas financeiras como pagas?
+- **Decidido pelo dono em 22/12/2026:** o financeiro cria contas e dá baixa, como a API já permitia.
 
 Veja o [registro do L04](gym-system-contexto-e-kanban.md#l04--integridade-de-contas-vendas-e-estoque).
 

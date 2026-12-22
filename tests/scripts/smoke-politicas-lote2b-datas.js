@@ -208,6 +208,13 @@ const acesso = async (alunoId) => (await exigir(req('POST', '/acessos', { s: 're
   const proximo = (await exigir(req('POST', '/mensalidades/padrao/previa', { s: 'recepcao', body: { aluno_id: caio.id } }), 200, 'previa caio')).j;
   check('proximo ciclo comeca em 01/09', proximo.proximo_vencimento === '2027-09-01', proximo);
 
+  // Paginacao (16/12/2026): com `pagina`, a fila vem com total e pagina, sem repetir pedido.
+  {
+    const a = await req('GET', `/solicitacoes-aluno?pagina=1&limite=1`, { s: 'gestor' });
+    const b = await req('GET', `/solicitacoes-aluno?pagina=2&limite=1`, { s: 'gestor' });
+    check('fila paginada: 1 por pagina, total e paginas diferentes', a.s === 200 && a.j?.data?.length === 1 && a.j.total >= 2 && a.j.pagina === 1 && a.j.limite === 1
+      && b.j?.pagina === 2 && b.j.data.length === 1 && b.j.data[0].id !== a.j.data[0].id, { total: a.j?.total });
+  }
   grupo('Trancamento com atraso');
   relogio('2027-07-01', '09:00');
   const davi = await novoAluno('Davi Atraso', basico, 1);

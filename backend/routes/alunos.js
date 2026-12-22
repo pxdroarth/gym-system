@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { runQuery, runGet, runTransaction } = require('../dbHelper');
+const { runGet, runTransaction } = require('../dbHelper');
+const AlunoConsultaService = require('../services/AlunoConsultaService');
 const AuditService = require('../services/AuditService');
 const FechamentoMensalService = require('../services/FechamentoMensalService');
 const VinculoService = require('../services/VinculoService');
@@ -8,6 +9,10 @@ const { PERMISSIONS, USER_ROLES } = require('../constants/userRoles');
 const { assertPermission, requirePermission } = require('../middlewares/requirePermission');
 const { dataLocalISO } = require('../utils/dataLocal');
 const { actorWithScope, requireScope } = require('../helpers/scope');
+const { enviarLista } = require('../utils/paginacao');
+const { normalizarBusca } = require('../utils/busca');
+
+const { COM_DIA, debitoVencido } = AlunoConsultaService;
 
 function toISODate(d) {
   if (!d) return null;
@@ -17,174 +22,27 @@ function toISODate(d) {
   return null;
 }
 
-const responsavelIdExpr = 'COALESCE(pa.responsavel_id, a.id)';
-const coberturaInicioExpr = `
-  COALESCE(
-    NULLIF(NULLIF(m.data_inicio, ''), '0000-00-00'),
-    NULLIF(NULLIF(m.vencimento, ''), '0000-00-00')
-  )
-`;
-const coberturaFimExpr = `
-  COALESCE(
-    NULLIF(NULLIF(m.data_fim, ''), '0000-00-00'),
-    NULLIF(NULLIF(m.vencimento, ''), '0000-00-00')
-  )
-`;
+const enviarErro = (res, error) => res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
 
-const coberturaPagaVigenteWhere = `
-  m.aluno_id = ${responsavelIdExpr}
-  AND m.tenant_id = a.tenant_id
-  AND m.unit_id = a.unit_id
-  AND m.status = 'pago'
-  AND m.deleted_at IS NULL
-  AND ${coberturaInicioExpr} IS NOT NULL
-  AND ${coberturaFimExpr} IS NOT NULL
-  AND (
-    NULLIF(NULLIF(m.data_inicio, ''), '0000-00-00') IS NULL
-    OR NULLIF(NULLIF(m.data_fim, ''), '0000-00-00') IS NULL
-    OR DATE(${coberturaInicioExpr}) <= dia_operacional.hoje
-  )
-  AND DATE(${coberturaFimExpr}) >= dia_operacional.hoje
-`;
-
-const coberturaPagaVigenteOrder = `
-  ORDER BY DATE(${coberturaFimExpr}) DESC, DATE(${coberturaInicioExpr}) DESC, m.id DESC
-`;
-
-const debitoVencido = `
-  m.deleted_at IS NULL
-  AND (
-    m.status = 'vencido'
-    OR (m.status IN ('em_aberto', 'parcial') AND DATE(NULLIF(m.vencimento, '0000-00-00')) < dia_operacional.hoje)
-  )
-`;
-
-const mensalidadesAluno = `
-  m.aluno_id = ${responsavelIdExpr} AND m.tenant_id = a.tenant_id AND m.unit_id = a.unit_id
-`;
-
-const statusMensalidadeExpr = `
-  CASE
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${mensalidadesAluno} AND ${debitoVencido}) THEN 'atrasado'
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${coberturaPagaVigenteWhere}) THEN 'em_dia'
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${mensalidadesAluno} AND m.deleted_at IS NULL AND m.status = 'parcial') THEN 'parcial'
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${mensalidadesAluno} AND m.deleted_at IS NULL AND m.status = 'em_aberto') THEN 'em_aberto'
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${mensalidadesAluno} AND m.deleted_at IS NULL) THEN 'sem_cobertura_vigente'
-    ELSE 'sem_mensalidade'
-  END
-`;
-
-const statusOperacionalExpr = `
-  CASE
-    WHEN COALESCE(a.status, 'ativo') != 'ativo' OR pa.status = 'pendente_regularizacao' THEN 'inativo'
-    WHEN EXISTS (
-      SELECT 1 FROM aluno ar
-      WHERE ar.id = pa.responsavel_id AND ar.tenant_id = a.tenant_id AND ar.unit_id = a.unit_id
-        AND COALESCE(ar.status, 'ativo') != 'ativo'
-    ) THEN 'inativo'
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${mensalidadesAluno} AND ${debitoVencido}) THEN 'inativo'
-    WHEN EXISTS (SELECT 1 FROM mensalidade m WHERE ${coberturaPagaVigenteWhere}) THEN 'ativo'
-    ELSE 'inativo'
-  END
-`;
-
-const baseSelect = `
-  WITH dia_operacional(hoje) AS (VALUES (?))
-  SELECT a.*, pa.responsavel_id,
-         CASE WHEN pa.responsavel_id IS NOT NULL THEN 1 ELSE 0 END AS eh_vinculado,
-         ${statusMensalidadeExpr} AS mensalidade_status,
-         ${statusOperacionalExpr} AS status_ativo,
-         CASE
-           WHEN EXISTS (
-             SELECT 1
-             FROM mensalidade m
-             WHERE ${coberturaPagaVigenteWhere}
-           ) THEN 1
-           ELSE 0
-         END AS cobertura_paga_vigente,
-         CASE
-           WHEN EXISTS (
-             SELECT 1
-             FROM mensalidade m
-             WHERE ${coberturaPagaVigenteWhere}
-           ) THEN 'cobertura_paga_vigente'
-           ELSE 'sem_cobertura_paga_vigente'
-         END AS cobertura_status,
-         (
-           SELECT m.id
-           FROM mensalidade m
-           WHERE ${coberturaPagaVigenteWhere}
-           ${coberturaPagaVigenteOrder}
-           LIMIT 1
-         ) AS cobertura_mensalidade_id,
-         (
-           SELECT ${coberturaInicioExpr}
-           FROM mensalidade m
-           WHERE ${coberturaPagaVigenteWhere}
-           ${coberturaPagaVigenteOrder}
-           LIMIT 1
-         ) AS cobertura_data_inicio,
-         (
-           SELECT ${coberturaFimExpr}
-           FROM mensalidade m
-           WHERE ${coberturaPagaVigenteWhere}
-           ${coberturaPagaVigenteOrder}
-           LIMIT 1
-         ) AS cobertura_data_fim,
-         CASE
-           WHEN EXISTS (
-             SELECT 1
-             FROM mensalidade m
-             WHERE ${coberturaPagaVigenteWhere}
-           ) THEN 'mensalidade_paga_vigente'
-           ELSE 'sem_mensalidade_paga_vigente'
-         END AS cobertura_motivo,
-         COALESCE(p.nome, 'Sem plano') AS plano_nome
-  FROM aluno a
-  CROSS JOIN dia_operacional
-  LEFT JOIN plano_associado pa ON pa.aluno_id = a.id AND pa.tenant_id = a.tenant_id AND pa.unit_id = a.unit_id AND COALESCE(pa.status, 'ativo') != 'encerrado'
-  LEFT JOIN plano p ON a.plano_id = p.id AND p.tenant_id = a.tenant_id
-`;
-
+// Busca curta (busca global, escolha de aluno em formularios).
 router.get('/pesquisa', async (req, res) => {
   try {
-    const scope = requireScope(req);
-    const termo = String(req.query.termo || '').trim().toLowerCase();
-    const pagina = Math.max(1, parseInt(req.query.pagina || '1'));
-    const limite = Math.min(50, Math.max(1, parseInt(req.query.limite || '15')));
-    const offset = (pagina - 1) * limite;
-
-    let where = 'WHERE a.tenant_id = ? AND a.unit_id = ?';
-    let params = [scope.tenant_id, scope.unit_id];
-    if (termo) {
-      where += ` AND (LOWER(a.nome) LIKE ? OR CAST(a.matricula AS TEXT) LIKE ?)`;
-      params.push(`%${termo}%`, `%${termo}%`);
-    }
-
-    const totalRow = await runGet(`SELECT COUNT(*) AS total FROM aluno a ${where}`, params);
-    const lista = await runQuery(
-      `${baseSelect} ${where}
-       ORDER BY a.nome ASC LIMIT ? OFFSET ?`,
-      [dataLocalISO(), ...params, limite, offset]
-    );
-
-    res.json({ alunos: lista, total: totalRow.total, pagina, limite });
+    res.json(await AlunoConsultaService.pesquisar(requireScope(req), req.query || {}));
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    enviarErro(res, error);
   }
 });
 
+// Com `pagina`: busca, filtros e contagem no banco. Sem ela, a lista simples
+// (ate 200 alunos, os mais recentes).
 router.get('/', async (req, res) => {
   try {
     const scope = requireScope(req);
-    const rows = await runQuery(`
-      ${baseSelect}
-      WHERE a.tenant_id = ? AND a.unit_id = ?
-      ORDER BY a.id DESC
-    `, [dataLocalISO(), scope.tenant_id, scope.unit_id]);
-    res.json(rows);
+    const r = await AlunoConsultaService.listar(scope, req.query || {});
+    if (Array.isArray(r)) return enviarLista(res, r);
+    return res.json(r);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    return enviarErro(res, error);
   }
 });
 
@@ -262,9 +120,9 @@ router.post('/', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res, 
       );
       const novaMatricula = (Number(last?.ultima) || 1000) + 1;
       const result = await tx.run(
-        `INSERT INTO aluno (matricula, nome, status, dia_vencimento, plano_id, telefone, email, data_nascimento, tenant_id, unit_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [novaMatricula, String(nome).trim(), statusFinal, dv, planoIdFinal, telefone || null, email.valor, dataNascISO, scope.tenant_id, scope.unit_id]
+        `INSERT INTO aluno (matricula, nome, nome_busca, status, dia_vencimento, plano_id, telefone, email, data_nascimento, tenant_id, unit_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [novaMatricula, String(nome).trim(), normalizarBusca(nome), statusFinal, dv, planoIdFinal, telefone || null, email.valor, dataNascISO, scope.tenant_id, scope.unit_id]
       );
       await AuditService.logAction({
         actor, action: 'cadastrar_aluno', module: 'alunos', recordType: 'aluno',
@@ -283,7 +141,7 @@ router.get('/:id/debito', async (req, res) => {
   try {
     const scope = requireScope(req);
     const row = await runGet(
-      `WITH dia_operacional(hoje) AS (VALUES (?))
+      `${COM_DIA}
        SELECT COUNT(*) AS total
        FROM mensalidade m CROSS JOIN dia_operacional
        WHERE tenant_id = ?
@@ -386,13 +244,20 @@ router.put('/:id', requirePermission(PERMISSIONS.ALUNOS_EDITAR), async (req, res
 
       const result = await tx.run(
         `UPDATE aluno
-           SET nome = ?, status = ?, dia_vencimento = ?, plano_id = ?, telefone = ?, email = ?, data_nascimento = ?
+           SET nome = ?, nome_busca = ?, status = ?, dia_vencimento = ?, plano_id = ?, telefone = ?, email = ?, data_nascimento = ?
          WHERE id = ?`,
-        [String(nome).trim(), status === undefined ? antes.status : statusFinal, dv, planoIdFinal, telefone || null,
+        [String(nome).trim(), normalizarBusca(nome), status === undefined ? antes.status : statusFinal, dv, planoIdFinal, telefone || null,
           email.definido ? email.valor : (antes.email || null), dataNascISO, id]
       );
 
       if (result.changes === 0) return null;
+
+      // Rematricula depois de cancelamento ja vencido (16/12/2026): reativar o
+      // aluno encerra o cancelamento antigo, senao o acesso seguiria barrado
+      // como contrato cancelado e nenhum ciclo novo seria emitido.
+      if (mudouStatus && statusFinal === 'ativo' && antes.cancelamento_efetivo_em && antes.cancelamento_efetivo_em < dataLocalISO()) {
+        await tx.run('UPDATE aluno SET cancelamento_efetivo_em = NULL WHERE id = ?', [id]);
+      }
 
       if (mudouPlanoComDependentes) {
         await VinculoService.marcarDependentesPendenteRegularizacao(id, actor, tx);
@@ -424,10 +289,7 @@ router.get('/:id', async (req, res) => {
   const id = parseInt(req.params.id);
   try {
     const scope = requireScope(req);
-    const row = await runGet(`
-      ${baseSelect}
-      WHERE a.id = ? AND a.tenant_id = ? AND a.unit_id = ?
-    `, [dataLocalISO(), id, scope.tenant_id, scope.unit_id]);
+    const row = await AlunoConsultaService.obter(scope, id);
 
     if (!row) return res.status(404).json({ error: 'Aluno não encontrado' });
     res.json(row);

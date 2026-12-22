@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { menu } from "./Sidebar";
+import { configMenu, menuVisivel } from "./Sidebar";
 import useAuth from "../hooks/useAuth";
-import { fetchAlunos } from "../services/alunoService";
+import { fetchAlunosPesquisa } from "../services/alunoService";
 import { fetchProdutos } from "../services/produtoService";
 import { UI_PERMISSIONS, userHasUiPermission } from "../utils/permissions";
 
@@ -30,18 +30,20 @@ export default function GlobalSearch() {
     setLoading(true);
     const timer = setTimeout(async () => {
       const [students, products] = await Promise.allSettled([
-        userHasUiPermission(user, UI_PERMISSIONS.NAV_ALUNOS) ? fetchAlunos() : [],
+        userHasUiPermission(user, UI_PERMISSIONS.NAV_ALUNOS) ? fetchAlunosPesquisa({ termo: term, limite: 4 }) : { alunos: [] },
         userHasUiPermission(user, UI_PERMISSIONS.NAV_PRODUTOS) ? fetchProdutos() : [],
       ]);
       if (!active) return;
       const matches = (value) => normalize(value).includes(term);
       setResults([
-        ...(students.value || []).filter((a) => [a.nome, a.matricula, a.telefone].some(matches)).slice(0, 4)
+        ...(students.value?.alunos || [])
           .map((a) => ({ to: `/alunos/${a.id}`, label: a.nome, type: "Aluno" })),
         ...(products.value || []).filter((p) => matches(p.nome)).slice(0, 3)
           .map((p) => ({ to: `/produtos?busca=${encodeURIComponent(p.nome)}`, label: p.nome, type: "Produto" })),
-        ...menu.filter((item) => userHasUiPermission(user, item.permission) && matches(item.label))
-          .map((item) => ({ to: item.to || item.submenu[0].to, label: item.label, type: "Módulo" })),
+        ...[...menuVisivel(user).flatMap((item) => (item.submenu ? item.submenu : [item])),
+          ...configMenu.filter((item) => userHasUiPermission(user, item.permission))]
+          .filter((item, i, lista) => matches(item.label) && lista.findIndex((x) => x.to === item.to) === i)
+          .map((item) => ({ to: item.to, label: item.label, type: "Módulo" })),
       ]);
       setLoading(false);
     }, 220);

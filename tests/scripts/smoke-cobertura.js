@@ -19,7 +19,7 @@ const PREFIX = 'SMOKE_COBERTURA_';
 const RUN_ID = `${Date.now()}`;
 
 const actor = {
-  id: `${PREFIX}OPERADOR`,
+  id: 999002, // created_by e numerico
   name: `${PREFIX}Operador`,
   login: `${PREFIX.toLowerCase()}operador`,
   role: 'admin',
@@ -83,10 +83,7 @@ function moneyEquals(a, b) {
   return Math.round(Number(a) * 100) === Math.round(Number(b) * 100);
 }
 
-async function tableColumnExists(tableName, columnName) {
-  const columns = await runQuery(`PRAGMA table_info(${tableName})`);
-  return columns.some((column) => column.name === columnName);
-}
+const { columnExists: tableColumnExists } = require('../../backend/database/schemaUtil');
 
 async function deleteByIds(table, ids) {
   if (!ids.length) return;

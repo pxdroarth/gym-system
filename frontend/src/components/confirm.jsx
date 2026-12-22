@@ -73,7 +73,7 @@ function ConfirmDialog({
     <div
       onMouseDown={(e) => e.target === e.currentTarget && onResolve(false)}
       className="fixed inset-0 z-[1000] bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
-      role="dialog" aria-modal="true"
+      role="dialog" aria-modal="true" aria-label={title}
     >
       <div
         ref={dialogRef}

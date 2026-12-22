@@ -10,6 +10,13 @@ function errorHandler(err, req, res, _next) {
     });
   }
 
+  // PostgreSQL recusa texto onde a coluna e numero (ex.: /alunos/abc). No
+  // SQLite a busca so nao encontra; aqui vira erro de pedido, nao do servidor.
+  if (err?.code === '22P02' || err?.code === '22003') {
+    console.warn(`[PARAMETRO] ${err.message}`);
+    return res.status(400).json({ error: 'Parametro invalido', ok: false, code: 'PARAMETRO_INVALIDO' });
+  }
+
   console.error(JSON.stringify({
     timestamp: new Date().toISOString(),
     correlation_id: req?.correlationId || req?.correlation_id || null,

@@ -5,7 +5,6 @@ import Table from "./ui/Table";
 
 const timeZone = "America/Sao_Paulo";
 const dayFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone });
-const hourFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone, hour: "2-digit", hourCycle: "h23" });
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   timeZone, dateStyle: "short", timeStyle: "short",
 });
@@ -17,10 +16,6 @@ export function accessInstant(value) {
 
 export function operationalDay(value = new Date()) {
   return Number.isNaN(value.getTime()) ? "" : dayFormatter.format(value);
-}
-
-export function accessHour(instant) {
-  return Number.isNaN(instant.getTime()) ? "" : hourFormatter.format(instant) + "h";
 }
 
 export function accessDateTime(value) {
@@ -43,15 +38,20 @@ export function StudentIdentity({ student, fallback }) {
   </span>;
 }
 
-export default function AccessHistory({ rows, students, unit }) {
+export const horaCheia = (hora) => (hora === null || hora === undefined ? "—" : `${String(hora).padStart(2, "0")}h`);
+
+// Aluno da propria linha da entrada (a API ja devolve nome e matricula).
+const alunoDaEntrada = (row) => (row.aluno_nome ? { id: row.aluno_id, nome: row.aluno_nome, matricula: row.aluno_matricula } : null);
+
+export default function AccessHistory({ rows, unit }) {
   return <Table aria-label="Histórico de acessos">
     <thead><tr><th>Data e hora</th><th>Aluno</th><th>Operador</th><th>Unidade</th><th>Resultado</th><th>Motivo</th></tr></thead>
     <tbody>{rows.length ? rows.map((row) => {
       const allowed = allowedAccess(row);
       return <tr key={row.id}>
         <td className="whitespace-nowrap">{accessDateTime(row.data_hora)}</td>
-        <td><StudentIdentity student={students.get(row.aluno_id)} fallback={row.aluno_nome} /></td>
-        <td>{row.operador || "—"}</td>
+        <td><StudentIdentity student={alunoDaEntrada(row)} /></td>
+        <td>{row.operador_nome || "—"}</td>
         <td><span className="inline-flex items-center gap-2"><Building2 size={15} />{unit?.nome}</span></td>
         <td><Badge tone={allowed ? "green" : "red"}>{allowed ? <CircleCheck size={13} /> : <CircleX size={13} />}{allowed ? "Permitido" : "Negado"}</Badge></td>
         <td>{row.motivo_bloqueio?.replaceAll("_", " ") || "—"}</td>

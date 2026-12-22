@@ -6,9 +6,10 @@ import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import Input from "../../components/ui/Input";
 import Modal from "../../components/ui/Modal";
+import Pagination from "../../components/ui/Pagination";
 import PillButton from "../../components/ui/PillButton";
 import useAuth from "../../hooks/useAuth";
-import { UI_PERMISSIONS, getRoleLabel, userHasUiPermission } from "../../utils/permissions";
+import { UI_PERMISSIONS, getRoleLabel, userHasUiPermission, podeConfigurarUnidade } from "../../utils/permissions";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
 import {
   CamposContagem, ListaMovimentos, ResultadoCaixa, contagemParaApi, contagemVazia, formatarHorario, formatarMoeda,
@@ -121,11 +122,16 @@ export function DetalheCaixa({ id, onClose, onChanged }) {
   );
 }
 
+const POR_PAGINA = 20;
+
 export default function CaixasPage() {
   const { user, currentUnit } = useAuth();
-  const dono = user?.papel === "owner";
+  const dono = podeConfigurarUnidade(user);
   const [filtro, setFiltro] = useState("pendentes");
   const [caixas, setCaixas] = useState(null);
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [data, setData] = useState("");
   const [politica, setPolitica] = useState(null);
   const [aberto, setAberto] = useState(null);
   const [erro, setErro] = useState("");
@@ -133,13 +139,17 @@ export default function CaixasPage() {
   async function carregar() {
     setErro("");
     try {
-      setCaixas(await fetchCaixas(filtro ? { status: filtro } : {}));
+      const r = await fetchCaixas({ ...(filtro ? { status: filtro } : {}), ...(data ? { data } : {}), pagina, limite: POR_PAGINA });
+      setCaixas(r.data || []);
+      setTotal(Number(r.total || 0));
     } catch (error) {
       setErro(getApiErrorMessage(error));
       setCaixas([]);
+      setTotal(0);
     }
   }
-  useEffect(() => { carregar(); }, [filtro, currentUnit?.id]);
+  useEffect(() => { carregar(); }, [filtro, data, pagina, currentUnit?.id]);
+  useEffect(() => { setPagina(1); }, [filtro, data, currentUnit?.id]);
   useEffect(() => { fetchPoliticaCaixa().then(setPolitica).catch(() => setPolitica(null)); }, [currentUnit?.id]);
 
   async function alternar(valor) {
@@ -176,8 +186,13 @@ export default function CaixasPage() {
             )}
           </div>
         )}
-        <div className="sales-filter-bar__group">
-          {FILTROS.map((f) => <PillButton key={f.label} active={filtro === f.key} onClick={() => setFiltro(f.key)}>{f.label}</PillButton>)}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="sales-filter-bar__group">
+            {FILTROS.map((f) => <PillButton key={f.label} active={filtro === f.key} onClick={() => setFiltro(f.key)}>{f.label}</PillButton>)}
+          </div>
+          <label className="text-sm">Dia do caixa<br />
+            <input type="date" className="ui-input" value={data} onChange={(e) => setData(e.target.value)} aria-label="Dia do caixa" />
+          </label>
         </div>
         {erro && <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</div>}
         {caixas === null ? <p role="status">Carregando…</p> : caixas.length === 0 ? <EmptyState title="Nenhum caixa neste filtro." /> : (
@@ -196,6 +211,12 @@ export default function CaixasPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {total > POR_PAGINA && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+            <span>{total} caixas neste filtro</span>
+            <Pagination page={pagina} totalPages={Math.ceil(total / POR_PAGINA)} onPageChange={setPagina} />
           </div>
         )}
       </div>

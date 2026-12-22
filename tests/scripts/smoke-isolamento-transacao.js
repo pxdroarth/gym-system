@@ -76,8 +76,11 @@ async function contar(origem) {
   // Chamada fora do callback: mesmo caminho de outra requisicao HTTP.
   const independente = acompanhar(runExecute(`INSERT INTO ${TABELA} (origem) VALUES ('independente')`));
   await esperar(300);
-  check('com a transacao aberta, a gravacao independente espera a trava (nao entrou na transacao)',
-    !independente.concluida, independente.concluida ? 'concluiu dentro da transacao' : 'aguardando');
+  // SQLite: a gravacao de fora espera a transacao. PostgreSQL: conclui na hora,
+  // em outra conexao. Nos dois casos ela nao entra na transacao (conferido abaixo).
+  const { dialeto } = require('../../backend/dbHelper');
+  check(`com a transacao aberta, a gravacao independente ${dialeto === 'postgres' ? 'conclui em outra conexao' : 'espera a trava'}`,
+    independente.concluida === (dialeto === 'postgres'), independente.concluida ? 'concluiu' : 'aguardando');
 
   liberar.abrir();
   await transacao.promessa;

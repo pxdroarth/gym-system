@@ -47,7 +47,7 @@ function Invoke-Node {
 try {
   # The backend opens SQLite next to database.js. Copy the code without
   # any databases, credentials or uploads from the developer workspace.
-  robocopy (Join-Path $repo 'backend') (Join-Path $temp 'backend') /E /XF '*.sqlite*' '.env*' /XD uploads node_modules /NFL /NDL /NJH /NJS /NP | Out-Null
+  robocopy (Join-Path $repo 'backend') (Join-Path $temp 'backend') /E /XF '*.sqlite*' '.env*' /XD uploads anexos node_modules /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw 'Falha ao copiar o backend para a base descartavel.' }
   New-Item -ItemType Directory -Path (Join-Path $temp 'tests') | Out-Null
   Copy-Item -LiteralPath $PSScriptRoot -Destination (Join-Path $temp 'tests/scripts') -Recurse
@@ -57,6 +57,9 @@ try {
   $env:NODE_ENV = 'development'
   $env:APP_TIMEZONE = 'America/Sao_Paulo'
   $env:ALLOW_LEGACY_OPERATOR_HEADERS = 'false'
+  # As rotinas diarias nao rodam sozinhas no meio dos testes.
+  $env:ROTINAS_DESATIVADAS = 'true'
+  $env:BACKUP_DIR = Join-Path $temp 'backups'
   $env:SEED_DEV_PASSWORD = [guid]::NewGuid().ToString('N')
   $env:BOOTSTRAP_ADMIN_PASSWORD = [guid]::NewGuid().ToString('N')
   $env:SMOKE_PLATFORM_LOGIN = 'admin'
@@ -108,7 +111,8 @@ try {
       'smoke-l04-estorno-pagamento', 'smoke-l04-pendencias',
       'smoke-l04-estorno-baixa', 'smoke-l04-fechamento',
       'smoke-l04-caixa', 'smoke-l04-correcao-meio', 'smoke-l04-estorno-baixa-ajuste',
-      'smoke-fin-telas-batem'
+      'smoke-fin-telas-batem', 'smoke-fin-09-contas-pagar',
+      'smoke-relatorios', 'smoke-rotinas', 'smoke-concorrencia'
     )) {
       Invoke-Node "tests/scripts/$smoke.js" "--base-url=$baseUrl" '--db=backend/academia.sqlite'
     }
