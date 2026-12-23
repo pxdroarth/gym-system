@@ -4,6 +4,7 @@ const AuditService = require('./AuditService');
 const { TENANT_STATUS, UNIT_STATUS, USER_SCOPE_STATUS } = require('../constants/scope');
 const { USER_ROLES, USER_STATUS } = require('../constants/userRoles');
 const { hashPassword } = require('../utils/passwordHash');
+const { validarSenhaNova } = require('../utils/senha');
 
 function normalizePayload(payload = {}) {
   return {
@@ -28,6 +29,7 @@ async function prepararTenantInicial(payload = {}, actor = null) {
   if (!data.admin_nome) throw new AppError('admin_nome e obrigatorio', 400, 'ADMIN_NOME_OBRIGATORIO');
   if (!data.admin_login && !data.admin_email) throw new AppError('admin_login ou admin_email e obrigatorio', 400, 'ADMIN_IDENTIFICADOR_OBRIGATORIO');
   if (!data.admin_senha) throw new AppError('admin_senha e obrigatoria', 400, 'ADMIN_SENHA_OBRIGATORIA');
+  validarSenhaNova(data.admin_senha, { login: data.admin_login, email: data.admin_email });
   if (!Object.values(TENANT_STATUS).includes(data.tenant_status)) throw new AppError('tenant_status invalido', 400, 'TENANT_STATUS_INVALIDO');
   if (!Object.values(UNIT_STATUS).includes(data.unit_status)) throw new AppError('unit_status invalido', 400, 'UNIT_STATUS_INVALIDO');
 

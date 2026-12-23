@@ -78,7 +78,7 @@ router.post('/', requirePermission(PERMISSIONS.MENSALIDADES_GERENCIAR), async (r
   }
 });
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission(PERMISSIONS.MENSALIDADES_VISUALIZAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);
     enviarLista(res, await MensalidadeService.listarMensalidades(req.query || {}, scope));
@@ -87,7 +87,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/vigentes', async (req, res, next) => {
+router.get('/vigentes', requirePermission(PERMISSIONS.MENSALIDADES_VISUALIZAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);
     const rows = await MensalidadeService.listarVigentes(scope);
@@ -97,7 +97,7 @@ router.get('/vigentes', async (req, res, next) => {
   }
 });
 
-router.get('/alunos', async (req, res, next) => {
+router.get('/alunos', requirePermission(PERMISSIONS.MENSALIDADES_VISUALIZAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);
     enviarLista(res, await MensalidadeService.listarAlunosComMensalidades(scope, req.query || {}));
@@ -106,7 +106,7 @@ router.get('/alunos', async (req, res, next) => {
   }
 });
 
-router.get('/aluno/:aluno_id', async (req, res, next) => {
+router.get('/aluno/:aluno_id', requirePermission(PERMISSIONS.MENSALIDADES_VISUALIZAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);
     const data = await MensalidadeService.listarMensalidadesPorAluno(req.params.aluno_id, req.query || {}, scope);

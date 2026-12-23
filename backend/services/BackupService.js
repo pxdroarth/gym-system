@@ -26,7 +26,7 @@ const { PASTA: PASTA_ANEXOS } = require('../helpers/anexos');
 const { cifrarArquivo, decifrarArquivo } = require('../utils/cifra');
 
 const PASTA = path.resolve(process.env.BACKUP_DIR || path.join(__dirname, '../../backups'));
-const PASTA_UPLOADS = path.join(__dirname, '../uploads');
+const { PASTA_UPLOADS } = require('../helpers/uploadImagem');
 const NOME = /^gym-system-(\d{4}-\d{2}-\d{2})-(\d{6})\.(sqlite\.gz|dump)(\.enc)?$/;
 const MANTER = Object.freeze({ dias: 7, semanas: 4, meses: 12 });
 
@@ -121,7 +121,7 @@ function executar(programa, argumentos, url) {
   const u = new URL(url);
   const env = {
     ...process.env, LC_ALL: 'C', LC_MESSAGES: 'C', PGHOST: u.hostname, PGPORT: u.port || '5432', PGDATABASE: decodeURIComponent(u.pathname.slice(1)), PGUSER: decodeURIComponent(u.username),
-    PGPASSWORD: decodeURIComponent(u.password), ...(u.searchParams.get('sslmode') ? { PGSSLMODE: u.searchParams.get('sslmode') } : {}),
+    PGPASSWORD: decodeURIComponent(u.password), ...require('../database/postgres/conexao').ambienteTls(url),
   };
   const binario = process.env.PG_BIN_DIR ? path.join(process.env.PG_BIN_DIR, programa) : programa;
   return new Promise((ok, nao) => execFile(binario, argumentos, { env, maxBuffer: 64 * 1024 * 1024 }, (erro, saida, erros) => {

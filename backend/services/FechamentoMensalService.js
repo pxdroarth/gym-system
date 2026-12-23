@@ -20,7 +20,7 @@ function periodoDeData(data) {
 function validarPeriodo(ano, mes) {
   const anoNum = Number(ano);
   const mesNum = Number(mes);
-  if (!anoNum || !mesNum || mesNum < 1 || mesNum > 12) {
+  if (!Number.isInteger(anoNum) || !Number.isInteger(mesNum) || anoNum < 2000 || anoNum > 2100 || mesNum < 1 || mesNum > 12) {
     throw new AppError('Periodo invalido', 400, 'PERIODO_INVALIDO');
   }
   return { ano: anoNum, mes: mesNum };

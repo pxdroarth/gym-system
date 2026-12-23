@@ -60,6 +60,18 @@ Registre cada decisão com data, cenário, regra aprovada e lotes afetados. Quan
 
 O trabalho segue em 8 blocos, na ordem aprovada pelo dono, com um checklist do que falta decidir: [blocos-e-checklist.md](blocos-e-checklist.md). O bloco 1 foi integrado (`49da9f8`, PR #24; ajustes em `3442c26`, PR #25), com os checks verdes no Windows e no PostgreSQL. Falta medir no Supabase, o que passa para o bloco 2. O bloco 2 virou uma demonstração no ar com dados fictícios, porque ainda não há cliente.
 
+**Bloco 2, em revisão (23/12/2026).** Código pronto e testado; falta o dono integrar, escolher a hospedagem e publicar.
+
+| Parte | Estado |
+| --- | --- |
+| Sobras do bloco 1: paginação, peso das telas no build, carga e aparelho mínimo | Pronto. Com 50 pessoas no PostgreSQL local, 95% das leituras em 94 ms e das gravações em 21 ms |
+| Pacotes sem vulnerabilidade conhecida, login com limite, minha conta, sessões e senha temporária (GS-04 e GS-05) | Pronto |
+| Conta master com motivo, liberação manual, criação de unidade | Pronto |
+| Conferência diária do caixa e verificação dos logs | Pronto |
+| Central de integrações com catraca simulada, HTTP com chave e cadastro TCP/IP | Pronto. Adianta parte do L10 e do L20 |
+| Publicação: um endereço só, contêiner, vigia e guia | Pronto. Imagem, Fly.io e Supabase ainda não testados |
+| Auditoria de segurança | Uma passada feita: 11 achados corrigidos. Ver [auditoria](auditoria-seguranca-2026-12-23.md) |
+
 ## Kanban inicial
 
 O dono aprovou o L01, integrado em `ba5e23c`. O L02 foi concluído e integrado à `main` em `fb5656b`. O L03 e o sublote de integridade do L04 também estão integrados. O estorno de venda foi integrado à `main` em `d28c250` (PR #3). O L04 segue aberto para as regras operacionais aprovadas em 16/11/2026, com implementação e homologação pendentes. As dependências abaixo organizam o trabalho. Ajuste a ordem quando houver evidência ou decisão que justifique a mudança.

@@ -6,9 +6,13 @@ import { confirm } from "../../components/confirm";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
+import Input from "../../components/ui/Input";
+import Modal from "../../components/ui/Modal";
+import RodapeLista from "../../components/ui/RodapeLista";
 import Select from "../../components/ui/Select";
 import useAuth from "../../hooks/useAuth";
 import useMediaQuery from "../../hooks/useMediaQuery";
+import usePagina from "../../hooks/usePagina";
 import Table from "../../components/ui/Table";
 import {
   alterarPapelUsuarioInterno,
@@ -16,7 +20,8 @@ import {
   alterarUnidadesUsuarioInterno,
   criarUsuarioInterno,
   desativarVinculoUnidade,
-  listarUsuariosInternos,
+  encerrarSessoesUsuario,
+  gerarSenhaTemporaria,
 } from "../../services/usuariosInternosService";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
 import { getRoleLabel, ROLES, UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
@@ -79,10 +84,9 @@ function Unidades({ unidades, papel }) {
 export default function UsuariosInternosPage() {
   const { user } = useAuth();
   const celular = useMediaQuery("(max-width: 767px)");
-  const [usuarios, setUsuarios] = useState([]);
-  const [contexto, setContexto] = useState(null);
   const [redeFiltro, setRedeFiltro] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [busca, setBusca] = useState("");
+  const [senhaNova, setSenhaNova] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [modalAberto, setModalAberto] = useState(false);
   const [usuarioAcesso, setUsuarioAcesso] = useState(null);
@@ -90,31 +94,44 @@ export default function UsuariosInternosPage() {
   // Sem permissao de leitura a API responde 403: nao chamar evita avisos de erro na tela restrita.
   const podeVisualizar = userHasUiPermission(user, UI_PERMISSIONS.USUARIOS_VISUALIZAR);
 
+  const lista = usePagina("/usuarios-internos", { tenant_id: redeFiltro, q: busca.trim() }, { ativo: podeVisualizar });
+  const usuarios = lista.itens;
+  const contexto = lista.resposta?.contexto || null;
+  const totais = lista.resposta?.resumo || { usuarios: 0, ativos: 0 };
+
   useEffect(() => {
     setEscopoAberto(!celular);
   }, [celular]);
 
-  async function carregarUsuarios(tenantId = redeFiltro) {
-    setLoading(true);
+  async function carregarUsuarios() {
+    return (await lista.recarregar())?.data || null;
+  }
+
+  async function handleSenhaTemporaria(usuario) {
+    if (!(await confirm({ title: "Gerar senha temporária", message: `${usuario.nome} sai de todos os aparelhos e cria uma senha nova no próximo login.`, confirmText: "Gerar senha" }))) return;
+    setSalvando(true);
     try {
-      const resposta = await listarUsuariosInternos(tenantId || undefined);
-      const lista = resposta.data || [];
-      setUsuarios(lista);
-      setContexto(resposta.contexto || null);
-      return lista;
+      setSenhaNova({ nome: usuario.nome, ...(await gerarSenhaTemporaria(usuario.id, redeFiltro || undefined)) });
+      setUsuarioAcesso(null);
     } catch (error) {
       toast.error(getApiErrorMessage(error));
-      return null;
     } finally {
-      setLoading(false);
+      setSalvando(false);
     }
   }
 
-  useEffect(() => {
-    if (!podeVisualizar) return;
-    carregarUsuarios();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [redeFiltro, podeVisualizar]);
+  async function handleEncerrarSessoes(usuario) {
+    if (!(await confirm({ title: "Encerrar sessões", message: `${usuario.nome} sai de todos os aparelhos e precisa entrar de novo.`, confirmText: "Encerrar", variant: "danger" }))) return;
+    setSalvando(true);
+    try {
+      await encerrarSessoesUsuario(usuario.id, redeFiltro || undefined);
+      toast.success(`${usuario.nome} saiu de todos os aparelhos.`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setSalvando(false);
+    }
+  }
 
   async function handleCriarUsuario(payload) {
     try {
@@ -173,7 +190,6 @@ export default function UsuariosInternosPage() {
     }
   }
 
-  const ativos = usuarios.filter((usuario) => usuario.status === "ativo").length;
   const canManagePlatformUsers = user?.papel === ROLES.PLATFORM_ADMIN;
   const papeisAtribuiveis = contexto?.papeis_atribuiveis || [];
   // Plataforma vendo "todas as Redes" nao tem Rede de contexto para editar unidades.
@@ -226,7 +242,7 @@ export default function UsuariosInternosPage() {
             <p className="ops-header__meta">
               {nomeRede && <span className="ops-header__context">{nomeRede}</span>}
               {nomeRede && " · "}
-              {usuarios.length} {usuarios.length === 1 ? "usuário" : "usuários"}, {ativos} {ativos === 1 ? "ativo" : "ativos"}
+              {totais.usuarios} {totais.usuarios === 1 ? "usuário" : "usuários"}, {totais.ativos} {totais.ativos === 1 ? "ativo" : "ativos"}
             </p>
           </div>
           <div className={`ops-header__actions ${contexto?.pode_escolher_rede ? "" : "ops-header__actions--single"}`}>
@@ -280,10 +296,13 @@ export default function UsuariosInternosPage() {
         </Card>
 
         <Card className="ops-panel">
-          {loading && usuarios.length === 0 ? (
+          <div className="gym-filters p-4">
+            <Input label="Buscar usuário" type="search" placeholder="Nome, login ou e-mail" value={busca} onChange={(event) => setBusca(event.target.value)} />
+          </div>
+          {lista.erro ? <p role="alert" className="p-4">{lista.erro}</p> : lista.carregando ? (
             <EmptyState title="Carregando usuários..." />
           ) : usuarios.length === 0 ? (
-            <EmptyState title="Nenhum usuário nesta Rede." />
+            <EmptyState title={busca.trim() ? "Nenhum usuário com essa busca." : "Nenhum usuário nesta Rede."} />
           ) : (
             <Table className="ops-table ops-table--users">
               <thead>
@@ -351,6 +370,7 @@ export default function UsuariosInternosPage() {
               </tbody>
             </Table>
           )}
+          <RodapeLista lista={lista} um="usuário" varios="usuários" />
         </Card>
 
         {(temVinculoLegado || (canManagePlatformUsers && !redeFiltro)) && (
@@ -378,8 +398,21 @@ export default function UsuariosInternosPage() {
           motivoUnidades={permissoesSelecionado?.motivoUnidades}
           onClose={() => setUsuarioAcesso(null)}
           onSubmit={handleSalvarAcesso}
+          onSenhaTemporaria={permissoesSelecionado?.status ? () => handleSenhaTemporaria(usuarioAcesso) : undefined}
+          onEncerrarSessoes={permissoesSelecionado?.status ? () => handleEncerrarSessoes(usuarioAcesso) : undefined}
           loading={salvando}
         />
+
+        {senhaNova && (
+          <Modal title={`Senha temporária de ${senhaNova.nome}`} onClose={() => setSenhaNova(null)}>
+            <div className="space-y-4">
+              <p>Passe para a pessoa agora: esta senha não aparece de novo. No primeiro login, o sistema pede uma senha nova.</p>
+              <Input label="Login" readOnly value={senhaNova.login} />
+              <Input label="Senha temporária" readOnly value={senhaNova.senha_temporaria} onFocus={(event) => event.target.select()} />
+              <div className="flex justify-end"><Button onClick={() => setSenhaNova(null)}>Já anotei</Button></div>
+            </div>
+          </Modal>
+        )}
       </div>
     </RoleGate>
   );

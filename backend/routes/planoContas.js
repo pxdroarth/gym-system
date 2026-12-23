@@ -5,6 +5,8 @@ const { PERMISSIONS } = require('../constants/userRoles');
 const { requirePermission } = require('../middlewares/requirePermission');
 const gerenciarCategorias = requirePermission(PERMISSIONS.PLANO_CONTAS_GERENCIAR_REDE);
 const { requireScope } = require('../helpers/scope');
+const { responderErro } = require('../helpers/responderErro');
+const { recortar } = require('../utils/paginacao');
 
 router.get('/', async (req, res) => {
   try {
@@ -13,9 +15,12 @@ router.get('/', async (req, res) => {
       'SELECT * FROM plano_contas WHERE tenant_id = ? ORDER BY nome COLLATE NOCASE',
       [scope.tenant_id]
     );
-    res.json(rows);
+    const lista = recortar(req.query.tipo ? rows.filter((c) => c.tipo === req.query.tipo) : rows, req.query, ['nome', 'descricao']);
+    if (Array.isArray(lista)) return res.json(lista);
+    const receitas = rows.filter((c) => c.tipo === 'receita').length;
+    return res.json({ ...lista, resumo: { categorias: rows.length, receitas, despesas: rows.length - receitas } });
   } catch (err) {
-    res.status(500).json({ erro: 'Erro ao buscar plano de contas', detalhes: err.message });
+    responderErro(res, err);
   }
 });
 
@@ -38,7 +43,7 @@ router.post('/', gerenciarCategorias, async (req, res) => {
     ]);
     res.status(201).json({ id: result.id, nome });
   } catch (err) {
-    res.status(500).json({ erro: 'Erro ao criar conta', detalhes: err.message });
+    responderErro(res, err);
   }
 });
 
@@ -67,7 +72,7 @@ router.put('/:id', gerenciarCategorias, async (req, res) => {
     }
     res.json({ message: 'Conta atualizada com sucesso' });
   } catch (err) {
-    res.status(500).json({ erro: 'Erro ao atualizar conta', detalhes: err.message });
+    responderErro(res, err);
   }
 });
 
@@ -81,7 +86,7 @@ router.delete('/:id', gerenciarCategorias, async (req, res) => {
     }
     res.json({ mensagem: 'Conta removida com sucesso' });
   } catch (err) {
-    res.status(500).json({ erro: 'Erro ao remover conta', detalhes: err.message });
+    responderErro(res, err);
   }
 });
 

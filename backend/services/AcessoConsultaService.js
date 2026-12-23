@@ -10,7 +10,9 @@ const ORIGEM = `
   FROM acesso ac
   LEFT JOIN aluno a ON a.id = ac.aluno_id AND a.tenant_id = ac.tenant_id AND a.unit_id = ac.unit_id
 `;
-const CAMPOS = 'ac.*, a.nome AS aluno_nome, a.matricula AS aluno_matricula';
+// Entrada por equipamento nao tem operador: mostra o nome do equipamento.
+const CAMPOS = `ac.*, a.nome AS aluno_nome, a.matricula AS aluno_matricula,
+  (SELECT d.nome FROM access_events e JOIN access_devices d ON d.id = e.device_id WHERE e.acesso_id = ac.id LIMIT 1) AS equipamento_nome`;
 const ORDEM = (sentido) => `ORDER BY ac.data_operacao ${sentido}, datetime(ac.data_hora) ${sentido}, ac.id ${sentido}`;
 
 function dia(valor, nome) {

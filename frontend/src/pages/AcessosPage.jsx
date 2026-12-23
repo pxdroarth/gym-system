@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { useSearchParams } from "react-router-dom";
 import AccessHistory, { horaCheia } from "../components/AccessHistory";
 import ModalAcessosHoje from "../components/ModalAcessosHoje";
+import LiberarEntrada from "../components/acesso/LiberarEntrada";
 import BuscaAluno from "../components/alunos/BuscaAluno";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
@@ -17,13 +18,17 @@ import useAuth from "../hooks/useAuth";
 import useValorAtrasado from "../hooks/useValorAtrasado";
 import { fetchAcessosPagina, registrarAcesso } from "../services/acessoService";
 import getApiErrorMessage from "../utils/getApiErrorMessage";
+import { UI_PERMISSIONS, userHasUiPermission } from "../utils/permissions";
 
 const POR_PAGINA = 20;
 const VAZIO = { data: [], total: 0, resumo: { permitidos: 0, negados: 0, hora_pico: null } };
 const dataBR = (iso) => iso.split("-").reverse().join("/");
 
 export default function AcessosPage() {
-  const { currentUnit } = useAuth();
+  const { currentUnit, user } = useAuth();
+  const podeLiberar = userHasUiPermission(user, UI_PERMISSIONS.ACESSO_LIBERACAO_MANUAL);
+  const [negado, setNegado] = useState(null);
+  const [liberar, setLiberar] = useState(null);
   const [params, setParams] = useSearchParams();
   const [resultado, setResultado] = useState(VAZIO);
   const [query, setQuery] = useState("");
@@ -65,10 +70,14 @@ export default function AcessosPage() {
     try {
       const decision = await registrarAcesso(Number(aluno.id));
       const permitido = decision.acesso?.resultado === "permitido";
-      if (permitido) toast.success(`${aluno.nome}: acesso permitido.`);
-      else toast.warn(`${aluno.nome}: acesso negado. Veja o motivo no histórico.`);
-      setModal("");
-      setAluno(null);
+      if (permitido) {
+        toast.success(`${aluno.nome}: acesso permitido.`);
+        setModal("");
+        setAluno(null);
+      } else {
+        // Negado: a janela mostra o motivo e, com permissao, a liberacao manual.
+        setNegado({ aluno, motivo: String(decision.avaliacao?.motivo || decision.acesso?.motivo_bloqueio || "").replaceAll("_", " ") });
+      }
       setPage(1);
       setVersao((v) => v + 1);
     } catch (failure) {
@@ -80,7 +89,7 @@ export default function AcessosPage() {
 
   return <div className="gym-module">
     <PageHeader title="Controle de Acessos" subtitle={currentUnit?.nome} actions={<>
-      <Button variant="secondary" onClick={() => { setError(""); setAluno(null); setModal("register"); }}><Plus size={17} /> Registrar acesso</Button>
+      <Button variant="secondary" onClick={() => { setError(""); setAluno(null); setNegado(null); setModal("register"); }}><Plus size={17} /> Registrar acesso</Button>
       <Button onClick={() => setModal("day")}><CalendarDays size={17} /> Acessos do Dia</Button>
     </>} />
     {error && modal !== "register" && <p role="alert">{error}</p>}
@@ -106,7 +115,15 @@ export default function AcessosPage() {
       </Card>
     </>}
     {modal === "day" && <ModalAcessosHoje onClose={() => setModal("")} />}
-    {modal === "register" && <Modal title="Registrar acesso" onClose={() => { if (!busy) setModal(""); }}>
+    {liberar && <LiberarEntrada aluno={liberar} onClose={() => setLiberar(null)} onLiberada={() => { setModal(""); setPage(1); setVersao((v) => v + 1); }} />}
+    {modal === "register" && !liberar && negado && <Modal title="Entrada negada" onClose={() => setModal("")}>
+      <p><strong>{negado.aluno.nome}</strong>: {negado.motivo || "sem cobertura para entrar"}.</p>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" onClick={() => setModal("")}>Fechar</Button>
+        {podeLiberar && <Button onClick={() => setLiberar(negado.aluno)}>Liberar com motivo</Button>}
+      </div>
+    </Modal>}
+    {modal === "register" && !negado && <Modal title="Registrar acesso" onClose={() => { if (!busy) setModal(""); }}>
       <form onSubmit={submit} className="space-y-4">
         <BuscaAluno valor={aluno} onEscolher={setAluno} required autoFocus />
         {error && <p role="alert">{error}</p>}

@@ -10,8 +10,8 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 
 | Bloco | O que entra | Lotes | Termina quando |
 | --- | --- | --- | --- |
-| **1 · Operação completa e PostgreSQL** (integrado: `49da9f8`, PR #24, e `3442c26`, PR #25; falta medir no Supabase) | Listas rápidas, achados do L05, contas a pagar, relatórios com CSV e impressão, rotinas, backup e troca do banco | L13, partes de L05, L14 e L22, FIN-09 | As telas e os testes passam no SQLite e no PostgreSQL, e a cópia dos dados bate linha a linha e centavo a centavo |
-| **2 · Demonstração no ar** (era "Piloto no ar") | Pacotes vulneráveis, minha conta e sessões, motivo no acesso da conta master, liberação manual por gestor e recepção, rotinas de caixa e de logs, publicação com dados fictícios e verificação de "no ar". Recuperação de senha por e-mail e segundo fator ficam para quando houver cliente. | L05, L14, L15, GS-04 a GS-06 | Um link com dados fictícios funciona no Supabase, com backup restaurado e aviso de queda. O piloto com academia real começa quando houver cliente. |
+| **1 · Operação completa e PostgreSQL** (integrado: `49da9f8`, PR #24, e `3442c26`, PR #25; as sobras entraram no bloco 2; falta medir no Supabase) | Listas rápidas, achados do L05, contas a pagar, relatórios com CSV e impressão, rotinas, backup e troca do banco | L13, partes de L05, L14 e L22, FIN-09 | As telas e os testes passam no SQLite e no PostgreSQL, e a cópia dos dados bate linha a linha e centavo a centavo |
+| **2 · Demonstração no ar** (era "Piloto no ar"; código pronto em 23/12/2026, falta contratar a hospedagem e publicar) | Pacotes vulneráveis, minha conta e sessões, motivo no acesso da conta master, liberação manual por gestor e recepção, rotinas de caixa e de logs, publicação com dados fictícios e verificação de "no ar". Recuperação de senha por e-mail e segundo fator ficam para quando houver cliente. | L05, L14, L15, GS-04 a GS-06 | Um link com dados fictícios funciona no Supabase, com backup restaurado e aviso de queda. O piloto com academia real começa quando houver cliente. |
 | **3 · Livro-razão** | Um registro único de movimentos, separando caixa e competência, com todos os relatórios saindo dele; conciliação por extrato | FIN-02, FIN-04 a FIN-06, FIN-08 | Todas as telas de dinheiro leem a mesma fonte e batem com o gabarito do ano fictício |
 | **4 · Matriz e Filial** | Matrícula única na rede, unidades do plano, visita à filial | L06 a L09, GS-02 | Um aluno com uma matrícula entra nas unidades do plano, e a mensalidade cai no caixa da unidade do contrato |
 | **5 · Conectores e assinatura do SaaS** | Base de plugins, planos do SaaS, primeiro gateway, taxa e repasse do cartão | L10 a L12, L16, L17, FIN-07 | Uma academia assina, paga, atrasa e é suspensa em sandbox, sem mexer no dinheiro dos alunos |
@@ -49,7 +49,7 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 ### 2 · Demonstração no ar
 
 - [x] **2.1 Qual academia é o piloto e quem confere?** **→ sem cliente ainda; o bloco 2 entrega uma demonstração no ar com dados fictícios (22/12/2026)**
-- [ ] **2.2 Onde a API fica hospedada?** O banco já é Supabase. a) VPS com Docker **(sugestão, segue o que você já queria)** · b) Serviço gerenciado (Render, Railway, Fly) · c) Outro: ____
+- [ ] **2.2 Onde a API fica hospedada?** O banco já é Supabase. a) Fly.io em São Paulo, cerca de US$ 11 por mês, com endereço HTTPS sem precisar de domínio **(sugestão para a demonstração, mudada em 23/12/2026 porque não há domínio)** · b) VPS em São Paulo, a partir de R$ 29,99 por mês pago por 24 meses; precisa de domínio · c) Render ou Railway, mais baratos, mas fora do Brasil. O contêiner é o mesmo nos três. Comparação em [publicacao.md](../setup/publicacao.md).
 - [x] **2.3 Domínio e e-mail do sistema.** A recuperação de senha depende de e-mail. **→ não tem domínio nem e-mail; ficam para quando houver cliente (22/12/2026)**
 - [x] **2.4 Conta master com segundo fator no login?** a) Sim, antes de ir ao ar **(sugestão)** · b) Depois **→ b (22/12/2026)**
 - [x] **2.5 A conta master vê o dinheiro de todas as academias em produção?** Hoje vê e altera tudo. a) Vê, com motivo informado e registrado **(sugestão)** · b) Livre, só com registro · c) Só com autorização do dono da academia **→ a (22/12/2026)**
@@ -59,6 +59,10 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 - [x] **2.9 Admin tem o mesmo acesso financeiro do dono?** a) Quase: não reabre mês, não mexe no plano de contas da rede nem no consolidado integral, como está **(sugestão)** · b) Igual ao dono **→ a (22/12/2026)**
 - [x] **2.10 Monitoramento.** a) Verificação de "no ar" e de erros, com aviso **(sugestão)** · b) Grafana ou Zabbix desde o começo **→ a (22/12/2026)**
 - [x] **2.11 "Separação de matrizes, de afazeres".** O que você quis dizer? **→ separar por academia e unidade, e tarefas por pessoa (22/12/2026)**
+
+- [ ] **2.12 Central de integrações, como já fiz:** rosto e digital ficam no equipamento, com autorização do aluno; admin e dono cadastram equipamento; recepção e gestor cadastram o aluno; saída sempre liberada. a) Confirmo **(sugestão)** · b) Mudar: ____
+- [ ] **2.13 Operador de acesso sem ver mensalidades nem pagamentos, como já fiz.** a) Confirmo **(sugestão)** · b) Volta a ver
+- [ ] **2.14 Deixar o repositório do GitHub privado.** O histórico guarda uma base antiga com 19 alunos. a) Sim **(sugestão)** · b) Fica público. Os dados daquela base eram de gente real? ____
 
 ### 3 · Livro-razão
 
@@ -99,7 +103,7 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 ### 7 · Catraca e academia sem internet
 
 - [ ] **7.1 Marca e modelo da catraca do piloto.** Sem isso o bloco não começa. ____
-- [ ] **7.2 Identificação.** a) Cartão ou QR Code · b) Biometria · c) Facial. As opções b e c são dado sensível na LGPD e pedem consentimento.
+- [x] **7.2 Identificação.** **→ todas: a academia escolhe na central de integrações o que aceita (22/12/2026).** A central, o cadastro por aluno e a catraca simulada ficaram prontos no bloco 2.
 - [ ] **7.3 O que funciona sem internet?** a) Só a entrada, como decidido em 20/11 **(sugestão)** · b) Também vender e receber. A opção b exige regras novas de caixa e estoque.
 - [ ] **7.4 Computador da API local.** a) O da recepção **(sugestão para o piloto)** · b) Um dedicado, sempre ligado
 

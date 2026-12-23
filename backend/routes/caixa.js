@@ -4,6 +4,9 @@ const router = express.Router();
 const AppError = require('../errors/AppError');
 const AuditService = require('../services/AuditService');
 const CaixaService = require('../services/CaixaService');
+const ConferenciaCaixaService = require('../services/ConferenciaCaixaService');
+const { dataLocalISO } = require('../utils/dataLocal');
+const { dataValida, somarDias } = require('../utils/calendario');
 const { actorWithScope, requireScope } = require('../helpers/scope');
 const { PERMISSIONS, podeConfigurarUnidade } = require('../constants/userRoles');
 const { requirePermission, assertActiveOperator } = require('../middlewares/requirePermission');
@@ -35,6 +38,12 @@ router.patch('/politica', async (req, res, next) => {
 router.get('/atual', requirePermission(PERMISSIONS.CAIXA_OPERAR), etapa((req, scope) => CaixaService.atual(ator(req, scope), scope)));
 router.get('/', requirePermission(PERMISSIONS.CAIXA_OPERAR), etapa((req, scope) => CaixaService.listar(req.query || {}, ator(req, scope), scope)));
 router.post('/abrir', requirePermission(PERMISSIONS.CAIXA_OPERAR), etapa((req, scope) => CaixaService.abrir(req.body || {}, ator(req, scope), scope), 201));
+// Conferencia de um dia (padrao: ontem), a mesma conta da rotina da madrugada.
+router.get('/conferencia-do-dia', requirePermission(PERMISSIONS.CAIXA_CONFERIR), etapa((req, scope) => {
+  const dia = String(req.query.dia || somarDias(dataLocalISO(), -1));
+  if (!dataValida(dia)) throw new AppError('Dia invalido', 400, 'DATA_INVALIDA');
+  return ConferenciaCaixaService.conferirDia(scope, dia);
+}));
 router.get('/:id', requirePermission(PERMISSIONS.CAIXA_OPERAR), etapa((req, scope) => CaixaService.detalhe(req.params.id, ator(req, scope), scope)));
 router.post('/:id/movimentos', requirePermission(PERMISSIONS.CAIXA_OPERAR),
   etapa((req, scope) => CaixaService.registrarMovimento(req.params.id, req.body || {}, ator(req, scope), scope), 201));

@@ -16,6 +16,7 @@ import {
   Settings2,
   SlidersHorizontal,
   ShoppingCart,
+  Plug,
   UserCog,
   Users,
   X } from "lucide-react";
@@ -75,6 +76,7 @@ export const menu = [
 // Engrenagem do topo: administracao do sistema.
 export const configMenu = [
   { to: "/configuracoes", label: "Configurações", icon: SlidersHorizontal, permission: UI_PERMISSIONS.NAV_CONFIGURACOES },
+  { to: "/integracoes", label: "Integrações", icon: Plug, permission: UI_PERMISSIONS.INTEGRACOES_MONITORAR },
   { to: "/usuarios-internos", label: "Usuários", icon: UserCog, permission: UI_PERMISSIONS.USUARIOS_VISUALIZAR },
   { to: "/historico-atividades", label: "Histórico", icon: FileClock, permission: UI_PERMISSIONS.NAV_HISTORICO_ATIVIDADES },
   { to: "/platform/onboarding", label: "Onboarding", icon: Settings2, permission: UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING },

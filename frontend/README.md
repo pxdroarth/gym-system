@@ -1,6 +1,6 @@
-# Frontend - Sistema Academia SA
+# Frontend - Gym System
 
-Frontend React + Vite do Sistema Academia SA.
+Frontend React + Vite do Gym System.
 
 ## Instalar dependências
 

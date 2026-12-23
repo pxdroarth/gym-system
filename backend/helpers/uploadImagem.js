@@ -141,7 +141,11 @@ function servirUploads(pastaAbsoluta) {
   };
 }
 
+// Fotos de produto. Em hospedagem com disco separado, UPLOADS_DIR aponta para ele.
+const PASTA_UPLOADS = path.resolve(process.env.UPLOADS_DIR || path.join(__dirname, '../uploads'));
+
 module.exports = {
+  PASTA_UPLOADS,
   tipoPeloConteudo,
   LIMITE_BYTES,
   receberImagem,

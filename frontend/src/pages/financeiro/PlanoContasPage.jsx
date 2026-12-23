@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   createPlanoConta,
   deletePlanoConta,
-  getPlanoContas,
   updatePlanoConta,
 } from "../../services/planoContasService";
 import { confirm } from "../../components/confirm";
@@ -13,8 +12,10 @@ import EmptyState from "../../components/ui/EmptyState";
 import Input from "../../components/ui/Input";
 import Modal from "../../components/ui/Modal";
 import Select from "../../components/ui/Select";
+import RodapeLista from "../../components/ui/RodapeLista";
 import Table from "../../components/ui/Table";
 import useAuth from "../../hooks/useAuth";
+import usePagina from "../../hooks/usePagina";
 import { UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
 
@@ -27,7 +28,9 @@ function tipoBadge(tipo) {
 export default function PlanoContasPage() {
   const { user } = useAuth();
   const podeGerenciar = userHasUiPermission(user, UI_PERMISSIONS.PLANO_CONTAS_GERENCIAR_REDE);
-  const [contas, setContas] = useState([]);
+  const [filtros, setFiltros] = useState({ q: "", tipo: "" });
+  const lista = usePagina("/plano-contas", filtros);
+  const resumo = lista.resposta?.resumo || {};
   const [modalAberto, setModalAberto] = useState(false);
   const [form, setForm] = useState({
     nome: "",
@@ -38,19 +41,6 @@ export default function PlanoContasPage() {
   });
   const [editandoId, setEditandoId] = useState(null);
   const [erro, setErro] = useState(null);
-
-  const carregarContas = async () => {
-    try {
-      const data = await getPlanoContas();
-      setContas(data);
-    } catch (error) {
-      setErro(getApiErrorMessage(error));
-    }
-  };
-
-  useEffect(() => {
-    carregarContas();
-  }, []);
 
   const abrirModal = (conta = null) => {
     setErro(null);
@@ -87,7 +77,7 @@ export default function PlanoContasPage() {
         await createPlanoConta(form);
       }
       fecharModal();
-      carregarContas();
+      lista.recarregar();
     } catch (error) {
       setErro(getApiErrorMessage(error));
     }
@@ -97,16 +87,12 @@ export default function PlanoContasPage() {
     if (!(await confirm({ title: "Excluir categoria", message: "A categoria sai do plano de contas da rede.", confirmText: "Excluir", variant: "danger" }))) return;
     try {
       await deletePlanoConta(id);
-      carregarContas();
+      setErro(null);
+      lista.recarregar();
     } catch (error) {
       setErro(getApiErrorMessage(error));
     }
   };
-
-  const resumo = useMemo(() => ({
-    receitas: contas.filter((conta) => conta.tipo === "receita").length,
-    despesas: contas.filter((conta) => conta.tipo === "despesa").length,
-  }), [contas]);
 
   return (
     <div className="space-y-6">
@@ -126,25 +112,31 @@ export default function PlanoContasPage() {
           <div className="entity-summary-grid">
             <div className="finance-glass-card">
               <div className="finance-glass-card__label">Categorias</div>
-              <div className="finance-glass-card__value">{contas.length}</div>
-              <div className="finance-glass-card__copy">Estrutura de classificação disponível no tenant/unidade atual.</div>
+              <div className="finance-glass-card__value">{resumo.categorias ?? "—"}</div>
+              <div className="finance-glass-card__copy">Valem para todas as unidades da rede.</div>
             </div>
             <div className="finance-glass-card">
               <div className="finance-glass-card__label">Receitas</div>
-              <div className="finance-glass-card__value">{resumo.receitas}</div>
-              <div className="finance-glass-card__copy">Categorias voltadas para entradas financeiras.</div>
+              <div className="finance-glass-card__value">{resumo.receitas ?? "—"}</div>
+              <div className="finance-glass-card__copy">Categorias de dinheiro que entra.</div>
             </div>
             <div className="finance-glass-card">
               <div className="finance-glass-card__label">Despesas</div>
-              <div className="finance-glass-card__value">{resumo.despesas}</div>
-              <div className="finance-glass-card__copy">Categorias voltadas para saídas e custo operacional.</div>
+              <div className="finance-glass-card__value">{resumo.despesas ?? "—"}</div>
+              <div className="finance-glass-card__copy">Categorias de dinheiro que sai.</div>
             </div>
           </div>
 
-          {erro && !modalAberto ? (
-            <EmptyState title={erro} />
-          ) : contas.length === 0 ? (
-            <EmptyState title="Nenhuma conta cadastrada." />
+          <div className="gym-filters">
+            <Input label="Buscar categoria" type="search" value={filtros.q} onChange={(e) => setFiltros({ ...filtros, q: e.target.value })} />
+            <Select label="Tipo" value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })}>
+              <option value="">Todos</option><option value="receita">Receita</option><option value="despesa">Despesa</option>
+            </Select>
+          </div>
+
+          {erro && !modalAberto && <p role="alert">{erro}</p>}
+          {lista.erro ? <p role="alert">{lista.erro}</p> : lista.carregando ? <p role="status">Carregando categorias…</p> : lista.itens.length === 0 ? (
+            <EmptyState title="Nenhuma categoria encontrada." />
           ) : (
             <Table>
               <thead>
@@ -158,7 +150,7 @@ export default function PlanoContasPage() {
                 </tr>
               </thead>
               <tbody>
-                {contas.map((conta) => (
+                {lista.itens.map((conta) => (
                   <tr key={conta.id}>
                     <td className="font-semibold">{conta.nome}</td>
                     <td>{tipoBadge(conta.tipo)}</td>
@@ -180,6 +172,7 @@ export default function PlanoContasPage() {
               </tbody>
             </Table>
           )}
+          <RodapeLista lista={lista} um="categoria" varios="categorias" />
         </div>
       </Card>
 
@@ -190,7 +183,6 @@ export default function PlanoContasPage() {
           <div className="finance-modal-grid">
             <div className="finance-modal-panel">
               <h3 className="finance-modal-panel__title">Dados da categoria</h3>
-              <p className="finance-modal-panel__copy">A estrutura visual ficou mais madura, mas o fluxo de salvar continua exatamente o mesmo.</p>
 
               <div className="grid grid-cols-1 gap-3 mt-4">
                 <Input
@@ -227,35 +219,6 @@ export default function PlanoContasPage() {
                   value={form.dia_sugerido}
                   onChange={(event) => setForm({ ...form, dia_sugerido: event.target.value })}
                 />
-              </div>
-            </div>
-
-            <div className="finance-modal-panel">
-              <h3 className="finance-modal-panel__title">Leitura rápida</h3>
-              <p className="finance-modal-panel__copy">Apoio visual para manter padronização, governança e consistência nas categorias.</p>
-
-              <div className="finance-list mt-4">
-                <div className="finance-list__item">
-                  <div>
-                    <div className="finance-list__title">Tipo da conta</div>
-                    <div className="finance-list__copy">Receita ou despesa, sem alterar a semântica do backend.</div>
-                  </div>
-                  <div className="finance-list__value">{form.tipo}</div>
-                </div>
-                <div className="finance-list__item">
-                  <div>
-                    <div className="finance-list__title">Dia sugerido</div>
-                    <div className="finance-list__copy">Campo opcional para apoio operacional.</div>
-                  </div>
-                  <div className="finance-list__value">{form.dia_sugerido || "-"}</div>
-                </div>
-                <div className="finance-list__item">
-                  <div>
-                    <div className="finance-list__title">Quantidade sugerida</div>
-                    <div className="finance-list__copy">Mantida como metadado de apoio visual.</div>
-                  </div>
-                  <div className="finance-list__value">{form.quantidade_sugerida || "-"}</div>
-                </div>
               </div>
             </div>
           </div>

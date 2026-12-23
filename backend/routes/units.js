@@ -102,6 +102,18 @@ router.get('/me', async (req, res, next) => {
   }
 });
 
+// Unidades da propria Rede: o dono ve todas e cria (22/12/2026).
+router.get('/rede', requirePermission(PERMISSIONS.UNIDADES_CRIAR), async (req, res, next) => {
+  try { res.json(await UnitService.listUnitsByTenant(requireScope(req).tenant_id)); } catch (error) { next(error); }
+});
+
+router.post('/', requirePermission(PERMISSIONS.UNIDADES_CRIAR), async (req, res, next) => {
+  try {
+    const scope = requireScope(req);
+    res.status(201).json(await UnitService.criarUnidade(req.body || {}, scope, actorWithScope(AuditService.getActorFromRequest(req), scope)));
+  } catch (error) { next(error); }
+});
+
 router.get('/tenant/:tenantId', requirePermission(PERMISSIONS.PLATFORM_TENANT_CONFIGURAR), async (req, res, next) => {
   try {
     res.json({ ok: true, data: await UnitService.listUnitsByTenant(req.params.tenantId) });

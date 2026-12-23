@@ -1,5 +1,18 @@
 ﻿# Access Device Platform — Arquitetura
 
+> **Estado em 23/12/2026.** A central de integrações (**engrenagem > Integrações**) implementa este contrato na API central: catálogo em `backend/integracoes/conectores.js`, regras em `backend/services/IntegracaoService.js`. O resto deste documento é o desenho original.
+>
+> | Conector | Situação |
+> | --- | --- |
+> | `simulador` | Pronto. Demonstração, treino e testes |
+> | `http` | Pronto. O equipamento, ou um programa ao lado dele, chama `POST /integracoes/equipamento/passagens` com `X-Equipamento-Chave` e recebe `liberado` ou `negado` com a mensagem para o visor. `POST /integracoes/equipamento/sinal` a cada minuto mostra que está ligado |
+> | `tcp` | Só o cadastro (IP, porta, modelo). Funciona com o programa local do bloco 7: a API na nuvem nunca abre conexão para um IP digitado na tela |
+>
+> - **Passagem repetida não duplica.** O equipamento manda `id_passagem`; o mesmo número devolve a primeira decisão.
+> - **Biometria fica no equipamento.** O sistema guarda "tem ou não tem", data, quem cadastrou e a autorização do aluno. O código da pessoa no equipamento é o número do aluno.
+> - **Cartão e QR Code** ficam embaralhados com a `CREDENCIAL_CHAVE`; a tela mostra só o final do cartão.
+> - **Marca nova:** uma entrada no catálogo e, se ela falar outro formato, um tradutor `ler` que devolve `{ tipo, identificador, sentido, id_passagem }`.
+
 ## Princípio
 
 ```txt

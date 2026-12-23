@@ -31,6 +31,25 @@ Mapear como as rotas de negócio do backend estão protegidas hoje, sem alterar 
 | `GET /painel` | Sessão e unidade | Todos os papéis da unidade |
 | `GET /units/politica-retorno` | Sessão e unidade | Leitura para a tela de Configurações; alterar segue com dono e conta master |
 
+## Bloco 2 · Demonstração no ar (23/12/2026)
+
+| Rotas | Permissão | Papéis |
+|---|---|---|
+| `/auth/sessoes`, `DELETE /auth/sessoes/:id`, `/auth/senha` | A própria sessão | Todos, só para a própria conta. Com senha temporária, só `/auth/*` responde (`403 TROCAR_SENHA`) |
+| `POST /usuarios-internos/:id/senha-temporaria`, `/encerrar-sessoes` | `usuarios:alterar_status` | Admin, dono e conta master, com a hierarquia da GS-03 |
+| `GET /mensalidades*` e `GET /pagamentos*` | `mensalidades:visualizar` | Todos, menos `operador_acesso` (`403`) |
+| Rotas de dinheiro (`/mensalidades`, `/pagamentos`, `/pendencias`, `/caixa`, `/correcoes-meio`, vendas, contas, fechamento, reversões, relatórios, consolidado e dashboard financeiro) | Mais o motivo, para a conta master | Sem motivo válido na sessão e na Rede: `428 MOTIVO_DO_ACESSO`. Configurações ficam de fora |
+| `POST /suporte/acesso` | Conta master | Motivo de 10 letras ou mais, por 1 hora, na auditoria da Rede |
+| `GET /units/rede`, `POST /units` | `unidades:criar` | Dono e conta master |
+| `GET /caixa/conferencia-do-dia` | `caixa:conferir` | Financeiro, admin, dono e conta master |
+| `POST /acessos` com `liberacao_manual` | `acesso:liberacao_manual` | Recepção, gestor, operador de acesso, admin, dono e conta master, com motivo |
+| `/integracoes/catalogo`, `/monitor`, `/passagens`, `GET /equipamentos`, `/testar` | `integracoes:monitorar` | Todos, menos financeiro |
+| `POST`, `PATCH`, `DELETE /integracoes/equipamentos*`, `/chave` | `integracoes:gerenciar` | Admin, dono e conta master |
+| `/integracoes/alunos*`, `/credenciais/:id`, `/teste-de-leitura`, `/passagem-simulada` | `acesso:credenciais_gerenciar` | Recepção, gestor, admin, dono e conta master |
+| `/integracoes/equipamento/passagens`, `/sinal` | Cabeçalho `X-Equipamento-Chave` | O equipamento, só na própria unidade |
+
+Validação em [smoke-bloco2.js](../../tests/scripts/smoke-bloco2.js) e [smoke-integracoes.js](../../tests/scripts/smoke-integracoes.js).
+
 ## L04 · Escritas de venda, produto e estoque
 
 | Rotas | Permissão | Papéis |

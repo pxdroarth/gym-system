@@ -10,7 +10,9 @@ import Select from "../ui/Select";
 import useAuth from "../../hooks/useAuth";
 import { UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
-import { fetchContatosAluno, fetchPendencias, fetchResumoPendencias, registrarContatoAluno } from "../../services/Api";
+import RodapeLista from "../ui/RodapeLista";
+import usePagina from "../../hooks/usePagina";
+import { fetchContatosAluno, fetchPendencias, fetchResumoPendencias, pedirMotivo, registrarContatoAluno } from "../../services/Api";
 
 // Pendencias por estorno e contato com o aluno (L04, sublote B; decisoes de
 // 20/11 e 26/11/2026). Pacote com pagamento estornado mantem o acesso ate o
@@ -195,20 +197,8 @@ function UltimoContato({ contato }) {
 // Bloco do Dashboard.
 export function PendenciasPainel() {
   const perm = usePermissoesPendencias();
-  const [lista, setLista] = useState(null);
-  const [erro, setErro] = useState("");
+  const lista = usePagina("/pendencias", {}, { limite: 10, ativo: perm.ver, semMotivo: true });
   const [contatar, setContatar] = useState(null);
-
-  async function carregar() {
-    try {
-      setErro("");
-      setLista(await fetchPendencias());
-    } catch (error) {
-      setErro(getApiErrorMessage(error));
-      setLista([]);
-    }
-  }
-  useEffect(() => { if (perm.ver) carregar(); }, [perm.ver]);
   if (!perm.ver) return null;
 
   return (
@@ -219,15 +209,16 @@ export function PendenciasPainel() {
           <p>Mensalidades com pagamento estornado e saldo em aberto.</p>
         </div>
       </div>
-      {erro && <p role="alert">{erro}</p>}
-      {lista === null ? <p role="status">Carregando pendências…</p> : lista.length === 0 ? (
+      {lista.precisaMotivo ? (
+        <p>Informe o motivo para ver o financeiro desta academia. <Button size="sm" variant="secondary" onClick={async () => { if (await pedirMotivo()) lista.recarregar(); }}>Informar motivo</Button></p>
+      ) : lista.erro ? <p role="alert">{lista.erro}</p> : lista.carregando ? <p role="status">Carregando pendências…</p> : lista.itens.length === 0 ? (
         <p>Nenhuma pendência por estorno.</p>
       ) : (
         <div className="ui-table-wrap">
           <table className="ui-table" aria-label="Pendências para contatar">
             <thead><tr><th>Aluno</th><th>Saldo</th><th>Acesso</th><th>Último contato</th><th /></tr></thead>
             <tbody>
-              {lista.map((p) => (
+              {lista.itens.map((p) => (
                 <tr key={p.mensalidade_id} data-pendencia-mensalidade={p.mensalidade_id}>
                   <td>
                     <Link to={`/alunos/${p.aluno_id}`} className="font-semibold">{p.aluno_nome}</Link>
@@ -247,7 +238,8 @@ export function PendenciasPainel() {
           </table>
         </div>
       )}
-      {contatar && <ContatarAlunoModal pendencia={contatar} onClose={() => setContatar(null)} onRegistrado={carregar} />}
+      {contatar && <ContatarAlunoModal pendencia={contatar} onClose={() => setContatar(null)} onRegistrado={lista.recarregar} />}
+      <RodapeLista lista={lista} um="pendência" varios="pendências" />
     </Card>
   );
 }

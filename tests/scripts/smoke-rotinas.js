@@ -37,7 +37,7 @@ rodar('smoke-rotinas', async () => {
   check('dono nao dispara copia -> 403', (await req('POST', '/rotinas/backup/executar', { s: owner, unit: matriz })).s === 403);
   check('sem sessao -> 401', (await req('GET', '/rotinas')).s === 401);
   let r = await req('GET', '/rotinas', { s: master });
-  check('conta master ve as tres rotinas', r.s === 200 && r.j.rotinas.map((x) => x.chave).join() === 'contas_recorrentes,backup,consistencia', r.t);
+  check('conta master ve as cinco rotinas', r.s === 200 && r.j.rotinas.map((x) => x.chave).join() === 'contas_recorrentes,backup,consistencia,conferencia_caixa,verificacao_logs', r.t);
   check('agendamento desligado no teste', r.j.agendamento_ligado === false);
   check('rotina inexistente -> 404', (await req('POST', '/rotinas/constructor/executar', { s: master })).s === 404);
 
@@ -135,7 +135,7 @@ rodar('smoke-rotinas', async () => {
   check('antes das 3h nao roda', (await RotinaService.verificar(as(D, '02:59'))).length === 0);
   const [a, b] = await Promise.all([RotinaService.verificar(as(D, '03:00')), RotinaService.verificar(as(D, '03:00'))]);
   const doDia = async (dia) => db.all("SELECT rotina, status, tentativas FROM rotina_execucao WHERE dia = ? AND origem = 'agendada' ORDER BY id", [dia]);
-  check('duas APIs ao mesmo tempo: cada rotina roda uma vez', a.length + b.length === 3 && (await doDia(D)).length === 3, [a.length, b.length]);
+  check('duas APIs ao mesmo tempo: cada rotina roda uma vez', a.length + b.length === 5 && (await doDia(D)).length === 5, [a.length, b.length]);
   check('mais tarde no mesmo dia nao repete', (await RotinaService.verificar(as(D, '18:00'))).length === 0);
   const D2 = somarDias(D, 1);
   const original = RotinaService.ROTINAS.contas_recorrentes.executar;
@@ -149,7 +149,7 @@ rodar('smoke-rotinas', async () => {
   const avisos = await RotinaService.alertas();
   check('a falha vira aviso para a conta master', avisos.some((x) => x.rotina === 'contas_recorrentes' && x.tipo === 'falhou'), avisos);
   check('dono da rede nao recebe o aviso', (await req('GET', '/rotinas/alertas', { s: owner, unit: matriz })).s === 403);
-  check('a falha de uma nao impede as outras', (await doDia(D2)).filter((x) => x.status !== 'falhou').length === 2);
+  check('a falha de uma nao impede as outras', (await doDia(D2)).filter((x) => x.status !== 'falhou').length === 4);
   r = await req('GET', '/rotinas/historico?pagina=1&limite=5', { s: master });
   check('historico paginado', r.s === 200 && r.j.data.length === 5 && r.j.total >= 8, r.t);
   await db.run('DELETE FROM rotina_execucao WHERE dia >= ?', [D]);

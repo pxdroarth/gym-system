@@ -7,7 +7,8 @@ import {
   setStoredUser,
 } from "../utils/authStorage";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+// No build, a API fica no mesmo endereco das telas, em /api (SERVIR_TELAS).
+export const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:3001');
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -134,11 +135,33 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Conta master no dinheiro de uma academia: a API responde 428 ate o motivo ser
+// informado. A janela (MotivoDoAcesso) abre uma vez so, mesmo com varios pedidos
+// na mesma tela, e cada pedido se repete depois. `semMotivo` no pedido evita a
+// janela em aviso de fundo.
+let janelaDeMotivo = null;
+let motivoEmCurso = null;
+export function setJanelaDeMotivo(abrir) {
+  janelaDeMotivo = abrir;
+}
+export function pedirMotivo() {
+  if (!janelaDeMotivo) return Promise.resolve(false);
+  motivoEmCurso = motivoEmCurso || janelaDeMotivo().finally(() => { motivoEmCurso = null; });
+  return motivoEmCurso;
+}
+export const faltaMotivo = (error) => error?.response?.data?.code === "MOTIVO_DO_ACESSO";
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error?.config;
     const status = error?.response?.status;
+
+    if (faltaMotivo(error) && originalRequest && !originalRequest.semMotivo && !originalRequest._comMotivo) {
+      if (!(await pedirMotivo())) return Promise.reject(error);
+      originalRequest._comMotivo = true;
+      return api(originalRequest);
+    }
 
     if (!originalRequest || status !== 401 || originalRequest._retry || shouldSkipRefreshRetry(originalRequest)) {
       return Promise.reject(error);
@@ -241,7 +264,7 @@ export async function fetchPendencias(params = {}) {
 }
 
 export async function fetchResumoPendencias() {
-  const response = await api.get("/pendencias/resumo");
+  const response = await api.get("/pendencias/resumo", { semMotivo: true });
   return response.data;
 }
 

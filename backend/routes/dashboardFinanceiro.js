@@ -4,6 +4,7 @@ const db = require('../dbHelper');
 const { sincronizarFinanceiro } = require('../services/FinanceService');
 const { calcularKpisFinanceiros } = require('../services/FinanceiroKpiService');
 const { requireScope } = require('../helpers/scope');
+const { responderErro } = require('../helpers/responderErro');
 const { PERMISSIONS } = require('../constants/userRoles');
 const { requirePermission } = require('../middlewares/requirePermission');
 
@@ -18,7 +19,7 @@ router.get('/', async (req, res) => {
     );
     res.json(contas);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -28,8 +29,7 @@ router.get('/kpis', async (req, res) => {
     const data = await calcularKpisFinanceiros(req.query || {}, scope);
     res.json(data);
   } catch (error) {
-    console.error('Erro em /dashboard/financeiro/kpis:', error);
-    res.status(500).json({ erro: 'Erro ao gerar KPIs do financeiro' });
+    responderErro(res, error);
   }
 });
 
@@ -39,8 +39,7 @@ router.post('/sincronizar', requirePermission(PERMISSIONS.FINANCEIRO_SINCRONIZAR
     const resumo = await sincronizarFinanceiro(scope);
     res.json({ ok: true, message: 'Sincronizacao executada com sucesso!', resumo });
   } catch (e) {
-    console.error('Erro ao sincronizar financeiro:', e);
-    res.status(500).json({ ok: false, error: e.message });
+    responderErro(res, e);
   }
 });
 

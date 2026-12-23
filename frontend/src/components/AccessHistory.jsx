@@ -45,13 +45,13 @@ const alunoDaEntrada = (row) => (row.aluno_nome ? { id: row.aluno_id, nome: row.
 
 export default function AccessHistory({ rows, unit }) {
   return <Table aria-label="Histórico de acessos">
-    <thead><tr><th>Data e hora</th><th>Aluno</th><th>Operador</th><th>Unidade</th><th>Resultado</th><th>Motivo</th></tr></thead>
+    <thead><tr><th>Data e hora</th><th>Aluno</th><th>Quem registrou</th><th>Unidade</th><th>Resultado</th><th>Motivo</th></tr></thead>
     <tbody>{rows.length ? rows.map((row) => {
       const allowed = allowedAccess(row);
       return <tr key={row.id}>
         <td className="whitespace-nowrap">{accessDateTime(row.data_hora)}</td>
         <td><StudentIdentity student={alunoDaEntrada(row)} /></td>
-        <td>{row.operador_nome || "—"}</td>
+        <td>{row.operador_nome || row.equipamento_nome || "—"}</td>
         <td><span className="inline-flex items-center gap-2"><Building2 size={15} />{unit?.nome}</span></td>
         <td><Badge tone={allowed ? "green" : "red"}>{allowed ? <CircleCheck size={13} /> : <CircleX size={13} />}{allowed ? "Permitido" : "Negado"}</Badge></td>
         <td>{row.motivo_bloqueio?.replaceAll("_", " ") || "—"}</td>

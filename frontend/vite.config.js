@@ -36,23 +36,26 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       devOptions: { enabled: false }, // SW desligado no dev
-      includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png'],
+      includeAssets: ['favicon-64.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Sistema Academia SA',
-        short_name: 'AcademiaSA',
+        name: 'Gym System',
+        short_name: 'Gym System',
+        lang: 'pt-BR',
         start_url: '/',
         scope: '/',
         display: 'standalone',
         background_color: '#ffffff',
-        theme_color: '#6C4FFF',
+        theme_color: '#1d4ed8',
         icons: [
-          { src: 'logo192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'logo512.png', sizes: '512x512', type: 'image/png' }
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
       },
       workbox: {
         // Não cachear chamadas ao backend
         navigateFallbackDenylist: [/^\/api\//, /^http/],
+        // Copia salva so das telas; dados da academia nunca ficam no navegador.
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
       },
     })
   ]

@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState } from "react";
 import { AlertTriangle, Boxes, PackagePlus, ShieldAlert } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import { toast } from "react-toastify";
 import { confirm } from "../../components/confirm";
-import { deleteProduto, fetchProdutos } from "../../services/produtoService";
+import { deleteProduto } from "../../services/produtoService";
+import { API_BASE_URL } from "../../services/Api";
+import usePagina from "../../hooks/usePagina";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -13,14 +15,13 @@ import EmptyState from "../../components/ui/EmptyState";
 import KpiCard from "../../components/ui/KpiCard";
 import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
+import RodapeLista from "../../components/ui/RodapeLista";
 import StockBar from "../../components/ui/StockBar";
 import Table from "../../components/ui/Table";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
 import ProdutoForm from "./ProdutoForm";
 import useAuth from "../../hooks/useAuth";
 import { UI_PERMISSIONS, userHasUiPermission } from "../../utils/permissions";
-
-const API_URL = import.meta.env?.VITE_API_URL || "http://localhost:3001";
 
 function formatarMoeda(valor) {
   return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -36,29 +37,17 @@ export default function ProdutosPage() {
   const [nivel, setNivel] = useState("");
   const busca = params.get("busca") || "";
   const podeGerenciar = userHasUiPermission(user, UI_PERMISSIONS.PRODUTOS_GERENCIAR);
-  const [produtos, setProdutos] = useState([]);
+  const lista = usePagina("/produtos", { q: busca.trim(), nivel });
+  const resumo = lista.resposta?.resumo || {};
   const [editProduto, setEditProduto] = useState(null);
   const [modalProdutoAberto, setModalProdutoAberto] = useState(false);
-
-  useEffect(() => {
-    carregarProdutos();
-  }, []);
-
-  async function carregarProdutos() {
-    try {
-      const dados = await fetchProdutos();
-      setProdutos(Array.isArray(dados) ? dados : []);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error));
-    }
-  }
 
   async function handleDelete(id) {
     if (await confirm({ title: "Excluir produto", message: "O produto sai do catálogo. As vendas já feitas continuam registradas.", confirmText: "Excluir", variant: "danger" })) {
       try {
         await deleteProduto(id);
         toast.success("Produto excluído!");
-        carregarProdutos();
+        lista.recarregar();
       } catch (error) {
         toast.error(getApiErrorMessage(error));
       }
@@ -80,20 +69,6 @@ export default function ProdutosPage() {
     setModalProdutoAberto(false);
   }
 
-  const estoqueTotal = useMemo(
-    () => produtos.reduce((total, produto) => total + Number(produto.estoque || 0), 0),
-    [produtos]
-  );
-  const totalEstoqueBaixo = produtos.filter(estoqueBaixo).length;
-  const estoqueMaximo = Math.max(...produtos.map((produto) => Number(produto.estoque || 0)), 1);
-  const valorCatalogo = useMemo(
-    () => produtos.reduce((total, produto) => total + (Number(produto.preco || 0) * Number(produto.estoque || 0)), 0),
-    [produtos]
-  );
-
-  const filtrados = produtos.filter((p) => p.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))
-    && (nivel === "" || (nivel === "zerado" ? Number(p.estoque) === 0 : estoqueBaixo(p) && Number(p.estoque) > 0)));
-
   return (
     <div className="gym-module">
       <PageHeader
@@ -103,10 +78,10 @@ export default function ProdutosPage() {
       />
 
       <div className="ui-status-grid">
-        <KpiCard label="Produtos" value={produtos.length} icon={<PackagePlus size={20} />} tone="blue" />
-        <KpiCard label="Estoque total" value={estoqueTotal} icon={<Boxes size={20} />} tone="green" />
-        <KpiCard label="Estoque baixo" value={totalEstoqueBaixo} icon={<AlertTriangle size={20} />} tone="amber" />
-        <KpiCard label="Valor estimado" value={formatarMoeda(valorCatalogo)} icon={<ShieldAlert size={20} />} tone="gray" />
+        <KpiCard label="Produtos" value={resumo.produtos ?? "—"} icon={<PackagePlus size={20} />} tone="blue" />
+        <KpiCard label="Estoque total" value={resumo.estoque_total ?? "—"} icon={<Boxes size={20} />} tone="green" />
+        <KpiCard label="Estoque baixo" value={resumo.estoque_baixo ?? "—"} icon={<AlertTriangle size={20} />} tone="amber" />
+        <KpiCard label="Valor estimado" value={formatarMoeda(resumo.valor_catalogo)} icon={<ShieldAlert size={20} />} tone="gray" />
       </div>
 
       <Card className="gym-panel gym-filters">
@@ -119,7 +94,7 @@ export default function ProdutosPage() {
       </Card>
       <Card>
         <div className="p-4">
-          {filtrados.length === 0 ? (
+          {lista.erro ? <p role="alert">{lista.erro}</p> : lista.carregando ? <p role="status">Carregando produtos…</p> : lista.itens.length === 0 ? (
             <EmptyState title="Nenhum produto encontrado." description="Confira a busca e o filtro de estoque." />
           ) : (
             <Table>
@@ -133,13 +108,13 @@ export default function ProdutosPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtrados.map((produto) => (
+                {lista.itens.map((produto) => (
                   <tr key={produto.id}>
                     <td>
                       <div className="product-table__item">
                         <div className="product-thumb">
                           {produto.imagem ? (
-                            <img src={`${API_URL}${produto.imagem}`} alt={produto.nome} />
+                            <img src={`${API_BASE_URL}${produto.imagem}`} alt={produto.nome} />
                           ) : (
                             <div className="product-thumb__fallback">Sem imagem</div>
                           )}
@@ -153,7 +128,7 @@ export default function ProdutosPage() {
                     <td className="font-semibold">{formatarMoeda(produto.preco)}</td>
                     <td>
                       <div className="product-stock-cell">
-                        <StockBar value={produto.estoque} max={estoqueMaximo} />
+                        <StockBar value={produto.estoque} max={resumo.maior_estoque} />
                         <div className="product-stock-cell__meta">
                           <Badge tone={estoqueBaixo(produto) ? "amber" : "green"}>
                             {estoqueBaixo(produto) ? "Baixo" : "Saudável"}
@@ -184,6 +159,7 @@ export default function ProdutosPage() {
               </tbody>
             </Table>
           )}
+          <RodapeLista lista={lista} um="produto" varios="produtos" />
         </div>
       </Card>
 
@@ -193,7 +169,7 @@ export default function ProdutosPage() {
             produto={editProduto}
             onSuccess={() => {
               fecharModalProduto();
-              carregarProdutos();
+              lista.recarregar();
             }}
             onCancel={fecharModalProduto}
           />

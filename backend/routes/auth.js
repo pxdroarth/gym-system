@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const AuthService = require('../services/AuthService');
+const { assertActiveOperator } = require('../middlewares/requirePermission');
+const { MINIMO } = require('../utils/senha');
 
 router.use((_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -83,5 +85,20 @@ router.get('/me', (req, res) => {
 
   res.json({ ok: true, data: req.operator });
 });
+
+// Minha conta (GS-04 e GS-05): sessoes e senha da propria pessoa. Papel,
+// situacao e unidades continuam so em Usuarios.
+const daConta = (fn) => async (req, res, next) => {
+  try {
+    const operador = assertActiveOperator(req);
+    res.json({ ok: true, data: await fn(req, operador) });
+  } catch (error) {
+    next(error);
+  }
+};
+router.get('/sessoes', daConta((req, operador) => AuthService.listarSessoes(operador.id, req.authSession?.id)));
+router.delete('/sessoes/:id', daConta((req, operador) => AuthService.encerrarSessao(req.params.id, operador, req)));
+router.get('/senha', daConta(async () => ({ minimo: MINIMO })));
+router.post('/senha', daConta((req, operador) => AuthService.trocarSenha(req.body || {}, operador, req.authSession?.id, req)));
 
 module.exports = router;

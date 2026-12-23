@@ -1,4 +1,4 @@
-# Sistema Academia SA
+# Gym System
 
 Sistema web para gestão operacional e administrativa de academias. O projeto centraliza cadastros, planos, mensalidades, pagamentos, acessos, produtos, vendas, financeiro restrito, auditoria técnica e governança de Rede/Unidade.
 
@@ -73,6 +73,10 @@ No frontend:
 cd frontend
 npm install
 ```
+
+## Publicar
+
+Guia em [docs/setup/publicacao.md](docs/setup/publicacao.md).
 
 ## Rodar o backend
 

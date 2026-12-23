@@ -3,11 +3,13 @@ const router = express.Router();
 const path = require('path');
 const { runQuery, runGet, runExecute } = require('../dbHelper');
 const { requireScope } = require('../helpers/scope');
+const { responderErro } = require('../helpers/responderErro');
+const { recortar } = require('../utils/paginacao');
 const { requirePermission } = require('../middlewares/requirePermission');
 const { PERMISSIONS } = require('../constants/userRoles');
-const { receberImagem, validarImagem, gravarImagem, removerArquivo } = require('../helpers/uploadImagem');
+const { receberImagem, validarImagem, gravarImagem, removerArquivo, PASTA_UPLOADS } = require('../helpers/uploadImagem');
 
-const uploadDir = path.join(__dirname, '../uploads/produtos');
+const uploadDir = path.join(PASTA_UPLOADS, 'produtos');
 
 const gerenciarProdutos = requirePermission(PERMISSIONS.PRODUTOS_GERENCIAR);
 
@@ -43,22 +45,7 @@ router.use(requirePermission(PERMISSIONS.PRODUTOS_VISUALIZAR));
 router.get('/', async (req, res) => {
   try {
     const scope = requireScope(req);
-    const { q, estoque_baixo, sem_estoque } = req.query;
-    const filtros = ['tenant_id = ?', 'unit_id = ?'];
-    const params = [scope.tenant_id, scope.unit_id];
-
-    if (q) {
-      filtros.push(`(LOWER(nome) LIKE ? OR LOWER(COALESCE(descricao, '')) LIKE ?)`);
-      params.push(`%${String(q).trim().toLowerCase()}%`, `%${String(q).trim().toLowerCase()}%`);
-    }
-
-    if (sem_estoque === '1') {
-      filtros.push('estoque = 0');
-    } else if (estoque_baixo === '1') {
-      filtros.push('estoque > 0 AND estoque <= 5');
-    }
-
-    const where = `WHERE ${filtros.join(' AND ')}`;
+    const { estoque_baixo, sem_estoque, nivel } = req.query;
     const rows = await runQuery(`
       SELECT *,
              CASE
@@ -67,12 +54,29 @@ router.get('/', async (req, res) => {
                ELSE 'ok'
              END AS status_estoque
       FROM produto
-      ${where}
-      ORDER BY nome ASC
-    `, params);
-    res.json(rows);
+      WHERE tenant_id = ? AND unit_id = ?
+      ORDER BY nome ASC, id
+    `, [scope.tenant_id, scope.unit_id]);
+    const estoque = (p) => Number(p.estoque || 0);
+    // `nivel` e o filtro da tela (baixo = ate 10); os outros dois sao os de antes.
+    const filtro = sem_estoque === '1' || nivel === 'zerado' ? (p) => estoque(p) === 0
+      : nivel === 'baixo' ? (p) => estoque(p) > 0 && estoque(p) <= 10
+        : estoque_baixo === '1' ? (p) => estoque(p) > 0 && estoque(p) <= 5 : () => true;
+    const lista = recortar(rows.filter(filtro), req.query, ['nome', 'descricao']);
+    if (Array.isArray(lista)) return res.json(lista);
+    // Os totais do topo da tela sao do catalogo inteiro, nao da pagina.
+    return res.json({
+      ...lista,
+      resumo: {
+        produtos: rows.length,
+        estoque_total: rows.reduce((t, p) => t + estoque(p), 0),
+        estoque_baixo: rows.filter((p) => estoque(p) <= 10).length,
+        maior_estoque: Math.max(1, ...rows.map(estoque)),
+        valor_catalogo: rows.reduce((t, p) => t + Math.round(Number(p.preco || 0) * 100) * estoque(p), 0) / 100,
+      },
+    });
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -86,7 +90,7 @@ router.get('/:id', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Produto não encontrado' });
     res.json(row);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -171,7 +175,7 @@ router.patch('/:id/estoque', gerenciarProdutos, async (req, res) => {
     const atualizado = await runGet('SELECT * FROM produto WHERE id = ? AND tenant_id = ? AND unit_id = ?', [id, scope.tenant_id, scope.unit_id]);
     res.json(atualizado);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -196,7 +200,7 @@ router.delete('/:id', gerenciarProdutos, async (req, res) => {
     if (result.changes === 0) return res.status(404).json({ error: 'Produto não encontrado para deletar' });
     res.json({ message: 'Produto deletado com sucesso' });
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 

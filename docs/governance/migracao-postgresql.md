@@ -22,6 +22,8 @@ DATABASE_URL=postgresql://<usuario>:<senha>@<host>:5432/postgres
 DATABASE_CA_FILE=C:\caminho\certificado.crt
 ```
 
+Em hospedagem que só guarda variáveis, use `DATABASE_CA` com o texto do certificado.
+
 Caracteres especiais na senha precisam ser codificados na URL (`@` vira `%40`). Fora do próprio computador, a conexão sem certificado válido é recusada.
 
 ## Copiar os dados
@@ -73,5 +75,7 @@ Cada mudança de tabela entra em dois lugares: no `ensure...` do SQLite e num ar
 - Cópia do ano fictício: 68.789 linhas em 40 tabelas, em 7,4 s, sem diferença.
 - Com esses dados, 20 de 21 consultas devolveram resposta idêntica, byte a byte, nos dois bancos. A diferença, no histórico de atividades, é o registro do login de cada teste. A mais lenta levou 242 ms.
 - Duas APIs ao mesmo tempo: um pagamento em dez reenvios, três vendas para três itens, um caixa aberto em seis tentativas.
+
+**Bloco 2 (23/12/2026).** A migração `004_bloco2.sql` entrou, com 35 testes nos dois bancos. Um índice novo derrubou a lista de acessos de 120 ms para 8 ms com o ano fictício. Com 50 pessoas ao mesmo tempo, 95% das leituras em 94 ms e das gravações em 21 ms, sem erro (`tests/scripts/carga.js`, banco na mesma máquina).
 
 **Ainda não testado:** o Supabase de verdade. A distância até o servidor soma tempo a cada consulta, e as metas do ADR-008 precisam ser medidas lá.

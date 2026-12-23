@@ -53,7 +53,8 @@ pnpm-debug.log*
 # =========================
 # Banco local SQLite
 # =========================
-backend/*.sqlite
+backend/**/*.sqlite
+backend/*.db
 backend/*.sqlite-shm
 backend/*.sqlite-wal
 # L07.1: gabarito gerado junto com a base ficticia

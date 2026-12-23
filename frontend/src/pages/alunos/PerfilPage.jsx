@@ -18,6 +18,8 @@ import { MEIOS_PAGAMENTO, PagamentosMensalidadeModal, usePermissoesEstornoPagame
 import { numeroBR } from "../../utils/formato";
 import ModalMotivo from "../../components/ui/ModalMotivo";
 import { fetchPlanos } from "../../services/planoService";
+import CredenciaisAluno from "../../components/acesso/CredenciaisAluno";
+import LiberarEntrada from "../../components/acesso/LiberarEntrada";
 import { PendenciasAluno, mensagemAcessoPendencia } from "../../components/pendencias/Pendencias";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -157,6 +159,7 @@ export default function PerfilPage() {
   const pagamentosEmAndamento = useRef(new Set());
   const [, setVersaoTentativas] = useState(0);
   const [simulandoAcesso, setSimulandoAcesso] = useState(false);
+  const [liberando, setLiberando] = useState(false);
   // Cancelamento e trancamento (10/12/2026): tipo do pedido aberto no modal.
   const [pedidoContrato, setPedidoContrato] = useState(null);
 
@@ -170,7 +173,9 @@ export default function PerfilPage() {
     }
   }
 
+  const canVerMensalidades = userHasUiPermission(user, UI_PERMISSIONS.MENSALIDADES_VISUALIZAR);
   async function carregarMensalidades() {
+    if (!canVerMensalidades) return;
     try {
       const data = await fetchMensalidadesPorAluno(id, paginaMensalidade, 10);
       setMensalidades(data.mensalidades || []);
@@ -205,6 +210,8 @@ export default function PerfilPage() {
     carregarAcessos();
   }, [id, paginaAcesso]);
 
+  const canCredenciais = userHasUiPermission(user, UI_PERMISSIONS.ACESSO_CREDENCIAIS_GERENCIAR);
+  const canLiberar = userHasUiPermission(user, UI_PERMISSIONS.ACESSO_LIBERACAO_MANUAL);
   const canVerPlanos = userHasUiPermission(user, UI_PERMISSIONS.PLANOS_VISUALIZAR);
   useEffect(() => {
     if (canVerPlanos) fetchPlanos().then(setPlanos).catch(() => setPlanos([]));
@@ -399,10 +406,10 @@ export default function PerfilPage() {
               <div className="profile-hero__stat-label">Último acesso</div>
               <div className="profile-hero__stat-value text-base leading-snug">{ultimoAcesso}</div>
             </div>
-            <div className="profile-hero__stat">
+            {canVerMensalidades && <div className="profile-hero__stat">
               <div className="profile-hero__stat-label">Pendências na página de mensalidades</div>
               <div className="profile-hero__stat-value">{mensalidadesPendentes}</div>
-            </div>
+            </div>}
             <div className="profile-hero__stat">
               <div className="profile-hero__stat-label">Contato</div>
               <div className="profile-hero__stat-value text-base leading-snug">{aluno.telefone || "Não informado"}</div>
@@ -417,9 +424,9 @@ export default function PerfilPage() {
         <TabButton active={abaAtiva === "informacoes"} onClick={() => setAbaAtiva("informacoes")}>
           Informações
         </TabButton>
-        <TabButton active={abaAtiva === "mensalidades"} onClick={() => setAbaAtiva("mensalidades")}>
+        {canVerMensalidades && <TabButton active={abaAtiva === "mensalidades"} onClick={() => setAbaAtiva("mensalidades")}>
           Mensalidades
-        </TabButton>
+        </TabButton>}
         <TabButton active={abaAtiva === "acessos"} onClick={() => setAbaAtiva("acessos")}>
           Acessos
         </TabButton>
@@ -480,7 +487,7 @@ export default function PerfilPage() {
 
       {abaAtiva === "informacoes" && (
         <div className="gym-columns">
-          <Card className="gym-panel">
+          {canVerMensalidades && <Card className="gym-panel">
             <div className="gym-panel__head">
               <h2 className="ui-section-title">Últimas mensalidades</h2>
               <Button size="sm" variant="secondary" onClick={() => setAbaAtiva("mensalidades")}>Ver mensalidades</Button>
@@ -490,7 +497,7 @@ export default function PerfilPage() {
                 <td>{formatarData(item.vencimento)}</td><td>{formatarMoeda(item.valor_cobrado)}</td><td>{badgeMensalidade(item.status)}</td>
               </tr>) : <tr><td colSpan={3}>Nenhuma mensalidade registrada.</td></tr>}</tbody>
             </Table>
-          </Card>
+          </Card>}
           <Card className="gym-panel">
             <div className="gym-panel__head">
               <h2 className="ui-section-title">Últimos acessos</h2>
@@ -695,6 +702,13 @@ export default function PerfilPage() {
         </Card>
       )}
 
+      {abaAtiva === "acessos" && canCredenciais && (
+        <Card className="gym-panel mb-4">
+          <h2 className="ui-section-title">Formas de entrada</h2>
+          <CredenciaisAluno aluno={aluno} />
+        </Card>
+      )}
+      {liberando && <LiberarEntrada aluno={aluno} onClose={() => setLiberando(false)} onLiberada={carregarAcessos} />}
       {abaAtiva === "acessos" && (
         <Card>
           <div className="entity-toolbar">
@@ -706,6 +720,7 @@ export default function PerfilPage() {
               </div>
             </div>
             <div className="entity-toolbar__actions">
+              {canLiberar && <Button variant="secondary" onClick={() => setLiberando(true)}>Liberar com motivo</Button>}
               <Button onClick={testarAcesso} disabled={simulandoAcesso}>
                 {simulandoAcesso ? "Testando..." : "Testar Acesso"}
               </Button>

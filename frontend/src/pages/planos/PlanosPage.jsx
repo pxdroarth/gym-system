@@ -5,10 +5,12 @@ import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
+import RodapeLista from "../../components/ui/RodapeLista";
+import Input from "../../components/ui/Input";
 import Table from "../../components/ui/Table";
 import useAuth from "../../hooks/useAuth";
+import usePagina from "../../hooks/usePagina";
 import { api } from "../../services/Api";
-import { fetchPlanos } from "../../services/planoService";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
 import { UI_PERMISSIONS, podeConfigurarUnidade, userHasUiPermission } from "../../utils/permissions";
 import ModalPlanoForm from "./ModalPlanoForm";
@@ -39,7 +41,7 @@ function PoliticaRetorno({ unidade }) {
   }
 
   return (
-    <Card>
+    <Card className="gym-panel">
       <form onSubmit={salvar} className="flex flex-wrap items-end gap-3">
         <label className="ui-field">
           <span className="ui-field__label">Cobrança no retorno · {unidade.nome}</span>
@@ -58,27 +60,11 @@ function PoliticaRetorno({ unidade }) {
 
 export default function PlanosPage() {
   const { user, currentUnit } = useAuth();
-  const [planos, setPlanos] = useState([]);
-  const [carregando, setCarregando] = useState(true);
+  const [busca, setBusca] = useState("");
+  const lista = usePagina("/planos", { q: busca.trim() });
   const [mostrarModal, setMostrarModal] = useState(false);
   const [planoEditar, setPlanoEditar] = useState(null);
   const canManagePlanos = userHasUiPermission(user, UI_PERMISSIONS.PLANOS_GERENCIAR);
-
-  useEffect(() => {
-    carregarPlanos();
-  }, []);
-
-  async function carregarPlanos() {
-    setCarregando(true);
-    try {
-      const data = await fetchPlanos();
-      setPlanos(data);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error));
-    } finally {
-      setCarregando(false);
-    }
-  }
 
   function abrirModalNovo() {
     setPlanoEditar(null);
@@ -110,14 +96,14 @@ export default function PlanosPage() {
         <div className="ui-section-header">
           <div>
             <h2 className="ui-section-title">Planos Cadastrados</h2>
-            <p className="ui-section-subtitle">{planos.length} plano(s) disponível(is).</p>
           </div>
+          <Input label="Buscar plano" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
 
-        {carregando ? (
+        {lista.erro ? <p role="alert">{lista.erro}</p> : lista.carregando ? (
           <EmptyState title="Carregando planos..." />
-        ) : planos.length === 0 ? (
-          <EmptyState title="Nenhum plano cadastrado." />
+        ) : lista.itens.length === 0 ? (
+          <EmptyState title={busca.trim() ? "Nenhum plano com esse nome." : "Nenhum plano cadastrado."} />
         ) : (
           <Table>
             <thead>
@@ -132,7 +118,7 @@ export default function PlanosPage() {
               </tr>
             </thead>
             <tbody>
-              {planos.map((plano) => (
+              {lista.itens.map((plano) => (
                 <tr key={plano.id}>
                   <td className="font-semibold">{plano.nome}</td>
                   <td>{plano.descricao || "-"}</td>
@@ -163,6 +149,7 @@ export default function PlanosPage() {
             </tbody>
           </Table>
         )}
+        <RodapeLista lista={lista} um="plano" varios="planos" />
       </Card>
 
       {canManagePlanos ? (
@@ -171,7 +158,7 @@ export default function PlanosPage() {
           onClose={fecharModal}
           planoEdicao={planoEditar}
           onSalvar={async () => {
-            await carregarPlanos();
+            await lista.recarregar();
             fecharModal();
           }}
         />

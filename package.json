@@ -1,10 +1,12 @@
 {
-  "name": "backend-academia",
-  "version": "1.0.0",
-  "description": "API Node.js Express para academia",
+  "name": "gym-system",
+  "version": "0.9.0-alpha",
+  "description": "API do Gym System",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
+    "start:publicado": "node backend/scripts/iniciarPublicado.js",
+    "vigiar": "node backend/scripts/vigiar.js",
     "backend": "node backend/server.js",
     "db:seed:dev": "node backend/scripts/seedDev.js",
     "db:backup": "node backend/scripts/backupManual.js",
@@ -26,11 +28,14 @@
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "multer": "^2.0.0",
-    "mysql2": "^3.14.1",
     "pg": "^8.23.1",
-    "sqlite3": "^5.1.7"
+    "sqlite3": "^6.0.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0"
+  },
+  "private": true,
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }

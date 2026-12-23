@@ -15,7 +15,9 @@ const AuditService = require('./AuditService');
 const AuthService = require('./AuthService');
 const { USER_ROLES, USER_STATUS, USER_ROLE_VALUES, USER_STATUS_VALUES, isValidRole, isValidStatus } = require('../constants/userRoles');
 const { TENANT_STATUS, UNIT_STATUS, USER_SCOPE_STATUS } = require('../constants/scope');
+const crypto = require('crypto');
 const { hashPassword } = require('../utils/passwordHash');
+const { validarSenhaNova } = require('../utils/senha');
 
 const ORIGEM = 'usuarios_internos';
 
@@ -307,6 +309,7 @@ async function criarUsuario(payload = {}, operator, scope) {
   if (!data.login && !data.email) throw new AppError('login ou email e obrigatorio', 400, 'USUARIO_IDENTIFICADOR_OBRIGATORIO');
   if (!isValidStatus(data.status)) throw new AppError('status invalido', 400, 'USUARIO_STATUS_INVALIDO');
   if (!data.senha) throw new AppError('senha inicial e obrigatoria', 400, 'USUARIO_SENHA_OBRIGATORIA');
+  validarSenhaNova(data.senha, data);
   const unitIds = normalizeUnitIds(payload.unit_ids);
   const senhaHash = await hashPassword(data.senha);
 
@@ -441,6 +444,36 @@ async function alterarStatus(id, status, operator, scope, tenantId = null) {
     }
 
     return sanitizeUser(after);
+  });
+}
+
+// Senha temporaria (sem e-mail ainda, e o jeito de recuperar o acesso): sorteada
+// aqui, mostrada uma vez e trocada no proximo login. Mesma hierarquia de papel.
+const LETRAS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const sortear = () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join('')).join('-');
+
+async function senhaTemporaria(id, operator, scope, tenantId = null) {
+  const senha = sortear();
+  const hash = await hashPassword(senha);
+  return runTransaction(async (tx) => {
+    const ctx = await resolveContext(operator, scope, tenantId, tx);
+    const { user } = await loadTarget(tx, ctx, id, { roleOrStatus: true });
+    await tx.run("UPDATE usuario_interno SET senha_hash = ?, trocar_senha = 1, updated_by = ?, updated_at = datetime('now') WHERE id = ?", [hash, String(operator.id), user.id]);
+    await AuthService.revokeActiveSessionsForUser(user.id, auditActor(operator, ctx), {
+      action: 'definir_senha_temporaria', reason: 'senha_temporaria', metadata: { affected_user_id: user.id },
+    }, tx);
+    return { id: user.id, login: user.login || user.email, senha_temporaria: senha };
+  });
+}
+
+async function encerrarSessoes(id, operator, scope, tenantId = null) {
+  return runTransaction(async (tx) => {
+    const ctx = await resolveContext(operator, scope, tenantId, tx);
+    const { user } = await loadTarget(tx, ctx, id, {});
+    const r = await AuthService.revokeActiveSessionsForUser(user.id, auditActor(operator, ctx), {
+      action: 'auth_sessoes_encerradas_por_gestor', reason: 'encerradas_na_tela_de_usuarios',
+    }, tx);
+    return { id: user.id, sessoes_encerradas: r.revoked_count };
   });
 }
 
@@ -598,6 +631,8 @@ async function desativarVinculoLocal(id, operator, scope) {
 }
 
 module.exports = {
+  senhaTemporaria,
+  encerrarSessoes,
   desativarVinculoLocal,
   listarUsuarios,
   opcoes,

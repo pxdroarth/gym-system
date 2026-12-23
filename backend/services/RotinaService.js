@@ -1,5 +1,6 @@
 // Rotinas diarias do sistema (bloco de 22/12/2026): contas recorrentes, copia
-// do banco com teste de restauracao e conferencia de consistencia.
+// do banco com teste de restauracao, conferencia de consistencia, conferencia do
+// caixa do dia anterior e verificacao dos logs.
 //
 // A API verifica de cinco em cinco minutos. Depois do horario (3h no fuso da
 // academia, ROTINAS_HORA), roda o que ainda nao rodou no dia; se o computador
@@ -9,8 +10,11 @@ const { runQuery, runGet, runExecute } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const BackupService = require('./BackupService');
 const ContasPagarService = require('./ContasPagarService');
+const ConferenciaCaixaService = require('./ConferenciaCaixaService');
+const VerificacaoLogsService = require('./VerificacaoLogsService');
 const { runConsistencyDiagnostics } = require('./ConsistencyDiagnosticService');
 const { diaHoraLocal } = require('../utils/dataLocal');
+const { somarDias } = require('../utils/calendario');
 const { lerPaginacao } = require('../utils/paginacao');
 
 const HORA = Math.min(23, Math.max(0, Number.parseInt(process.env.ROTINAS_HORA ?? '3', 10) || 0));
@@ -48,6 +52,32 @@ const ROTINAS = Object.freeze({
         status: graves.length ? 'achados' : 'ok',
         resumo: `${payload.checks.length} conferências · ${graves.length ? plural(graves.length, 'achado grave', 'achados graves') : 'nenhum achado grave'}${achados.length > graves.length ? ` · ${plural(achados.length - graves.length, 'aviso', 'avisos')}` : ''}`,
         detalhe: { achados },
+      };
+    },
+  },
+  conferencia_caixa: {
+    titulo: 'Conferência do caixa',
+    descricao: 'Olha o dia anterior de cada unidade: caixa sem encerrar, diferença sem conferência, movimento sem meio e recebimento fora do caixa.',
+    async executar() {
+      const dia = somarDias(diaHoraLocal().dia, -1);
+      const { unidades, achados } = await ConferenciaCaixaService.conferirTodas(dia);
+      const data = dia.split('-').reverse().join('/');
+      return {
+        status: achados.length ? 'achados' : 'ok',
+        resumo: `${data} · ${plural(unidades, 'unidade', 'unidades')} · ${achados.length ? `${plural(achados.length, 'unidade', 'unidades')} com pendência` : 'nenhuma pendência'}`,
+        detalhe: { dia, achados },
+      };
+    },
+  },
+  verificacao_logs: {
+    titulo: 'Verificação dos logs',
+    descricao: 'Procura nas últimas 24 horas senhas erradas em série, sessão reutilizada, ações sensíveis de madrugada e erros do sistema.',
+    async executar() {
+      const { achados, apagados } = await VerificacaoLogsService.verificar();
+      return {
+        status: achados.length ? 'achados' : 'ok',
+        resumo: achados.length ? achados.map((a) => `${a.titulo} (${a.total})`).join(' · ') : 'Nada fora do normal nas últimas 24 horas',
+        detalhe: { achados, registros_antigos_apagados: apagados },
       };
     },
   },
