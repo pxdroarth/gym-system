@@ -475,11 +475,28 @@ Só lê, e aceita qualquer base, inclusive o ano fictício (`--de=` e `--ate=`).
 
 A API e o smoke precisam da mesma `BACKUP_DIR` e de `ROTINAS_DESATIVADAS=true`. Confere a retenção 7/4/12, a cópia restaurada com as mesmas linhas, arquivo corrompido, segunda cópia cifrada (sem senha, senha errada e arquivo alterado), execução única com duas APIs, três tentativas e o aviso de falha.
 
+## `smoke-bloco2.js` (Login, minha conta, conta master, unidades e rotinas novas)
+
+Base descartável com a API no ar. Confere o limite de tentativas (inclusive 25 ao mesmo tempo), sessões, troca de senha e senha temporária, motivo da conta master em todas as rotas de dinheiro, liberação manual, criação de unidade, conferência do caixa, verificação dos logs, paginação e o que o operador de acesso não vê.
+
+## `smoke-integracoes.js` (Central de integrações)
+
+Base descartável com a API no ar. Confere permissões, chave do equipamento, credenciais e autorização do aluno, 12 reenvios ao mesmo tempo da mesma passagem, teste sem virar entrada, regras da unidade e isolamento. Com `--base-url-2=`, divide os pedidos entre duas APIs.
+
+## `carga.js` e `aparelho-minimo.js` (Metas do ADR-008)
+
+```cmd
+node tests\scripts\carga.js --base-url=http://localhost:3001 --usuarios=50 --segundos=60
+node tests\scripts\aparelho-minimo.js --url=http://localhost:8080
+```
+
+O primeiro simula 50 pessoas no balcão e grava entradas e contatos: use base descartável, de preferência com o ano fictício. O segundo mede o sistema publicado (`npm run build:frontend` e `npm run start:publicado`) numa tela de 360 px, com processador 4 vezes mais lento e 4G lento. Os dois saem com erro fora da meta. O peso das telas é conferido em todo `npm run build:frontend`.
+
 ## `smoke-concorrencia.js` (Duas APIs no mesmo banco)
 
 Reenvio do mesmo pagamento, saldo, último item do estoque, cobrança do ciclo e caixa, com pedidos simultâneos. Com `--base-url-2=`, divide os pedidos entre duas APIs.
 
-Os quatro usam `tests/scripts/lib/smoke.js` e rodam no `smoke-sqlite.ps1`.
+Os seis usam `tests/scripts/lib/smoke.js` e rodam no `smoke-sqlite.ps1`.
 
 ## `smoke-postgres.js` (A suíte no PostgreSQL)
 

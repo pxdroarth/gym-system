@@ -24,7 +24,7 @@ async function expectAuthenticatedDashboard(page) {
 
 async function expectLoginPage(page) {
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { name: 'Academia SA' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gym System' })).toBeVisible();
 }
 
 async function expectNoPersistedAuthToken(page) {

@@ -85,8 +85,18 @@ const PERMISSIONS = Object.freeze({
   // Cancelamento e trancamento (10/12/2026): recepcao pede, gestor aprova.
   ALUNOS_CONTRATO_SOLICITAR: 'alunos:contrato_solicitar',
   ALUNOS_CONTRATO_APROVAR: 'alunos:contrato_aprovar',
+  // Ver mensalidades e pagamentos dos alunos: todos, menos o operador de acesso.
+  MENSALIDADES_VISUALIZAR: 'mensalidades:visualizar',
   ACESSO_LIBERACAO_MANUAL: 'acesso:liberacao_manual',
   ACESSO_CREDENCIAIS_VISUALIZAR: 'acesso:credenciais_visualizar',
+  // Central de integracoes (22/12/2026): cadastrar equipamento (admin e dono),
+  // acompanhar (gestor, recepcao, operador de acesso, admin e dono) e cadastrar
+  // facial, digital ou cartao do aluno (recepcao, gestor, admin e dono).
+  INTEGRACOES_GERENCIAR: 'integracoes:gerenciar',
+  INTEGRACOES_MONITORAR: 'integracoes:monitorar',
+  ACESSO_CREDENCIAIS_GERENCIAR: 'acesso:credenciais_gerenciar',
+  // So o dono e a conta master criam unidade (decisao de 22/12/2026).
+  UNIDADES_CRIAR: 'unidades:criar',
   PLANOS_CONTRATAR_RENOVAR: 'planos:contratar_renovar',
   PLANOS_GERENCIAR: 'planos:gerenciar',
   ALUNOS_ALTERAR_PLANO_COM_DEPENDENTES: 'alunos:alterar_plano_com_dependentes',
@@ -111,6 +121,7 @@ const OWNER_ONLY_PERMISSIONS = [
   PERMISSIONS.PLANOS_GERENCIAR,
   PERMISSIONS.PLANO_CONTAS_GERENCIAR_REDE,
   PERMISSIONS.RELATORIOS_REDE_INTEGRAL,
+  PERMISSIONS.UNIDADES_CRIAR,
 ];
 
 const ACADEMIA_ADMIN_PERMISSIONS = Object.values(PERMISSIONS).filter(
@@ -118,9 +129,18 @@ const ACADEMIA_ADMIN_PERMISSIONS = Object.values(PERMISSIONS).filter(
 );
 
 const LEITURA_COMERCIAL = [
+  PERMISSIONS.MENSALIDADES_VISUALIZAR,
   PERMISSIONS.VENDAS_VISUALIZAR,
   PERMISSIONS.PRODUTOS_VISUALIZAR,
   PERMISSIONS.PLANOS_VISUALIZAR,
+];
+
+// Gestor e recepcao liberam a entrada na mao, com motivo (22/12/2026).
+const BALCAO = [
+  PERMISSIONS.ACESSO_LIBERACAO_MANUAL,
+  PERMISSIONS.INTEGRACOES_MONITORAR,
+  PERMISSIONS.ACESSO_CREDENCIAIS_VISUALIZAR,
+  PERMISSIONS.ACESSO_CREDENCIAIS_GERENCIAR,
 ];
 
 const ROLE_PERMISSIONS = Object.freeze({
@@ -135,6 +155,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   ),
   [USER_ROLES.GESTOR]: [
     ...LEITURA_COMERCIAL,
+    ...BALCAO,
     PERMISSIONS.RELATORIOS_VISUALIZAR,
     PERMISSIONS.VENDAS_REGISTRAR,
     PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,
@@ -177,6 +198,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   ],
   [USER_ROLES.RECEPCAO]: [
     ...LEITURA_COMERCIAL,
+    ...BALCAO,
     PERMISSIONS.ALUNOS_CONTRATO_SOLICITAR,
     PERMISSIONS.VENDAS_REGISTRAR,
     PERMISSIONS.VENDAS_ESTORNO_SOLICITAR,
@@ -193,6 +215,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   ],
   [USER_ROLES.OPERADOR_ACESSO]: [
     PERMISSIONS.ACESSO_LIBERACAO_MANUAL,
+    PERMISSIONS.INTEGRACOES_MONITORAR,
   ],
 });
 

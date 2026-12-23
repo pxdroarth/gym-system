@@ -5,6 +5,8 @@ const { runQuery, runGet, runExecute, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('../services/AuditService');
 const { actorWithScope, requireScope } = require('../helpers/scope');
+const { responderErro } = require('../helpers/responderErro');
+const { recortar } = require('../utils/paginacao');
 const { assertPermission, requirePermission } = require('../middlewares/requirePermission');
 const { PERMISSIONS } = require('../constants/userRoles');
 const { VINCULO_STATUS } = require('../constants/domainStates');
@@ -369,18 +371,13 @@ router.post(
 router.get('/', async (req, res) => {
   try {
     const scope = requireScope(req);
-    const { compartilhado, q } = req.query;
+    const { compartilhado } = req.query;
     const filtros = ['tenant_id = ?'];
     const params = [scope.tenant_id];
 
     if (compartilhado === '0' || compartilhado === '1') {
       filtros.push('compartilhado = ?');
       params.push(Number(compartilhado));
-    }
-
-    if (q) {
-      filtros.push('LOWER(nome) LIKE ?');
-      params.push(`%${String(q).trim().toLowerCase()}%`);
     }
 
     const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
@@ -392,11 +389,11 @@ router.get('/', async (req, res) => {
              END AS max_vinculados
       FROM plano
       ${where}
-      ORDER BY valor_base ASC, nome ASC
+      ORDER BY valor_base ASC, nome ASC, id
     `, params);
-    res.json(rows);
+    res.json(recortar(rows, req.query, ['nome', 'descricao']));
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -419,7 +416,7 @@ router.get('/:id', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Plano não encontrado' });
     res.json(row);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -466,7 +463,7 @@ router.post('/', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (req, re
     const criado = await runGet('SELECT * FROM plano WHERE id = ? AND tenant_id = ?', [result.lastID, scope.tenant_id]);
     res.status(201).json(criado);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -536,7 +533,7 @@ router.put('/:id', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (req, 
     });
     res.json(atualizado);
   } catch (error) {
-    res.status(error instanceof AppError ? error.statusCode : 500).json({ error: error.message });
+    responderErro(res, error);
   }
 });
 
@@ -558,7 +555,7 @@ router.delete('/:id', requirePermission(PERMISSIONS.PLANOS_GERENCIAR), async (re
     if (result.changes === 0) return res.status(404).json({ error: 'Plano não encontrado para deletar' });
     res.json({ message: 'Plano deletado com sucesso' });
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 

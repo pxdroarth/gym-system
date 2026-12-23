@@ -2,7 +2,10 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import AvisoDemonstracao from "./AvisoDemonstracao";
 import AvisoRotinas from "./AvisoRotinas";
+import MotivoDoAcesso from "./auth/MotivoDoAcesso";
+import TrocarSenha from "./auth/TrocarSenha";
 import useAuth from "../hooks/useAuth";
 import { AvisoPendencias } from "./pendencias/Pendencias";
 import useMediaQuery, { COMPACT_SHELL_QUERY } from "../hooks/useMediaQuery";
@@ -15,7 +18,7 @@ export default function Layout() {
   const [gavetaAberta, setGavetaAberta] = useState(false);
   const botaoMenuRef = useRef(null);
   const location = useLocation();
-  const { currentUnit } = useAuth();
+  const { currentUnit, user } = useAuth();
 
   const fecharGaveta = useCallback((devolverFoco = false) => {
     setGavetaAberta(false);
@@ -46,6 +49,15 @@ export default function Layout() {
     else setSidebarAberta((prev) => !prev);
   };
 
+  // Senha temporaria: a API so aceita a troca de senha, entao a tela e so essa.
+  if (user?.trocar_senha) {
+    return (
+      <main className="min-h-screen bg-[var(--surface-page)] flex items-center justify-center p-6">
+        <TrocarSenha obrigatoria />
+      </main>
+    );
+  }
+
   const menuExpandido = compacto ? gavetaAberta : sidebarAberta;
   const mainClass = compacto
     ? "app-main--compact"
@@ -73,6 +85,8 @@ export default function Layout() {
           botaoMenuRef={botaoMenuRef}
         />
 
+        <AvisoDemonstracao />
+        <MotivoDoAcesso />
         <main className="app-content" key={currentUnit?.id}>
           <AvisoRotinas />
           <AvisoPendencias />

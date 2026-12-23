@@ -343,7 +343,7 @@ Visão consolidada da Rede, somente leitura, voltada a acompanhamento e governan
 
 ## 12. Requisitos de integração
 
-**RI-001 [futuro]** O sistema deve prever integração futura com catraca/câmera.
+**RI-001 [parte feita, bloco 2]** O sistema deve integrar catraca, leitor e câmera. A central de integrações cadastra e monitora equipamentos, guarda quem tem facial, digital, cartão ou QR Code e recebe passagens por HTTP com chave. O equipamento real e o funcionamento sem internet ficam no bloco 7.
 
 **RI-002 [futuro]** O sistema deve prever backup/cloud em ambiente de produção.
 
@@ -387,7 +387,7 @@ Visão consolidada da Rede, somente leitura, voltada a acompanhamento e governan
 - Estratégia de seed/bootstrap para ambiente limpo: feita na GS-01 (`ensureSchema` cria as tabelas de negócio; `npm run db:seed:dev` gera base sintética reproduzível).
 - GS-02 — cadastro e matrícula únicos por Rede (bloqueante antes do piloto multiunidade; ver abaixo).
 - GS-03 — Identidade e Acesso, lote 1: feito (ver abaixo).
-- GS-04, GS-05, GS-06 — próximos lotes de Identidade e Acesso (ver abaixo).
+- GS-04 e GS-05 feitos no bloco 2; GS-06 em parte (ver abaixo).
 
 ### GS-02 — Cadastro e matrícula únicos por Rede
 
@@ -415,11 +415,11 @@ Visão consolidada da Rede, somente leitura, voltada a acompanhamento e governan
 
 ### Próximos lotes de Identidade e Acesso
 
-**GS-04 — Minha conta [pendente].** Tela e API para o próprio usuário ver seus dados, Rede/unidades autorizadas e trocar a própria senha (exigindo a senha atual), sem alterar papel, status ou unidades. Aceite: troca de senha revoga as demais sessões e é auditada; tentativa de alterar papel/unidades pela própria conta é recusada.
+**GS-04 — Minha conta [feito, bloco 2].** Tela e API para o próprio usuário ver seus dados, Rede/unidades autorizadas e trocar a própria senha (exigindo a senha atual), sem alterar papel, status ou unidades. Aceite: troca de senha revoga as demais sessões e é auditada; tentativa de alterar papel/unidades pela própria conta é recusada.
 
-**GS-05 — Gerenciamento de sessões [pendente].** Listar sessões ativas do próprio usuário (dispositivo, IP, último uso), encerrar uma sessão específica e, para owner/admin no seu escopo, encerrar sessões de um usuário gerenciado. Aceite: sessão encerrada falha no próximo request e no refresh; ações auditadas; admin não vê sessões fora do seu escopo.
+**GS-05 — Gerenciamento de sessões [feito, bloco 2].** Listar sessões ativas do próprio usuário (dispositivo, IP, último uso), encerrar uma sessão específica e, para owner/admin no seu escopo, encerrar sessões de um usuário gerenciado. Aceite: sessão encerrada falha no próximo request e no refresh; ações auditadas; admin não vê sessões fora do seu escopo.
 
-**GS-06 — Recuperação de senha [pendente].** Fluxo de "esqueci minha senha" com token de uso único, expiração curta, armazenamento por hash, resposta neutra (não revela se o login existe) e limite de tentativas; redefinição revoga todas as sessões. Depende de decisão sobre canal de envio (e-mail) e de gestão de segredos. Aceite: token reutilizado ou expirado é recusado; nenhuma resposta permite enumerar usuários.
+**GS-06 — Recuperação de senha [parte feita, bloco 2: quem administra gera uma senha temporária; por e-mail, só quando houver domínio].** Fluxo de "esqueci minha senha" com token de uso único, expiração curta, armazenamento por hash, resposta neutra (não revela se o login existe) e limite de tentativas; redefinição revoga todas as sessões. Depende de decisão sobre canal de envio (e-mail) e de gestão de segredos. Aceite: token reutilizado ou expirado é recusado; nenhuma resposta permite enumerar usuários.
 
 ### GS-07 — Planos e Mensalidades (mensal manual)
 

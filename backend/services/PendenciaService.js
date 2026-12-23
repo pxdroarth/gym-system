@@ -199,8 +199,7 @@ async function listarPendencias(scope, filtros = {}, hoje = dataLocalISO(new Dat
        AND EXISTS (SELECT 1 FROM pagamento_estorno e WHERE e.mensalidade_id = m.id AND e.status = 'executada'
                    AND e.tenant_id = m.tenant_id AND e.unit_id = m.unit_id)
        ${filtroAluno}
-     ORDER BY m.id DESC
-     LIMIT 200`,
+     ORDER BY m.id DESC`,
     params
   );
   if (!rows.length) return [];

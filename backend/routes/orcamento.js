@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { runQuery, runExecute } = require('../dbHelper');
 const { requireScope } = require('../helpers/scope');
+const { responderErro } = require('../helpers/responderErro');
 
 router.get('/', async (req, res) => {
   try {
@@ -26,7 +27,7 @@ router.get('/', async (req, res) => {
     const rows = await runQuery(sql, params);
     res.json(rows);
   } catch (e) {
-    res.status(500).json({ error: 'Erro ao buscar orcamentos' });
+    responderErro(res, e);
   }
 });
 
@@ -41,7 +42,7 @@ router.post('/', async (req, res) => {
     );
     res.status(201).json({ id: result.id });
   } catch (e) {
-    res.status(500).json({ error: 'Erro ao cadastrar orcamento' });
+    responderErro(res, e);
   }
 });
 
@@ -60,7 +61,7 @@ router.put('/:id', async (req, res) => {
     if (!result.changes) return res.status(404).json({ error: 'Orcamento nao encontrado' });
     res.json({ message: 'Orcamento atualizado' });
   } catch (e) {
-    res.status(500).json({ error: 'Erro ao atualizar orcamento' });
+    responderErro(res, e);
   }
 });
 
@@ -72,7 +73,7 @@ router.delete('/:id', async (req, res) => {
     if (!result.changes) return res.status(404).json({ error: 'Orcamento nao encontrado' });
     res.json({ message: 'Orcamento excluido' });
   } catch (e) {
-    res.status(500).json({ error: 'Erro ao excluir orcamento' });
+    responderErro(res, e);
   }
 });
 

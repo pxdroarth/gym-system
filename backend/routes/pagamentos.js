@@ -135,7 +135,7 @@ router.post('/:id/estornar', requirePermission(PERMISSIONS.REVERSAO_EXECUTAR), a
   }
 });
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission(PERMISSIONS.MENSALIDADES_VISUALIZAR), async (req, res, next) => {
   try {
     const scope = requireScope(req);
     // Com `pagina`: { data, total, pagina, limite }. Sem ela, os 200 mais recentes.
@@ -161,7 +161,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/aluno/:aluno_id', async (req, res, next) => {
+router.get('/aluno/:aluno_id', requirePermission(PERMISSIONS.MENSALIDADES_VISUALIZAR), async (req, res, next) => {
   const alunoId = parseInt(req.params.aluno_id);
   try {
     const scope = requireScope(req);

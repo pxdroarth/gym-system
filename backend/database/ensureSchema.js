@@ -3,6 +3,7 @@ const { tableExists, columnExists, addColumnIfMissing, ehPostgres } = require('.
 const ensureConsultas = require('./ensureConsultas');
 const ensureContasPagar = require('./ensureContasPagar');
 const ensureRotinas = require('./ensureRotinas');
+const ensureBloco2 = require('./ensureBloco2');
 const { dataLocalDeTimestampUtc } = require('../utils/dataLocal');
 const { USER_ROLES, USER_STATUS } = require('../constants/userRoles');
 const { hashPassword } = require('../utils/passwordHash');
@@ -883,6 +884,11 @@ async function ensureUsuarioInterno(defaultScope) {
   if (Number(count?.total || 0) === 0 && process.env.NODE_ENV === 'production' && !process.env.BOOTSTRAP_ADMIN_PASSWORD) {
     throw new Error('Defina BOOTSTRAP_ADMIN_PASSWORD antes de criar a conta master em producao.');
   }
+  // A conta master nasce exposta na internet: a senha segue a regra de todo mundo.
+  if (Number(count?.total || 0) === 0 && process.env.NODE_ENV === 'production') {
+    if (/^troque/i.test(bootstrapPassword)) throw new Error('Troque o BOOTSTRAP_ADMIN_PASSWORD de exemplo por uma senha sua.');
+    require('../utils/senha').validarSenhaNova(bootstrapPassword, { login: 'admin' });
+  }
   const bootstrapPasswordHash = await hashPassword(bootstrapPassword);
 
   if (Number(count?.total || 0) === 0) {
@@ -1508,6 +1514,7 @@ async function ensureSchema() {
   await ensureAuthRefreshToken();
   await ensureContasPagar();
   await ensureRotinas();
+  await ensureBloco2();
   await ensureConsultas();
 }
 

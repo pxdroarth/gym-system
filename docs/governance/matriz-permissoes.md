@@ -218,13 +218,20 @@ Esta tabela detalha as decisões aprovadas da DN-3 e o estado da implementação
 | Desativar vínculo local | Admin e dono podem desativar o vínculo da unidade selecionada conforme escopo e hierarquia. As sessões do usuário são revogadas e os demais vínculos são preservados. |
 | Campanhas e suporte master | Regras aprovadas, fluxos pendentes. Consulte a [DN-3 nos requisitos](requisitos-base.md#dn-3--permissões-operacionais-do-l02). |
 
-### Pendências fora das decisões aprovadas da DN-3
+### Perguntas antigas da DN-3, respondidas pelo dono em 22/12/2026
 
-- Gerente vê financeiro completo, resumo financeiro ou nenhum financeiro?
-- `platform_admin` em produção pode ver financeiro de todas as Redes ou apenas suporte técnico sem visibilidade financeira global?
-- `owner` e `admin` terão exatamente o mesmo acesso financeiro?
-- Admin pode criar Unidade/Matriz/Filial ou isso fica restrito a owner/platform_admin?
-- Liberação manual de acesso será permitida para recepção/gerente ou somente operador_acesso/admin/owner?
+- **Gestor e o financeiro:** vê só os relatórios de operação.
+- **Conta master e o dinheiro das academias:** vê, depois de informar o motivo. O motivo vale 1 hora e aparece no histórico que o dono da academia lê.
+- **Admin e dono:** quase iguais. O admin não reabre mês, não mexe no plano de contas da rede, não vê o consolidado integral e não cria unidade.
+- **Criar unidade:** só dono e conta master.
+- **Liberação manual da entrada:** recepção, gestor, operador de acesso, admin e dono, sempre com motivo. A academia pode desligar em Configurações > Acesso.
+
+### Central de integrações (23/12/2026, a confirmar pelo dono no item 2.12 do checklist)
+
+- **Ver equipamentos e passagens:** recepção, gestor, operador de acesso, admin e dono.
+- **Cadastrar facial, digital, cartão ou QR do aluno e testar:** recepção, gestor, admin e dono.
+- **Cadastrar equipamento e trocar chave:** admin e dono.
+- **Escolher o que a academia aceita:** dono e conta master.
 
 ## 9. Critérios de aceite
 

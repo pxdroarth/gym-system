@@ -159,6 +159,122 @@ test.describe('Operação completa', () => {
       await expect(page.getByText('Área restrita')).toBeVisible();
     }
   });
+
+  test('central de integrações: dono liga a catraca simulada, recepção cadastra a facial e a passagem aparece no monitor', async ({ page }) => {
+    const nome = `Catraca ${run}`;
+    await signIn(page, 'owner');
+    await page.goto('/integracoes');
+    await page.getByRole('button', { name: '+ Adicionar equipamento' }).click();
+    await page.getByLabel('Nome').fill(nome);
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.locator(`[data-equipamento="${nome}"]`)).toContainText('Online');
+    await page.context().clearCookies();
+    await signIn(page, 'recepcao');
+    await page.goto('/integracoes');
+    await expect(page.locator(`[data-equipamento="${nome}"]`)).toBeVisible();
+    await expect(page.getByRole('button', { name: '+ Adicionar equipamento' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Alunos' }).click();
+    await page.getByLabel('Buscar aluno').fill('ana em');
+    await page.getByRole('button', { name: /Formas de entrada de Ana Em Dia/ }).click();
+    const facial = page.locator('li[data-metodo="facial"]');
+    await facial.getByRole('button', { name: 'Cadastrar' }).click();
+    await expect(facial.getByRole('button', { name: 'Cadastrar' })).toBeDisabled();
+    await facial.getByRole('checkbox').check();
+    await facial.getByLabel('Equipamento que vai coletar').selectOption({ label: nome });
+    await facial.getByRole('button', { name: 'Cadastrar' }).click();
+    await expect(facial).toContainText('Cadastrado');
+    await facial.getByRole('button', { name: 'Testar leitura' }).click();
+    await expect(facial).toContainText('Este teste não conta como entrada.');
+    await page.goto('/integracoes?aba=monitor');
+    const simular = page.getByRole('form', { name: 'Simular uma passagem' });
+    const campo = simular.getByRole('combobox', { name: 'Aluno' });
+    await campo.fill('ana em');
+    await expect(page.getByRole('option', { name: /Ana Em Dia/ })).toHaveCount(1);
+    await campo.press('Enter');
+    await simular.getByRole('button', { name: 'Passar' }).click();
+    await expect(page.getByText('Bem-vindo, Ana')).toBeVisible();
+    const linha = page.getByRole('table', { name: 'Passagens' }).locator('tbody tr').first();
+    await expect(linha).toContainText('Ana Em Dia');
+    await expect(linha).toContainText('Liberado');
+    await page.goto('/acessos');
+    await expect(page.locator('tbody tr', { hasText: 'Ana Em Dia' }).first()).toContainText(nome);
+  });
+
+  test('recepção libera com motivo quem o sistema negou', async ({ page }) => {
+    await signIn(page, 'recepcao');
+    await page.goto('/acessos');
+    await page.getByRole('button', { name: 'Registrar acesso' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Registrar acesso' });
+    const campo = dialog.getByRole('combobox', { name: 'Aluno' });
+    await campo.fill('bruno inad');
+    await expect(dialog.getByRole('option')).toHaveCount(1);
+    await campo.press('Enter');
+    await dialog.getByRole('button', { name: 'Registrar acesso' }).click();
+    await expect(page.getByRole('dialog', { name: 'Entrada negada' })).toContainText('Bruno Inadimplente');
+    await page.getByRole('button', { name: 'Liberar com motivo' }).click();
+    await page.getByLabel('Motivo da liberação').fill('Pagou agora em dinheiro');
+    await page.getByRole('button', { name: 'Liberar entrada' }).click();
+    await expect(page.getByText('Bruno Inadimplente: entrada liberada.')).toBeVisible();
+    await expect(page.locator('tbody tr', { hasText: 'Bruno Inadimplente' }).first()).toContainText('Permitido');
+  });
+
+  test('senha temporária: dono gera, a pessoa cria a dela antes de usar o sistema', async ({ page, request }) => {
+    const headers = await apiLogin(request, 'owner');
+    const login = `e2e.senha.${run}`;
+    const unit = Number(headers['X-Unit-Id']);
+    expect((await request.post(`${api}/usuarios-internos`, { headers, data: { nome: `Pessoa ${run}`, login, senha: `inicial-${run}`, papel: 'recepcao', unit_ids: [unit] } })).status()).toBe(201);
+    await signIn(page, 'owner');
+    await page.goto('/usuarios-internos');
+    await page.getByLabel('Buscar usuário').fill(login);
+    await page.getByRole('button', { name: `Gerenciar acesso de Pessoa ${run}` }).click();
+    await page.getByRole('button', { name: 'Gerar senha temporária' }).click();
+    await page.getByRole('button', { name: 'Gerar senha', exact: true }).click();
+    const temporaria = await page.getByLabel('Senha temporária', { exact: true }).inputValue();
+    expect(temporaria.length).toBeGreaterThan(11);
+    await page.context().clearCookies();
+    await page.goto('/login');
+    await loginByUi(page, { login, password: temporaria });
+    await expect(page.getByRole('heading', { name: 'Crie a sua senha' })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Menu principal' })).toHaveCount(0);
+    await page.getByLabel('Senha temporária').fill(temporaria);
+    await page.getByLabel(/Senha nova \(mínimo/).fill(`minha-senha-${run}`);
+    await page.getByLabel('Repita a senha nova').fill(`minha-senha-${run}`);
+    await page.getByRole('button', { name: 'Salvar senha' }).click();
+    await expect(page.getByRole('heading', { name: 'Dashboard Geral' })).toBeVisible();
+    await page.getByRole('link', { name: 'Minha conta' }).click();
+    await expect(page.getByRole('list', { name: 'Sessões abertas' })).toContainText('Este aparelho');
+  });
+
+  test('conta master informa o motivo uma vez, e a tela carrega em seguida', async ({ page }) => {
+    test.skip(!process.env.BOOTSTRAP_ADMIN_PASSWORD, 'Precisa da senha da conta master.');
+    await signIn(page, 'admin', process.env.BOOTSTRAP_ADMIN_PASSWORD);
+    await expect(page.getByRole('button', { name: 'Informar motivo' })).toBeVisible();
+    await page.goto('/financeiro/caixas');
+    const janela = page.getByRole('dialog', { name: 'Por que você vai ver o financeiro?' });
+    await expect(janela).toHaveCount(1);
+    await expect(janela.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    await janela.getByLabel('Motivo').fill('Ajudar a academia no fechamento');
+    await janela.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByTestId('conferencia-do-dia')).toBeVisible();
+    await expect(janela).toHaveCount(0);
+    await page.goto('/financeiro/contas-financeiras');
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await expect(janela).toHaveCount(0);
+  });
+
+  test('dono cria unidade e já pode escolher ela no topo', async ({ page }) => {
+    await signIn(page, 'owner');
+    await page.goto('/configuracoes');
+    await page.getByRole('tab', { name: 'Unidades' }).click();
+    await page.getByLabel('Nome da nova unidade').fill(`Praia ${run}`);
+    await page.getByRole('button', { name: 'Criar unidade' }).click();
+    await expect(page.getByRole('table', { name: 'Unidades da rede' })).toContainText(`Praia ${run}`);
+    await expect(page.locator('.app-topbar option', { hasText: `Praia ${run}` })).toHaveCount(1);
+    await page.context().clearCookies();
+    await signIn(page, 'admin.academia');
+    await page.goto('/configuracoes');
+    await expect(page.getByRole('tab', { name: 'Unidades' })).toHaveCount(0);
+  });
 });
 
 test.describe('Operação completa no celular', () => {
@@ -167,7 +283,8 @@ test.describe('Operação completa no celular', () => {
 
   test('contas, relatório e acessos cabem na largura', async ({ page }) => {
     await signIn(page, 'owner');
-    for (const rota of ['/acessos', '/alunos', '/financeiro/contas-financeiras', '/financeiro/contas-financeiras?ver=fornecedores', '/relatorios', '/relatorios/inadimplencia', '/relatorios/vendas']) {
+    for (const rota of ['/acessos', '/alunos', '/financeiro/contas-financeiras', '/financeiro/contas-financeiras?ver=fornecedores', '/relatorios', '/relatorios/inadimplencia', '/relatorios/vendas',
+      '/integracoes', '/integracoes?aba=monitor', '/integracoes?aba=alunos', '/minha-conta', '/produtos', '/planos', '/usuarios-internos']) {
       await page.goto(rota);
       await page.waitForLoadState('networkidle').catch(() => {});
       const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

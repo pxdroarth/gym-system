@@ -1770,27 +1770,6 @@ button.ui-kpi-card__inner:hover {
   line-height: 1.45;
 }
 
-.finance-tabs-card {
-  overflow: hidden;
-}
-
-.finance-tabs-card .ui-tabs {
-  padding: 0.35rem 0.45rem;
-  border-bottom: 0;
-  background: linear-gradient(180deg, rgba(248, 251, 255, 0.92), rgba(255, 255, 255, 0.85));
-}
-
-.finance-tabs-card .ui-tab {
-  border-radius: 10px;
-  border-bottom: 0;
-}
-
-.finance-tabs-card .ui-tab--active {
-  color: var(--text-brand);
-  background: rgba(37, 99, 235, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.1);
-}
-
 .finance-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.92fr);

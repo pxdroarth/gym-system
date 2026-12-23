@@ -1,0 +1,15 @@
+.git
+.github
+**/node_modules
+**/.env
+**/.env.*
+**/*.sqlite*
+**/*.db
+backend/anexos
+backend/uploads
+backups
+.claude
+docs
+frontend/dist
+tests
+uploads

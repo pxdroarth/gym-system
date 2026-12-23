@@ -4,6 +4,10 @@
 
 Este guia registra a configuracao minima de seguranca para preparar o Sistema Academia SA para deploy web sem quebrar o uso local em `localhost`.
 
+**Publicação com telas e API no mesmo endereço (23/12/2026).** Com `npm run start:publicado`, as telas ficam na raiz e a API em `/api`. `CORS_ORIGINS` deixa de ser obrigatório, o cookie de renovação passa a valer só em `/api/auth`, e as telas têm CSP própria. Passo a passo em [publicacao.md](publicacao.md). O que segue vale para API e telas em endereços separados.
+
+Também em produção: `CREDENCIAL_CHAVE` é obrigatória, a senha inicial da conta master segue a regra de senha, e os cabeçalhos antigos de operador nunca valem.
+
 ## 2. CORS
 
 O backend usa CORS com credenciais porque o refresh token fica em cookie HttpOnly.

@@ -10,11 +10,15 @@ const correlationId = require('./middlewares/correlationId');
 const operatorContext = require('./middlewares/operatorContext');
 const scopeContext = require('./middlewares/scopeContext');
 const securityHeaders = require('./middlewares/securityHeaders');
-const { servirUploads } = require('./helpers/uploadImagem');
+const { servirUploads, PASTA_UPLOADS } = require('./helpers/uploadImagem');
 const { requirePermission } = require('./middlewares/requirePermission');
 const { PERMISSIONS } = require('./constants/userRoles');
+const SuporteService = require('./services/SuporteService');
+const AppErrorTrocarSenha = () => new AppError('Troque a senha temporaria para continuar', 403, 'TROCAR_SENHA');
+const telas = require('./helpers/telas');
 
 const app = express();
+app.disable('x-powered-by');
 const port = process.env.PORT || 3001;
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -39,6 +43,9 @@ function getAllowedOrigins() {
     return [...new Set(configuredOrigins)];
   }
 
+  // Telas e API no mesmo endereco: o navegador nao precisa de CORS.
+  if (telas.ligadas()) return [];
+
   if (isProduction) {
     throw new Error('CORS_ORIGINS ou FRONTEND_URL e obrigatorio em production.');
   }
@@ -51,20 +58,19 @@ function getAllowedOrigins() {
 
 const allowedOrigins = getAllowedOrigins();
 
-if (isProduction || process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true') {
-  app.set('trust proxy', 1);
-}
+// Quantos proxies de confianca existem na frente. Decide de quem e o endereco nos
+// limites de login e na auditoria: errado para menos, todos parecem um so.
+const proxies = Number(process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY || (isProduction ? 1 : 0)) || 0;
+if (proxies > 0) app.set('trust proxy', proxies);
 
 app.use(correlationId);
 app.use(securityHeaders);
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin) {
-      callback(null, true);
-      return;
-    }
+// Com telas e API juntas, o proprio site vale como origem.
+const mesmoSite = (req, origin) => telas.ligadas() && origin === `${req.protocol}://${req.host}`;
 
-    if (allowedOrigins.includes(origin)) {
+app.use(cors((req, pronto) => pronto(null, {
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin) || mesmoSite(req, origin)) {
       callback(null, true);
       return;
     }
@@ -75,9 +81,9 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Unit-Id', 'X-Correlation-Id', 'Idempotency-Key'],
   exposedHeaders: ['X-Correlation-Id', 'Idempotent-Replayed'],
-}));
+})));
 
-const { runGet, dialeto } = require('./dbHelper');
+const { runGet, dialeto, encerrar } = require('./dbHelper');
 
 async function start() {
   if (dialeto === 'postgres') {
@@ -86,12 +92,14 @@ async function start() {
   }
   await ensureSchema();
 
-  app.use(express.json());
+  app.use(express.json({ limit: '200kb' }));
   // S1-P0 (FV-05): /uploads so publica imagem permitida (extensao e conteudo);
   // html, svg, scripts e qualquer outro arquivo na pasta respondem 404.
-  app.use('/uploads', servirUploads(path.join(__dirname, 'uploads')));
+  app.use('/uploads', servirUploads(PASTA_UPLOADS));
   app.use(operatorContext);
   app.use(scopeContext);
+  // Com senha temporaria, so a troca de senha e a propria sessao funcionam.
+  app.use((req, _res, next) => next(req.operator?.trocar_senha && !req.path.startsWith('/auth/') ? AppErrorTrocarSenha() : undefined));
 
   const seedPlanoContas = require('./seeds/seedPlanoContas');
   await seedPlanoContas();
@@ -101,29 +109,34 @@ async function start() {
   // (estorno, fechar, reabrir, sincronizar) exigem tambem a permissao propria.
   const acessoFinanceiro = requirePermission(PERMISSIONS.FINANCEIRO_ACESSAR);
 
+  // Dinheiro da academia: a conta master informa o motivo antes (22/12/2026).
+  const comMotivo = SuporteService.exigirMotivo;
+  app.use('/suporte', require('./routes/suporte'));
+  app.use('/integracoes', require('./routes/integracoes'));
+
   app.use('/alunos/:alunoId/access-credentials', accessDeviceRoutes.alunoCredentialsRouter);
   app.use('/alunos', require('./routes/alunos'));
   app.use('/planos', require('./routes/planos'));
   app.use('/planoAssociado', require('./routes/planoAssociado'));
   app.use('/plano-associado', require('./routes/planoAssociado'));
-  app.use('/mensalidades', require('./routes/mensalidades'));
-  app.use('/pagamentos', require('./routes/pagamentos'));
-  app.use('/pendencias', require('./routes/pendencias'));
-  app.use('/caixa', require('./routes/caixa'));
-  app.use('/correcoes-meio', require('./routes/correcoesMeio'));
+  app.use('/mensalidades', comMotivo, require('./routes/mensalidades'));
+  app.use('/pagamentos', comMotivo, require('./routes/pagamentos'));
+  app.use('/pendencias', comMotivo, require('./routes/pendencias'));
+  app.use('/caixa', comMotivo, require('./routes/caixa'));
+  app.use('/correcoes-meio', comMotivo, require('./routes/correcoesMeio'));
   app.use('/acessos', require('./routes/acessos'));
   app.use('/painel', require('./routes/painel'));
   app.use('/access-devices', accessDeviceRoutes.devicesRouter);
   app.use('/access-credentials', accessDeviceRoutes.credentialsRouter);
 
   app.use('/produtos', require('./routes/produtos'));
-  app.use('/vendasProdutos', require('./routes/vendasProdutos'));
-  app.use('/vendas-produtos', require('./routes/vendasProdutos'));
+  app.use('/vendasProdutos', comMotivo, require('./routes/vendasProdutos'));
+  app.use('/vendas-produtos', comMotivo, require('./routes/vendasProdutos'));
 
-  app.use('/dashboard/financeiro', acessoFinanceiro, require('./routes/dashboardFinanceiro'));
-  app.use('/tenant-dashboard', require('./routes/tenantDashboard'));
-  app.use('/financeiro/ativos', acessoFinanceiro, require('./routes/ativos'));
-  app.use('/financeiro/orcamento', acessoFinanceiro, require('./routes/orcamento'));
+  app.use('/dashboard/financeiro', acessoFinanceiro, comMotivo, require('./routes/dashboardFinanceiro'));
+  app.use('/tenant-dashboard', comMotivo, require('./routes/tenantDashboard'));
+  app.use('/financeiro/ativos', acessoFinanceiro, comMotivo, require('./routes/ativos'));
+  app.use('/financeiro/orcamento', acessoFinanceiro, comMotivo, require('./routes/orcamento'));
   app.use('/auth', require('./routes/auth'));
   app.use('/onboarding', require('./routes/onboarding'));
   app.use('/tenants', require('./routes/tenants'));
@@ -132,30 +145,42 @@ async function start() {
   app.use('/solicitacoes-aluno', require('./routes/solicitacoesAluno'));
   app.use('/planoContas', acessoFinanceiro, require('./routes/planoContas'));
   app.use('/plano-contas', acessoFinanceiro, require('./routes/planoContas'));
-  app.use('/contasFinanceiras', acessoFinanceiro, require('./routes/contasFinanceiras'));
-  app.use('/contas-financeiras', acessoFinanceiro, require('./routes/contasFinanceiras'));
-  app.use('/fechamento-mensal', acessoFinanceiro, require('./routes/fechamentoMensal'));
-  app.use('/reversoes', require('./routes/reversoes'));
+  app.use('/contasFinanceiras', acessoFinanceiro, comMotivo, require('./routes/contasFinanceiras'));
+  app.use('/contas-financeiras', acessoFinanceiro, comMotivo, require('./routes/contasFinanceiras'));
+  app.use('/fechamento-mensal', acessoFinanceiro, comMotivo, require('./routes/fechamentoMensal'));
+  app.use('/reversoes', comMotivo, require('./routes/reversoes'));
   app.use('/audit-logs', require('./routes/auditLogs'));
   app.use('/usuarios-internos', require('./routes/usuariosInternos'));
-  app.use('/relatorios', require('./routes/relatorios'));
+  app.use('/relatorios', (req, res, next) => (req.path === '/' ? next() : comMotivo(req, res, next)), require('./routes/relatorios'));
   app.use('/rotinas', require('./routes/rotinas'));
 
-  app.get('/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      service: packageJson.name,
-      timestamp: new Date().toISOString(),
-      uptime_seconds: Number(process.uptime().toFixed(3)),
-      environment: process.env.NODE_ENV || 'development',
-    });
+  // No ar: responde sem tocar no banco. /health/completo tambem confere o banco,
+  // para o monitor externo.
+  const estado = () => ({
+    status: 'ok',
+    service: packageJson.name,
+    versao: packageJson.version,
+    demonstracao: process.env.DEMONSTRACAO === 'true',
+    timestamp: new Date().toISOString(),
+    uptime_seconds: Number(process.uptime().toFixed(3)),
+  });
+  app.get('/health', (_req, res) => res.json(estado()));
+  app.get('/health/completo', async (_req, res) => {
+    const inicio = Date.now();
+    try {
+      await runGet('SELECT 1 AS um');
+      res.json({ ...estado(), banco: 'ok', banco_ms: Date.now() - inicio });
+    } catch (erro) {
+      console.error('[HEALTH]', erro.message);
+      res.status(503).json({ ...estado(), status: 'falha', banco: 'falha' });
+    }
   });
 
-  app.get('/test-db', (_req, res, next) => {
-    runGet("SELECT datetime('now') AS agora")
-      .then((row) => res.json({ db_time: row.agora, banco: dialeto }))
-      .catch(next);
-  });
+  if (!isProduction) {
+    app.get('/test-db', (_req, res, next) => {
+      runGet("SELECT datetime('now') AS agora").then((row) => res.json({ db_time: row.agora, banco: dialeto })).catch(next);
+    });
+  }
 
   app.use((req, res) => {
     res.status(404).json({
@@ -168,12 +193,21 @@ async function start() {
 
   app.use(errorHandler);
 
-  app.listen(port, () => {
-    console.log(`API rodando em http://localhost:${port}`);
-    console.log(`Dashboard: http://localhost:${port}/dashboard/financeiro/kpis`);
-    console.log(`Sync:      http://localhost:${port}/dashboard/financeiro/sincronizar`);
+  // SERVIR_TELAS=true: um endereco so, com as telas na raiz e a API em /api.
+  const servidor = (telas.ligadas() ? telas.montar(app) : app).listen(port, () => {
+    console.log(`Gym System ${packageJson.version} em http://localhost:${port}${telas.ligadas() ? ' (telas e API em /api)' : ''}`);
     require('./services/RotinaService').agendar();
   });
+
+  // Publicacao nova ou reinicio: termina os pedidos em andamento antes de sair.
+  const desligar = (sinal) => {
+    console.log(`[${sinal}] encerrando...`);
+    setTimeout(() => process.exit(1), 10000).unref();
+    servidor.close(async () => { await encerrar?.().catch(() => {}); process.exit(0); });
+    servidor.closeIdleConnections?.();
+  };
+  process.on('SIGTERM', () => desligar('SIGTERM'));
+  process.on('SIGINT', () => desligar('SIGINT'));
 }
 
 start().catch((error) => {

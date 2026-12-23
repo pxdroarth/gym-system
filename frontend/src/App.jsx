@@ -36,6 +36,8 @@ const ProdutosPage = lazy(() => import("./pages/produtos/ProdutosPage"));
 const TenantOverviewPage = lazy(() => import("./pages/tenant/TenantOverviewPage"));
 const UsuariosInternosPage = lazy(() => import("./pages/usuarios/UsuariosInternosPage"));
 const VendasProdutosPage = lazy(() => import("./pages/vendasProdutos/VendasProdutosPage"));
+const IntegracoesPage = lazy(() => import("./pages/integracoes/IntegracoesPage"));
+const MinhaContaPage = lazy(() => import("./pages/conta/MinhaContaPage"));
 const ConfiguracoesPage = lazy(() => import("./pages/configuracoes/ConfiguracoesPage"));
 
 // Tela com permissao propria: a recusa aparece antes de a tela carregar, e a
@@ -73,12 +75,14 @@ function App() {
               <Route path="/usuarios-internos" element={<Restrita permission={UI_PERMISSIONS.USUARIOS_VISUALIZAR} titulo="Área restrita a administradores." texto="O seu perfil não gerencia usuários. Peça ao administrador da unidade para criar ou alterar acessos."><UsuariosInternosPage /></Restrita>} />
               <Route path="/historico-atividades" element={<Restrita permission={UI_PERMISSIONS.NAV_HISTORICO_ATIVIDADES} texto="O histórico de atividades fica disponível apenas para perfis autorizados."><HistoricoAtividadesPage /></Restrita>} />
               <Route path="/configuracoes" element={<RoleGate permission={UI_PERMISSIONS.NAV_CONFIGURACOES} fallback={<Navigate to="/dashboard" replace />}><ConfiguracoesPage /></RoleGate>} />
+              <Route path="/minha-conta" element={<MinhaContaPage />} />
+              <Route path="/integracoes" element={<Restrita permission={UI_PERMISSIONS.INTEGRACOES_MONITORAR}><IntegracoesPage /></Restrita>} />
               <Route path="/tenant/overview" element={<Restrita permission={UI_PERMISSIONS.TENANT_CONSOLIDADO_VISUALIZAR} texto="O consolidado da rede fica disponível apenas para perfis autorizados."><TenantOverviewPage /></Restrita>} />
               <Route path="/rotinas" element={<Restrita permission={UI_PERMISSIONS.PLATFORM_ROTINAS} texto="As cópias têm dados de todas as redes: só a conta master vê esta tela."><RotinasPage /></Restrita>} />
               <Route path="/platform/onboarding" element={<Restrita permission={UI_PERMISSIONS.PLATFORM_ONBOARDING_GERENCIAR} texto="O cadastro de redes é um fluxo interno da plataforma."><OnboardingTenantPage /></Restrita>} />
 
               <Route path="/financeiro" element={<FinanceiroLayout />}>
-                <Route index element={<FinanceiroDashboard />} />
+                <Route index element={<Navigate to="/financeiro/dashboardFinanceiro" replace />} />
                 <Route path="dashboardFinanceiro" element={<FinanceiroDashboard />} />
                 <Route path="contas-financeiras" element={<ContasFinanceirasPage />} />
                 <Route path="plano-contas" element={<PlanoContasPage />} />

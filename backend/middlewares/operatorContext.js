@@ -5,6 +5,8 @@ const AuthService = require('../services/AuthService');
 // Fallback legado para smoke/local antigo. Headers x-operator-id/x-user-id
 // so podem atuar como identidade em ambiente controlado ou opt-in explicito.
 function isLegacyOperatorHeaderFallbackAllowed() {
+  // Nunca em producao, nem por engano de configuracao: o cabecalho escolhe o usuario.
+  if (process.env.NODE_ENV === 'production') return false;
   return process.env.NODE_ENV === 'test' || String(process.env.ALLOW_LEGACY_OPERATOR_HEADERS || '').trim().toLowerCase() === 'true';
 }
 

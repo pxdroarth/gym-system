@@ -109,6 +109,12 @@ export function AuthProvider({ children }) {
     };
   }, [applyUserScope, clearSession]);
 
+  // Depois de trocar a senha ou criar unidade: le a conta de novo e atualiza a tela.
+  const recarregarUsuario = useCallback(async () => {
+    const atual = await refreshMe();
+    return atual ? commitAuthenticatedSession(atual.token, atual.user) : null;
+  }, [refreshMe, commitAuthenticatedSession]);
+
   const applyAuthData = useCallback(
     (authData, preferredUnitId = null) => {
       if (!authData?.token) {
@@ -276,6 +282,7 @@ export function AuthProvider({ children }) {
       logout,
       setActiveUnit,
       refreshMe,
+      recarregarUsuario,
       clearSession,
     }),
     [
@@ -290,6 +297,7 @@ export function AuthProvider({ children }) {
       logout,
       setActiveUnit,
       refreshMe,
+      recarregarUsuario,
       clearSession,
     ]
   );

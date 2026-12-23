@@ -4,8 +4,9 @@ import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import PageHeader from "../../components/ui/PageHeader";
 import { TabButton, Tabs } from "../../components/ui/Tabs";
+import CampoPolitica, { Interruptor } from "../../components/politicas/CampoPolitica";
 import useAuth from "../../hooks/useAuth";
-import { api, fetchPoliticas, salvarPolitica } from "../../services/Api";
+import { api, fetchPoliticas } from "../../services/Api";
 import { fetchPoliticaCaixa, salvarPoliticaCaixa } from "../../services/caixaService";
 import { fetchPoliticaEstornoBaixa, salvarPoliticaEstornoBaixa } from "../../services/contasFinanceiras";
 import {
@@ -16,7 +17,8 @@ import {
 } from "../../services/pagamentoService";
 import { fetchPoliticaEstornoVenda, salvarPoliticaEstornoVenda } from "../../services/vendaProdutoService";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
-import { podeConfigurarUnidade } from "../../utils/permissions";
+import { UI_PERMISSIONS, podeConfigurarUnidade, userHasUiPermission } from "../../utils/permissions";
+import UnidadesRede from "./UnidadesRede";
 
 // Configuracoes da unidade (08/12/2026): regras que hoje ficam espalhadas pelas
 // telas, reunidas em abas. Cada regra usa a rota e a permissao que ja tem; so o
@@ -28,11 +30,11 @@ const ABAS = [
   { id: "caixa", rotulo: "Caixa" },
   { id: "estornos", rotulo: "Descontos e estornos" },
   { id: "cadastro", rotulo: "Cadastro" },
+  { id: "unidades", rotulo: "Unidades", permission: UI_PERMISSIONS.UNIDADES_CRIAR },
 ];
 
 // Grupo do catalogo de politicas (backend/services/PoliticaService.js) em cada aba.
 const GRUPOS_POR_ABA = { cobranca: ["cobranca", "contrato"], acesso: ["acesso"], caixa: ["caixa"], estornos: ["financeiro"], cadastro: ["cadastro"] };
-const ROTULO_PERFIL = { recepcao: "Recepção", financeiro: "Financeiro", gestor: "Gestor", admin: "Admin" };
 
 // Carrega uma regra; 403 vira "sem acesso" em vez de erro.
 function useRegra(carregar) {
@@ -63,15 +65,6 @@ function Secao({ titulo, descricao, children, estado }) {
         : estado?.semAcesso ? <p className="text-sm text-gray-500">Seu perfil não tem acesso a esta configuração.</p>
           : children}
     </Card>
-  );
-}
-
-function Interruptor({ id, ligado, disabled, onChange, rotulo }) {
-  return (
-    <label className="flex items-center gap-2 text-sm" htmlFor={id} style={{ minWidth: 130 }}>
-      <input id={id} type="checkbox" checked={Boolean(ligado)} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      {rotulo}
-    </label>
   );
 }
 
@@ -181,98 +174,6 @@ function RegraLigaDesliga({ titulo, descricao, carregar, salvar, campo, rotulo, 
   );
 }
 
-function valorParaForm(politica) {
-  if (politica.tipo === "percentuais_por_perfil") {
-    return Object.fromEntries(politica.perfis.map((p) => [p, politica.valor?.[p] ?? ""]));
-  }
-  return politica.valor;
-}
-
-function valorDoForm(politica, valor) {
-  if (politica.tipo === "inteiro" || politica.tipo === "dinheiro") return Number(String(valor).replace(",", "."));
-  if (politica.tipo === "percentuais_por_perfil") {
-    return Object.fromEntries(politica.perfis.map((p) => [p, valor[p] === "" || valor[p] === null ? null : Number(String(valor[p]).replace(",", "."))]));
-  }
-  return valor;
-}
-
-// Uma politica do catalogo: campo pelo tipo, salvar por politica.
-function CampoPolitica({ politica, podeAlterar, onSalva }) {
-  const [valor, setValor] = useState(valorParaForm(politica));
-  const [salvando, setSalvando] = useState(false);
-  const bloqueado = !podeAlterar || salvando;
-  const id = `politica-${politica.chave.replace(/\W/g, "-")}`;
-
-  async function salvar(novo = valor) {
-    setSalvando(true);
-    try {
-      const r = await salvarPolitica(politica.chave, valorDoForm(politica, novo));
-      onSalva({ ...politica, valor: r.valor, personalizada: true, alterada_em: r.alterada_em, alterada_por: r.alterada_por });
-      setValor(valorParaForm({ ...politica, valor: r.valor }));
-      toast.success(`${politica.rotulo}: salvo.`);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error));
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  let campo = null;
-  if (politica.tipo === "booleano") {
-    campo = (
-      <Interruptor id={id} ligado={valor} disabled={bloqueado} rotulo={valor ? "Ligado" : "Desligado"}
-        onChange={(v) => { setValor(v); salvar(v); }} />
-    );
-  } else if (politica.tipo === "opcao") {
-    campo = (
-      <select id={id} className="ui-input" style={{ maxWidth: 340 }} value={valor} disabled={bloqueado}
-        onChange={(e) => { setValor(e.target.value); salvar(e.target.value); }}>
-        {politica.opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-      </select>
-    );
-  } else if (politica.tipo === "percentuais_por_perfil") {
-    campo = (
-      <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); salvar(); }}>
-        <div className="flex flex-wrap gap-3">
-          {politica.perfis.map((perfil) => (
-            <label key={perfil} className="flex items-center gap-2 text-sm">
-              {ROTULO_PERFIL[perfil] || perfil}
-              <input className="ui-input" style={{ width: 112 }} type="number" min={politica.min} max={politica.max} step="0.01"
-                placeholder="sem limite" value={valor[perfil]} disabled={bloqueado}
-                onChange={(e) => setValor({ ...valor, [perfil]: e.target.value })} aria-label={`Desconto máximo ${ROTULO_PERFIL[perfil] || perfil}`} />
-              %
-            </label>
-          ))}
-        </div>
-        {podeAlterar && <div><Button type="submit" variant="ghost" disabled={salvando}>Salvar</Button></div>}
-      </form>
-    );
-  } else {
-    campo = (
-      <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); salvar(); }}>
-        {politica.tipo === "dinheiro" && <span>R$</span>}
-        <input id={id} className="ui-input" style={{ width: 100 }} type="number" min={politica.min} max={politica.max}
-          step={politica.tipo === "dinheiro" ? "0.01" : "1"} value={valor} disabled={bloqueado}
-          onChange={(e) => setValor(e.target.value)} aria-label={politica.rotulo} />
-        {politica.unidade && <span>{politica.unidade}</span>}
-        <span className="text-gray-500">(de {politica.min} a {politica.max})</span>
-        {podeAlterar && <Button type="submit" variant="ghost" disabled={salvando}>Salvar</Button>}
-      </form>
-    );
-  }
-
-  return (
-    <div className="border-t pt-3 mt-3 first:border-t-0 first:pt-0 first:mt-0" data-testid={id}>
-      <label htmlFor={id} className="block text-sm font-semibold">{politica.rotulo}</label>
-      <p className="mb-2 text-sm text-gray-600">{politica.descricao}</p>
-      {campo}
-      {politica.personalizada && politica.alterada_em && (
-        <p className="mt-1 text-xs text-gray-500">Alterada em {new Date(`${politica.alterada_em.replace(" ", "T")}Z`).toLocaleString("pt-BR")}{politica.alterada_por ? ` por ${politica.alterada_por}` : ""}.</p>
-      )}
-    </div>
-  );
-}
-
 function PoliticasDoGrupo({ politicas, grupos, podeAlterar, onSalva }) {
   const lista = politicas.filter((p) => grupos.includes(p.grupo));
   if (!lista.length) return null;
@@ -304,7 +205,7 @@ export default function ConfiguracoesPage() {
         subtitle={`${currentUnit?.nome || "Unidade atual"} · ${podeAlterar ? "alterações valem para esta unidade" : "somente o dono e o admin da plataforma alteram; você vê os valores atuais"}`}
       />
       <Tabs role="tablist" aria-label="Configurações" className="mb-4">
-        {ABAS.map((a) => (
+        {ABAS.filter((a) => !a.permission || userHasUiPermission(user, a.permission)).map((a) => (
           <TabButton key={a.id} role="tab" aria-selected={aba === a.id} active={aba === a.id} onClick={() => setAba(a.id)}
             data-testid={`aba-config-${a.id}`}>
             {a.rotulo}
@@ -321,6 +222,7 @@ export default function ConfiguracoesPage() {
       )}
       {aba === "acesso" && politicasDaAba("acesso")}
       {aba === "cadastro" && politicasDaAba("cadastro")}
+      {aba === "unidades" && <UnidadesRede />}
       {aba === "caixa" && politicasDaAba("caixa")}
       {aba === "caixa" && (
         <RegraLigaDesliga

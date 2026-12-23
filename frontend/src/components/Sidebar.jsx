@@ -16,6 +16,7 @@ import {
   Settings2,
   SlidersHorizontal,
   ShoppingCart,
+  Plug,
   UserCog,
   Users,
   X } from "lucide-react";
@@ -75,6 +76,7 @@ export const menu = [
 // Engrenagem do topo: administracao do sistema.
 export const configMenu = [
   { to: "/configuracoes", label: "Configurações", icon: SlidersHorizontal, permission: UI_PERMISSIONS.NAV_CONFIGURACOES },
+  { to: "/integracoes", label: "Integrações", icon: Plug, permission: UI_PERMISSIONS.INTEGRACOES_MONITORAR },
   { to: "/usuarios-internos", label: "Usuários", icon: UserCog, permission: UI_PERMISSIONS.USUARIOS_VISUALIZAR },
   { to: "/historico-atividades", label: "Histórico", icon: FileClock, permission: UI_PERMISSIONS.NAV_HISTORICO_ATIVIDADES },
   { to: "/platform/onboarding", label: "Onboarding", icon: Settings2, permission: UI_PERMISSIONS.NAV_PLATFORM_ONBOARDING },
@@ -106,6 +108,12 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
   const expanded = compacto || hovering || aberta;
   const visibleMenu = menuVisivel(user);
 
+  // Entrar numa tela do grupo por um link (Dashboard, busca) abre o submenu dela.
+  const grupoAtual = menu.find((item) => item.submenu && grupoAtivo(item, location.pathname))?.label;
+  useEffect(() => {
+    if (grupoAtual) setOpen((prev) => ({ ...prev, [grupoAtual]: true }));
+  }, [grupoAtual]);
+
   // Ao abrir a gaveta, o foco vai para o primeiro link.
   useEffect(() => {
     if (compacto && gavetaAberta) {
@@ -113,7 +121,13 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
     }
   }, [compacto, gavetaAberta]);
 
+  // Com o menu recolhido, clicar num grupo (toque ou teclado) expande o menu ja aberto nele.
   const handleToggle = (label) => {
+    if (!expanded) {
+      onAlternar?.();
+      setOpen((prev) => ({ ...prev, [label]: true }));
+      return;
+    }
     setOpen((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
@@ -156,7 +170,7 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
                 <button
                   type="button"
                   className={`app-sidebar__submenu-trigger ${grupoAtivo(item, location.pathname) ? "active" : ""}`}
-                  onClick={() => expanded && handleToggle(item.label)}
+                  onClick={() => handleToggle(item.label)}
                   aria-expanded={Boolean(open[item.label])}
                   aria-controls={`submenu-${item.label}`}
                 >

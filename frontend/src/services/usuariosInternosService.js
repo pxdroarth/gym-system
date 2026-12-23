@@ -5,9 +5,14 @@ function tenantParams(tenantId) {
   return tenantId ? { params: { tenant_id: tenantId } } : undefined;
 }
 
-export async function listarUsuariosInternos(tenantId) {
-  const { data } = await api.get('/usuarios-internos', tenantParams(tenantId));
-  return data;
+export async function gerarSenhaTemporaria(id, tenantId) {
+  const { data } = await api.post(`/usuarios-internos/${id}/senha-temporaria`, tenantId ? { tenant_id: tenantId } : {});
+  return data.data;
+}
+
+export async function encerrarSessoesUsuario(id, tenantId) {
+  const { data } = await api.post(`/usuarios-internos/${id}/encerrar-sessoes`, tenantId ? { tenant_id: tenantId } : {});
+  return data.data;
 }
 
 export async function obterOpcoesUsuariosInternos(tenantId) {

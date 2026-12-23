@@ -1,0 +1,31 @@
+# Publicação da demonstração no Fly.io, em São Paulo. Guia: docs/setup/publicacao.md
+# Troque o nome do app: ele vira o endereço, https://<nome>.fly.dev
+app = "gym-system-demo"
+primary_region = "gru"
+
+[env]
+  DEMONSTRACAO = "true"
+  APP_TIMEZONE = "America/Sao_Paulo"
+  # O Fly acrescenta o endereço do próprio app no fim do X-Forwarded-For.
+  TRUST_PROXY = "2"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # As rotinas da madrugada precisam da máquina ligada.
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    path = "/api/health/completo"
+    interval = "60s"
+    timeout = "10s"
+    grace_period = "40s"
+
+[mounts]
+  source = "dados"
+  destination = "/dados"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

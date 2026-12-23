@@ -102,6 +102,39 @@ async function getUnitById(id) {
   return unit;
 }
 
+// Unidade nova na Rede de quem cria (dono ou conta master). Planos e plano de
+// contas sao da Rede; produtos, politicas e caixa comecam vazios na unidade.
+async function criarUnidade({ nome, codigo } = {}, scope, actor) {
+  const titulo = String(nome || '').trim();
+  const semAcento = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const chave = semAcento(codigo || titulo).slice(0, 40);
+  if (titulo.length < 3 || titulo.length > 80) throw new AppError('Informe o nome da unidade (3 a 80 letras)', 400, 'UNIT_NOME_OBRIGATORIO');
+  if (!chave) throw new AppError('Informe um codigo com letras ou numeros', 400, 'UNIT_CODIGO_OBRIGATORIO');
+  return runTransaction(async (tx) => {
+    if (await tx.get('SELECT id FROM unit WHERE tenant_id = ? AND codigo = ?', [scope.tenant_id, chave])) {
+      throw new AppError('Ja existe uma unidade com este codigo', 409, 'UNIT_CODIGO_DUPLICADO');
+    }
+    const { lastID } = await tx.run(
+      "INSERT INTO unit (tenant_id, nome, codigo, status, is_matriz, created_at, updated_at) VALUES (?, ?, ?, ?, 0, datetime('now'), datetime('now'))",
+      [scope.tenant_id, titulo, chave, UNIT_STATUS.ATIVA]
+    );
+    // Quem criou ja pode entrar nela, e os outros donos da Rede tambem.
+    const donos = await tx.all(
+      `SELECT u.id FROM usuario_interno u JOIN usuario_tenant ut ON ut.usuario_id = u.id AND ut.tenant_id = ? AND ut.status = ?
+       WHERE u.papel = 'owner'`, [scope.tenant_id, USER_SCOPE_STATUS.ATIVO]
+    );
+    for (const id of new Set([Number(actor.id), ...donos.map((d) => Number(d.id))])) {
+      await tx.run(
+        "INSERT INTO usuario_unit (usuario_id, unit_id, is_default, status, origem, created_by, created_at) VALUES (?, ?, 0, ?, 'unidade_nova', ?, datetime('now'))",
+        [id, lastID, USER_SCOPE_STATUS.ATIVO, String(actor.id)]
+      );
+    }
+    const unidade = await tx.get('SELECT id, tenant_id, nome, codigo, status, is_matriz FROM unit WHERE id = ?', [lastID]);
+    await AuditService.logAction({ actor, action: 'criar_unidade', module: 'unidades', recordType: 'unit', recordId: lastID, after: unidade, tenant_id: scope.tenant_id, unit_id: lastID }, tx);
+    return unidade;
+  });
+}
+
 async function atualizarUnitBasica(id, payload = {}, actor) {
   const unitId = Number(id);
   const data = normalizeUnitUpdate(payload);
@@ -152,5 +185,6 @@ module.exports = {
   getUnitForUser,
   getUnitById,
   listUnitsByTenant,
+  criarUnidade,
   atualizarUnitBasica,
 };

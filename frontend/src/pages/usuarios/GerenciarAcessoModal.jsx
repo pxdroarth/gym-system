@@ -35,6 +35,8 @@ export default function GerenciarAcessoModal({
   motivoUnidades,
   onClose,
   onSubmit,
+  onSenhaTemporaria,
+  onEncerrarSessoes,
   loading,
 }) {
   const [papel, setPapel] = useState("");
@@ -153,6 +155,16 @@ export default function GerenciarAcessoModal({
             <ReadOnly motivo={motivoUnidades}>{unidadesTexto}</ReadOnly>
           )}
         </div>
+
+        {(onSenhaTemporaria || onEncerrarSessoes) && (
+          <div className="ops-dialog__section">
+            <span className="ops-dialog__label">Entrada na conta</span>
+            <div className="flex flex-wrap gap-2">
+              {onSenhaTemporaria && <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={onSenhaTemporaria}>Gerar senha temporária</Button>}
+              {onEncerrarSessoes && <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={onEncerrarSessoes}>Encerrar sessões</Button>}
+            </div>
+          </div>
+        )}
 
         <p className="ops-dialog__note">
           Mudanças de papel, status ou unidades encerram as sessões abertas do usuário e ficam registradas no histórico.

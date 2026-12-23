@@ -1011,11 +1011,12 @@ async function principal() {
       console.log(`[gerador] ${dia} alunos=${gabarito.totais.alunos} pagamentos=${gabarito.totais.pagamentos} vendas=${gabarito.totais.vendas} acessos=${gabarito.totais.acessos}`);
     }
   }
-  // O ultimo mes fecha no primeiro dia seguinte ao periodo.
+  // O ultimo mes fecha no primeiro dia seguinte ao periodo. Se o periodo para no
+  // meio do mes (demonstracao com data de hoje), o mes continua aberto.
   const fechamentoFinal = somarDias(FIM, 1);
   for (const u of Object.keys(UNIDADES)) {
     await conferirCaixasPendentes(u, fechamentoFinal);
-    await fecharMes(u, mesDe(FIM), fechamentoFinal);
+    if (diaDoMes(FIM) === ultimoDia(FIM)) await fecharMes(u, mesDe(FIM), fechamentoFinal);
   }
   await pendentesDeDezembro(fechamentoFinal);
 

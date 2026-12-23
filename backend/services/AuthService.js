@@ -2,8 +2,10 @@ const { runQuery, runGet, runExecute, runTransaction } = require('../dbHelper');
 const AppError = require('../errors/AppError');
 const AuditService = require('./AuditService');
 const UnitService = require('./UnitService');
+const LoginProtecaoService = require('./LoginProtecaoService');
 const { USER_STATUS } = require('../constants/userRoles');
-const { verifyPassword, hashToken, generateToken } = require('../utils/passwordHash');
+const { hashPassword, verifyPassword, hashToken, generateToken } = require('../utils/passwordHash');
+const { validarSenhaNova } = require('../utils/senha');
 
 const DEFAULT_DEV_SESSION_MINUTES = 12 * 60;
 const DEFAULT_PROD_SESSION_MINUTES = 30;
@@ -85,7 +87,7 @@ function getRefreshCookieOptions(expiresAt = null) {
     httpOnly: true,
     secure: getCookieSecure(sameSite),
     sameSite,
-    path: '/auth',
+    path: process.env.COOKIE_PATH || '/auth',
   };
 
   if (expiresAt) {
@@ -103,7 +105,8 @@ function parseCookies(req) {
     if (index === -1) return cookies;
     const key = part.slice(0, index).trim();
     const value = part.slice(index + 1).trim();
-    if (key) cookies[key] = decodeURIComponent(value);
+    // Cookie malformado ("%") nao pode virar erro do servidor.
+    if (key) { try { cookies[key] = decodeURIComponent(value); } catch { cookies[key] = value; } }
     return cookies;
   }, {});
 }
@@ -193,6 +196,9 @@ async function createRefreshToken({ sessionId, userId, familyId, req, tx }) {
   };
 }
 
+let hashFixo = null;
+const hashDeComparacao = () => { hashFixo = hashFixo || hashPassword(generateToken()); return hashFixo; };
+
 async function login(payload = {}, req = null) {
   const identifier = String(payload.login || payload.email || '').trim().toLowerCase();
   const senha = payload.senha || payload.password;
@@ -201,6 +207,7 @@ async function login(payload = {}, req = null) {
     throw new AppError('login/email e senha sao obrigatorios', 400, 'AUTH_PAYLOAD_INVALIDO');
   }
 
+  const { ip } = getClientInfo(req);
   const user = await runGet(
     `SELECT *
      FROM usuario_interno
@@ -209,7 +216,13 @@ async function login(payload = {}, req = null) {
     [identifier, identifier]
   );
 
-  if (!user) {
+  // Login e e-mail da mesma conta somam no mesmo limite.
+  const tentativa = await LoginProtecaoService.reservar(user ? String(user.login || user.email).toLowerCase() : identifier, ip);
+
+  // Conta inexistente gasta o mesmo tempo de uma senha errada, e a situacao da
+  // conta so aparece para quem acertou a senha: o login nao revela quem existe.
+  const senhaOk = await verifyPassword(senha, user?.senha_hash || await hashDeComparacao());
+  if (!user || !senhaOk) {
     throw new AppError('Credenciais invalidas', 401, 'CREDENCIAIS_INVALIDAS');
   }
 
@@ -217,16 +230,12 @@ async function login(payload = {}, req = null) {
     throw new AppError('Usuario inativo ou bloqueado nao pode autenticar', 403, 'USUARIO_INATIVO_OU_BLOQUEADO');
   }
 
-  const senhaOk = await verifyPassword(senha, user.senha_hash);
-  if (!senhaOk) {
-    throw new AppError('Credenciais invalidas', 401, 'CREDENCIAIS_INVALIDAS');
-  }
-
   // GS-03: login nao cria vinculo de unidade. Sem unidade autorizada, nao ha sessao.
   const unitsAtLogin = await UnitService.listAllowedUnits(user.id);
   if (!unitsAtLogin.length) {
     throw new AppError('Usuario sem unidade autorizada', 403, USUARIO_SEM_UNIDADE);
   }
+  await LoginProtecaoService.acertou(tentativa);
 
   return runTransaction(async (tx) => {
     const client = getClientInfo(req);
@@ -287,7 +296,7 @@ async function resolveSessionToken(token) {
 
   const tokenHash = hashToken(token);
   const row = await runGet(
-    `SELECT s.*, u.nome, u.email, u.login, u.papel, u.status AS usuario_status
+    `SELECT s.*, u.nome, u.email, u.login, u.papel, u.trocar_senha, u.status AS usuario_status
      FROM auth_session s
      JOIN usuario_interno u ON u.id = s.usuario_id
      WHERE s.token_hash = ?
@@ -318,6 +327,7 @@ async function resolveSessionToken(token) {
       login: row.login,
       papel: row.papel,
       status: row.usuario_status,
+      trocar_senha: Number(row.trocar_senha) === 1,
       tenant_id: currentUnit?.tenant_id || null,
       unit_id: currentUnit?.id || null,
       tenant: currentUnit ? { id: currentUnit.tenant_id } : null,
@@ -362,9 +372,21 @@ async function getSessionTokenFailure(token) {
   return { code: 'TOKEN_INVALIDO', reason: 'nao_resolvido', session };
 }
 
+// Token desconhecido qualquer um manda, sem conta nenhuma: no maximo 20 registros
+// por endereco a cada 15 minutos, para nao encherem a auditoria.
+const REGISTROS_POR_ENDERECO = 20;
+let recusas = { inicio: 0, porIp: new Map() };
+function registrarRecusa(ip) {
+  if (Date.now() - recusas.inicio > LoginProtecaoService.JANELA_MS) recusas = { inicio: Date.now(), porIp: new Map() };
+  const n = (recusas.porIp.get(ip) || 0) + 1;
+  if (recusas.porIp.size < 10000 || recusas.porIp.has(ip)) recusas.porIp.set(ip, n);
+  return n <= REGISTROS_POR_ENDERECO && recusas.porIp.size < 10000;
+}
+
 async function auditTokenFailure(token, req = null, failure = null) {
   const resolvedFailure = failure || await getSessionTokenFailure(token);
   const client = getClientInfo(req);
+  if (!resolvedFailure.session && !registrarRecusa(client.ip)) return;
   const session = resolvedFailure.session;
   const actor = session?.usuario_id
     ? {
@@ -604,7 +626,7 @@ async function refresh(req = null) {
   return result;
 }
 
-async function revokeSession(sessionId, actor, req = null, tx = null) {
+async function revokeSession(sessionId, actor, req = null, tx = null, acao = 'auth_logout') {
   if (!sessionId) throw new AppError('Sessao ausente', 401, 'SESSAO_AUSENTE');
 
   const db = tx || { get: runGet, run: runExecute };
@@ -621,12 +643,12 @@ async function revokeSession(sessionId, actor, req = null, tx = null) {
 
   await AuditService.logAction({
     actor,
-    action: 'auth_logout',
+    action: acao,
     module: 'auth',
     recordType: 'auth_session',
     recordId: session.id,
-    before: session,
-    after: { ...session, status: 'revogado' },
+    before: { id: session.id, status: session.status },
+    after: { id: session.id, status: 'revogado' },
     metadata: getClientInfo(req),
     tenant_id: actor?.tenant_id,
     unit_id: actor?.unit_id,
@@ -659,7 +681,8 @@ async function revokeActiveSessionsForUser(userId, actor, options = {}, tx = nul
        AND revoked_at IS NULL`,
     [usuarioId]
   );
-  const sessionIds = sessions.map((session) => session.id);
+  // `exceto`: a sessao de quem trocou a propria senha continua.
+  const sessionIds = sessions.map((session) => session.id).filter((id) => Number(id) !== Number(options.exceto));
 
   if (sessionIds.length) {
     const placeholders = sessionIds.map(() => '?').join(', ');
@@ -670,7 +693,8 @@ async function revokeActiveSessionsForUser(userId, actor, options = {}, tx = nul
       sessionIds
     );
   }
-  await revokeRefreshTokensForUser(usuarioId, tx);
+  if (options.exceto) for (const id of sessionIds) await revokeRefreshTokensForSession(id, tx);
+  else await revokeRefreshTokensForUser(usuarioId, tx);
 
   const client = getClientInfo(options.req);
   await AuditService.logAction({
@@ -699,6 +723,50 @@ async function revokeActiveSessionsForUser(userId, actor, options = {}, tx = nul
     revoked_count: sessionIds.length,
     revoked_session_ids: sessionIds,
   };
+}
+
+// Sessoes que ainda podem ser renovadas, da mais recente para a mais antiga.
+async function listarSessoes(usuarioId, sessaoAtual = null) {
+  const linhas = await runQuery(
+    `SELECT s.id, s.ip, s.user_agent, s.created_at, s.last_used_at
+     FROM auth_session s
+     WHERE s.usuario_id = ? AND s.status = 'ativo' AND s.revoked_at IS NULL
+       AND EXISTS (SELECT 1 FROM auth_refresh_token rt WHERE rt.session_id = s.id AND rt.status = 'ativo'
+                   AND rt.revoked_at IS NULL AND datetime(rt.expires_at) > datetime('now'))
+     ORDER BY datetime(s.last_used_at) DESC, s.id DESC LIMIT 100`,
+    [usuarioId]
+  );
+  return linhas.map((s) => ({ ...s, atual: Number(s.id) === Number(sessaoAtual) }));
+}
+
+// Encerra uma sessao da propria conta. Sessao de outra pessoa responde 404.
+async function encerrarSessao(id, operador, req = null) {
+  const sessao = await runGet("SELECT id FROM auth_session WHERE id = ? AND usuario_id = ? AND status = 'ativo'", [Number(id) || 0, operador.id]);
+  if (!sessao) throw new AppError('Sessao nao encontrada', 404, 'SESSAO_NAO_ENCONTRADA');
+  const ator = { id: String(operador.id), name: operador.nome || operador.login, role: operador.papel, tenant_id: operador.tenant_id, unit_id: operador.unit_id };
+  return runTransaction((tx) => revokeSession(sessao.id, ator, req, tx, 'auth_sessao_encerrada'));
+}
+
+// Troca da propria senha: exige a atual, encerra as outras sessoes e audita.
+async function trocarSenha({ senha_atual: atual, senha_nova: nova } = {}, operador, sessaoId, req = null) {
+  const { ip } = getClientInfo(req);
+  const usuario = await runGet('SELECT * FROM usuario_interno WHERE id = ?', [operador.id]);
+  if (!usuario) throw new AppError('Usuario nao encontrado', 404, 'USUARIO_NAO_ENCONTRADO');
+  const chave = `senha:${usuario.id}`;
+  const tentativa = await LoginProtecaoService.reservar(chave, ip);
+  if (!await verifyPassword(atual, usuario.senha_hash)) {
+    throw new AppError('Senha atual incorreta', 400, 'SENHA_ATUAL_INCORRETA');
+  }
+  await LoginProtecaoService.esquecer(tentativa);
+  validarSenhaNova(nova, usuario);
+  if (String(atual) === String(nova)) throw new AppError('A senha nova precisa ser diferente da atual', 400, 'SENHA_REPETIDA');
+  const hash = await hashPassword(nova);
+  const ator = { id: String(usuario.id), name: usuario.nome || usuario.login, role: usuario.papel, tenant_id: operador.tenant_id, unit_id: operador.unit_id };
+  return runTransaction(async (tx) => {
+    await tx.run("UPDATE usuario_interno SET senha_hash = ?, trocar_senha = 0, updated_by = ?, updated_at = datetime('now') WHERE id = ?", [hash, String(usuario.id), usuario.id]);
+    const r = await revokeActiveSessionsForUser(usuario.id, ator, { action: 'auth_senha_trocada', reason: 'troca_da_propria_senha', exceto: sessaoId, req }, tx);
+    return { ok: true, sessoes_encerradas: r.revoked_count };
+  });
 }
 
 async function logoutAll(actor, req = null) {
@@ -742,6 +810,9 @@ module.exports = {
   revokeCurrentSession,
   revokeActiveSessionsForUser,
   logoutAll,
+  listarSessoes,
+  encerrarSessao,
+  trocarSenha,
   extractRefreshToken,
   setRefreshCookie,
   clearRefreshCookie,

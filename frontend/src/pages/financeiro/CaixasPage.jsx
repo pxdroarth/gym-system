@@ -11,6 +11,7 @@ import PillButton from "../../components/ui/PillButton";
 import useAuth from "../../hooks/useAuth";
 import { UI_PERMISSIONS, getRoleLabel, userHasUiPermission, podeConfigurarUnidade } from "../../utils/permissions";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
+import ConferenciaDoDia from "../../components/caixa/ConferenciaDoDia";
 import {
   CamposContagem, ListaMovimentos, ResultadoCaixa, contagemParaApi, contagemVazia, formatarHorario, formatarMoeda,
 } from "../../components/caixa/CaixaComum";
@@ -175,6 +176,7 @@ export default function CaixasPage() {
         </div>
       </div>
       <div className="p-5 space-y-4">
+        <ConferenciaDoDia key={currentUnit?.id} onAbrir={setAberto} />
         {politica && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-gray-200 px-3 py-2 text-sm">
             <span>{politica.caixa_obrigatorio ? "Esta unidade exige caixa aberto para registrar vendas e pagamentos." : "Esta unidade não exige caixa aberto para receber."}</span>

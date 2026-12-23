@@ -1,4 +1,5 @@
 const AppError = require('../errors/AppError');
+const ErroService = require('../services/ErroService');
 
 function errorHandler(err, req, res, _next) {
   if (err instanceof AppError) {
@@ -17,6 +18,13 @@ function errorHandler(err, req, res, _next) {
     return res.status(400).json({ error: 'Parametro invalido', ok: false, code: 'PARAMETRO_INVALIDO' });
   }
 
+  // Corpo que nao e JSON ou grande demais: erro de quem pediu.
+  // Endereco malformado (/alunos/%) tambem chega aqui com status 400.
+  if (err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large' || (err?.status >= 400 && err.status < 500)) {
+    return res.status(err.status || 400).json({ error: 'Pedido invalido', ok: false, code: 'PEDIDO_INVALIDO' });
+  }
+
+  ErroService.registrar(err, req);
   console.error(JSON.stringify({
     timestamp: new Date().toISOString(),
     correlation_id: req?.correlationId || req?.correlation_id || null,

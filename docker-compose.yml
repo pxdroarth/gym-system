@@ -1,0 +1,16 @@
+# Servidor próprio (VPS). Copie backend/.env.example para .env nesta pasta e
+# preencha. O HTTPS fica no proxy da frente. Guia: docs/setup/publicacao.md
+services:
+  gym-system:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - dados:/dados
+volumes:
+  dados:

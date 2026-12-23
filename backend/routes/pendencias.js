@@ -4,6 +4,7 @@ const router = express.Router();
 const AuditService = require('../services/AuditService');
 const PendenciaService = require('../services/PendenciaService');
 const { actorWithScope, requireScope } = require('../helpers/scope');
+const { recortar } = require('../utils/paginacao');
 const { PERMISSIONS } = require('../constants/userRoles');
 const { requirePermission } = require('../middlewares/requirePermission');
 
@@ -13,7 +14,7 @@ const ator = (req, scope) => actorWithScope(AuditService.getActorFromRequest(req
 router.get('/', requirePermission(PERMISSIONS.PENDENCIAS_VER), async (req, res, next) => {
   try {
     const scope = requireScope(req);
-    res.json(await PendenciaService.listarPendencias(scope, { aluno_id: req.query?.aluno_id }));
+    res.json(recortar(await PendenciaService.listarPendencias(scope, { aluno_id: req.query?.aluno_id }), req.query, ['aluno_nome', 'matricula']));
   } catch (error) {
     next(error);
   }

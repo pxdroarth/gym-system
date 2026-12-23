@@ -52,6 +52,16 @@ const CATALOGO = Object.freeze({
     rotulo: 'Aluno inadimplente',
     descricao: 'O que acontece com quem está com a mensalidade vencida depois da tolerância. Aluno inativo, sem matrícula ou com vínculo irregular continua barrado.',
   },
+  // Central de integracoes (22/12/2026): o que a academia tem e aceita na entrada.
+  'acesso.metodos': {
+    grupo: 'acesso', tipo: 'lista', padrao: ['facial', 'digital', 'cartao', 'qrcode', 'manual'],
+    opcoes: [
+      { valor: 'facial', rotulo: 'Facial' }, { valor: 'digital', rotulo: 'Digital' }, { valor: 'cartao', rotulo: 'Cartão' },
+      { valor: 'qrcode', rotulo: 'QR Code' }, { valor: 'manual', rotulo: 'Liberação manual' },
+    ],
+    rotulo: 'Formas de entrada aceitas',
+    descricao: 'O que estiver desmarcado não libera a entrada nem aceita cadastro novo. Biometria é dado sensível: deixe também cartão ou QR Code para quem não quiser usar.',
+  },
   'descontos.maximo_por_perfil': {
     grupo: 'financeiro', tipo: 'percentuais_por_perfil', padrao: { recepcao: null, financeiro: null, gestor: null, admin: null },
     perfis: PERFIS_DESCONTO, min: 0, max: 100,
@@ -124,6 +134,10 @@ function validar(chave, valor) {
     case 'opcao':
       if (!item.opcoes.some((o) => o.valor === valor)) throw erro('opção inválida');
       return valor;
+    case 'lista': {
+      if (!Array.isArray(valor) || valor.some((v) => !item.opcoes.some((o) => o.valor === v))) throw erro('opção inválida');
+      return item.opcoes.map((o) => o.valor).filter((v) => valor.includes(v));
+    }
     case 'percentuais_por_perfil': {
       if (!valor || typeof valor !== 'object' || Array.isArray(valor)) throw erro('informe um percentual por perfil');
       const saida = {};

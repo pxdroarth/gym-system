@@ -4,6 +4,7 @@ const UserService = require('../services/UserService');
 const { PERMISSIONS } = require('../constants/userRoles');
 const { requirePermission } = require('../middlewares/requirePermission');
 const { requireScope } = require('../helpers/scope');
+const { recortar } = require('../utils/paginacao');
 
 router.get('/me', (req, res, next) => {
   try {
@@ -34,7 +35,9 @@ router.get('/me', (req, res, next) => {
 router.get('/', requirePermission(PERMISSIONS.USUARIOS_VISUALIZAR), async (req, res, next) => {
   try {
     const result = await UserService.listarUsuarios(req.operator, requireScope(req), req.query || {});
-    res.json({ ok: true, data: result.usuarios, contexto: result.contexto });
+    const lista = recortar(result.usuarios, req.query, ['nome', 'login', 'email']);
+    if (Array.isArray(lista)) return res.json({ ok: true, data: lista, contexto: result.contexto });
+    return res.json({ ok: true, ...lista, contexto: result.contexto, resumo: { usuarios: result.usuarios.length, ativos: result.usuarios.filter((u) => u.status === 'ativo').length } });
   } catch (error) {
     next(error);
   }
@@ -79,6 +82,23 @@ router.patch('/:id/unidades', requirePermission(PERMISSIONS.USUARIOS_ALTERAR_UNI
   try {
     const user = await UserService.alterarUnidades(req.params.id, req.body || {}, req.operator, requireScope(req));
     res.json({ ok: true, data: user, message: 'Unidades atualizadas com sucesso' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/:id/senha-temporaria', requirePermission(PERMISSIONS.USUARIOS_ALTERAR_STATUS), async (req, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, data: await UserService.senhaTemporaria(req.params.id, req.operator, requireScope(req), req.body?.tenant_id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/:id/encerrar-sessoes', requirePermission(PERMISSIONS.USUARIOS_ALTERAR_STATUS), async (req, res, next) => {
+  try {
+    res.json({ ok: true, data: await UserService.encerrarSessoes(req.params.id, req.operator, requireScope(req), req.body?.tenant_id) });
   } catch (error) {
     next(error);
   }

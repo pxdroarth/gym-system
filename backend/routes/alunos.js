@@ -9,6 +9,7 @@ const { PERMISSIONS, USER_ROLES } = require('../constants/userRoles');
 const { assertPermission, requirePermission } = require('../middlewares/requirePermission');
 const { dataLocalISO } = require('../utils/dataLocal');
 const { actorWithScope, requireScope } = require('../helpers/scope');
+const { responderErro } = require('../helpers/responderErro');
 const { enviarLista } = require('../utils/paginacao');
 const { normalizarBusca } = require('../utils/busca');
 
@@ -22,14 +23,13 @@ function toISODate(d) {
   return null;
 }
 
-const enviarErro = (res, error) => res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
 
 // Busca curta (busca global, escolha de aluno em formularios).
 router.get('/pesquisa', async (req, res) => {
   try {
     res.json(await AlunoConsultaService.pesquisar(requireScope(req), req.query || {}));
   } catch (error) {
-    enviarErro(res, error);
+    responderErro(res, error);
   }
 });
 
@@ -42,7 +42,7 @@ router.get('/', async (req, res) => {
     if (Array.isArray(r)) return enviarLista(res, r);
     return res.json(r);
   } catch (error) {
-    return enviarErro(res, error);
+    return responderErro(res, error);
   }
 });
 
@@ -157,7 +157,7 @@ router.get('/:id/debito', async (req, res) => {
     );
     res.json({ em_debito: row.total > 0 });
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 
@@ -294,7 +294,7 @@ router.get('/:id', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Aluno não encontrado' });
     res.json(row);
   } catch (error) {
-    res.status(error.statusCode || 500).json({ error: error.message, code: error.code });
+    responderErro(res, error);
   }
 });
 

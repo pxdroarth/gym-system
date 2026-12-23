@@ -119,7 +119,7 @@
 .app-shell .ui-kpi-card__label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 550; }
 .app-shell .ui-kpi-card__value { font-size: 27px; font-weight: 720; font-variant-numeric: tabular-nums; color: var(--text-primary); overflow-wrap: anywhere; }
 .app-shell .ui-kpi-card__subtitle { grid-column: 1 / -1; justify-self: start; color: var(--text-secondary); margin: 0; padding: 4px 10px; background: var(--surface-subtle); border-radius: 999px; }
-.app-shell .ui-table-wrap { border: 1px solid var(--border-subtle); border-radius: 8px; max-width: 100%; }
+.app-shell .ui-table-wrap { position: relative; border: 1px solid var(--border-subtle); border-radius: 8px; max-width: 100%; }
 .app-shell .ui-table th { background: var(--surface-muted); color: var(--text-secondary); font-size: 12px; font-weight: 650; text-transform: none; letter-spacing: 0; }
 .app-shell .ui-table td { font-size: 13px; padding-block: 13px; }
 .app-shell .ui-section-title { font-size: 18px; font-weight: 720; letter-spacing: -.015em; }
@@ -161,7 +161,11 @@
 @media (max-width: 640px) {
   .app-shell { --topbar-height: 68px; --page-x: 14px; }
   .app-shell .app-topbar.app-topbar--compact { padding-inline: 8px; }
-  .app-shell .app-topbar__avatar, .app-shell-chip__label { display: none; }
+  .app-shell .app-topbar__avatar { width: 30px; height: 30px; font-size: 12px; }
+  /* No celular, a marca fica no menu e o Sair em Minha conta: sobra lugar para a busca. */
+  .gym-mobile-brand, .app-topbar__user > .ui-button { display: none; }
+  .app-shell .app-topbar__user { padding: 0; }
+  .app-shell-chip__label { display: none; }
   .app-shell .app-shell-chip { padding: 4px 6px; gap: 3px; }
   .app-shell-chip select, .app-shell-chip__value { max-width: 105px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
   .gym-search input { height: 42px; padding: 0 7px; }
@@ -192,12 +196,11 @@
 .gym-coverage::-webkit-progress-bar { background: var(--surface-subtle); }
 .gym-coverage::-webkit-progress-value { background: var(--gradient-brand); border-radius: 999px; }
 .gym-coverage::-moz-progress-bar { background: var(--color-primary); border-radius: 999px; }
-.gym-table-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 16px; color: var(--text-muted); }
+.gym-table-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; color: var(--text-muted); }
 .gym-back-link { color: var(--color-primary-strong); }
 .app-shell .entity-toolbar__eyebrow { display: none; }
 .app-shell .entity-toolbar { background: white; }
 .app-shell .finance-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.app-shell .finance-tabs-card { box-shadow: none; }
 .gym-finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
 .gym-period-context { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--text-secondary); }
 .gym-ledger { display: grid; gap: 0 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
@@ -218,10 +221,25 @@
 @media (max-width: 760px) {
   .app-shell .gym-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell .profile-hero__content, .gym-ledger { grid-template-columns: minmax(0, 1fr); }
-  .app-shell .finance-tabs-card .ui-tabs { flex-wrap: wrap; }
 }
 @media (max-width: 420px) {
   .gym-filters > .ui-field { min-width: 0; flex: 1 1 120px; }
   .app-shell .ui-page-header { flex-wrap: wrap; }
   .app-shell .ui-page-header__actions { justify-content: flex-start; }
 }
+
+/* Bloco 2 (22/12/2026): integracoes, minha conta, conferencia do dia e demonstracao. */
+.lista-linhas > li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border-subtle); }
+.lista-linhas > li:first-child { border-top: 0; }
+.lista-linhas > .lista-linhas__bloco { display: block; }
+.lista-linhas__bloco > * + * { margin-top: 10px; }
+.lista-linhas__topo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.bloco-codigo { margin-top: 8px; padding: 12px; overflow-x: auto; font-size: 12px; background: #0f172a; color: #e2e8f0; border-radius: 8px; }
+.resultado-passagem { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 14px 16px; border-radius: 9px; font-size: 18px; font-weight: 700; }
+.resultado-passagem.is-ok, .conferencia-dia.is-ok { background: #ecfdf5; color: #065f46; }
+.resultado-passagem.is-negado { background: #fef2f2; color: #991b1b; }
+.conferencia-dia { display: flex; gap: 12px; padding: 14px 16px; border-radius: 9px; }
+.conferencia-dia > svg { flex: none; margin-top: 2px; }
+.conferencia-dia.is-pendente { background: #fffbeb; color: #78350f; }
+.app-aviso-demo { margin: 0; padding: 8px 16px; background: #fef3c7; color: #78350f; font-size: 14px; font-weight: 600; text-align: center; }
+.app-topbar__conta { display: flex; align-items: center; gap: 8px; min-width: 0; color: inherit; border-radius: 999px; }

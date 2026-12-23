@@ -437,6 +437,11 @@ async function registrarTentativaAcesso(alunoId, options = {}) {
       throw new AppError('Liberacao manual exige motivo e operador', 400, 'LIBERACAO_MANUAL_INVALIDA');
     }
 
+    const { scope } = options;
+    if (scope?.unit_id && !(await require('./PoliticaService').obter(scope, 'acesso.metodos')).includes('manual')) {
+      throw new AppError('A liberacao manual esta desligada nas regras da unidade', 403, 'LIBERACAO_MANUAL_DESLIGADA');
+    }
+
     if (avaliacao.ok) {
       throw new AppError('Liberacao manual so pode ser usada quando o acesso automatico estiver bloqueado', 400, 'LIBERACAO_MANUAL_SEM_BLOQUEIO');
     }

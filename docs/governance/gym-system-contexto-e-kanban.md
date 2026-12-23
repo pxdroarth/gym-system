@@ -58,7 +58,19 @@ Registre cada decisão com data, cenário, regra aprovada e lotes afetados. Quan
 
 ## Blocos (22/12/2026)
 
-O trabalho segue em 8 blocos, na ordem aprovada pelo dono, com um checklist do que falta decidir: [blocos-e-checklist.md](blocos-e-checklist.md). O bloco 1 está em andamento, em duas entregas em revisão: a operação completa e a troca para PostgreSQL. Falta medir no Supabase de verdade, rodar no Windows do dono e no CI e abrir o PR.
+O trabalho segue em 8 blocos, na ordem aprovada pelo dono, com um checklist do que falta decidir: [blocos-e-checklist.md](blocos-e-checklist.md). O bloco 1 foi integrado (`49da9f8`, PR #24; ajustes em `3442c26`, PR #25), com os checks verdes no Windows e no PostgreSQL. Falta medir no Supabase, o que passa para o bloco 2. O bloco 2 virou uma demonstração no ar com dados fictícios, porque ainda não há cliente.
+
+**Bloco 2, em revisão (23/12/2026).** Código pronto e testado; falta o dono integrar, escolher a hospedagem e publicar.
+
+| Parte | Estado |
+| --- | --- |
+| Sobras do bloco 1: paginação, peso das telas no build, carga e aparelho mínimo | Pronto. Com 50 pessoas no PostgreSQL local, 95% das leituras em 94 ms e das gravações em 21 ms |
+| Pacotes sem vulnerabilidade conhecida, login com limite, minha conta, sessões e senha temporária (GS-04 e GS-05) | Pronto |
+| Conta master com motivo, liberação manual, criação de unidade | Pronto |
+| Conferência diária do caixa e verificação dos logs | Pronto |
+| Central de integrações com catraca simulada, HTTP com chave e cadastro TCP/IP | Pronto. Adianta parte do L10 e do L20 |
+| Publicação: um endereço só, contêiner, vigia e guia | Pronto. Imagem, Fly.io e Supabase ainda não testados |
+| Auditoria de segurança | Uma passada feita: 11 achados corrigidos. Ver [auditoria](auditoria-seguranca-2026-12-23.md) |
 
 ## Kanban inicial
 
@@ -69,7 +81,7 @@ O dono aprovou o L01, integrado em `ba5e23c`. O L02 foi concluído e integrado �
 | L01 | Isolamento e acesso ao Financeiro | Base do diagnóstico | Concluído (`ba5e23c`) | Duas redes isoladas na API. Papel e categoria de conta validados no servidor. |
 | L02 | Permissões operacionais por função | L01, DN-3 | Concluído (`fb5656b`) | A matriz aprovada de ações por perfil bate com a API e com as telas. |
 | L03 | Contrato, renovação manual e entrada | L02, decisões da GS-07 | Integrado (`6cd16bd`) | Aluno contrata, paga, renova e tem acesso decidido conforme a cobertura. |
-| L04 | Contas, venda, estoque e fechamento | L02–L03, regras financeiras | Aberto. Integridade (`e6220b1`), estorno de venda (`d28c250`) e pagamento dividido com devolução por meio (`ebf08ba`) estorno de pagamento do aluno (`835445a`, PR #7) e pendências por estorno com contato com o aluno (`4f8af69`, PR #8) e estorno de baixa de conta (`a9d4c0b`, PR #9; ajuste do E2E `7d27314`, PR #10) integrados. Conciliação e fechamento: sublote D concluído (`d97db8f`, PR #11); caixa do turno (sublote E) em revisão | Completar quitação e devolução por meio, estornos de pagamento e baixa, reavaliação do acesso, conciliação e fechamento. |
+| L04 | Contas, venda, estoque e fechamento | L02–L03, regras financeiras | Aberto. Integridade (`e6220b1`), estorno de venda (`d28c250`) e pagamento dividido com devolução por meio (`ebf08ba`) estorno de pagamento do aluno (`835445a`, PR #7) e pendências por estorno com contato com o aluno (`4f8af69`, PR #8) e estorno de baixa de conta (`a9d4c0b`, PR #9; ajuste do E2E `7d27314`, PR #10) integrados. Conciliação e fechamento: sublotes D a G concluídos (PR #11 a #14) | Completar quitação e devolução por meio, estornos de pagamento e baixa, reavaliação do acesso, conciliação e fechamento. |
 | L05 | Homologação do piloto de uma unidade | L01–L04 | Em execução: jornada e varredura integradas (`a995a01`, PR #15); correções FIN-01 e FIN-03 (`62bf067`, PR #16) e FIN-11 e FIN-12 (`4cbf9e6`, PR #18) integradas; FIN-10 e Configurações integradas (`8b97374`, PR #19); primeiro lote das políticas da unidade integrado (`22a294b`, PR #20) | Fluxo de cadastro ao fechamento demonstrado com dados fictícios e perfis da operação. |
 | L06 | Modelo da matrícula única e unidade do contrato | L05, GS-02 | Fila | Identidade única dentro de cada rede e vínculo explícito do contrato à unidade. |
 | L07 | Migração dos cadastros existentes | L06 | Fila | Conflitos revisáveis e totais, vínculos e histórico reconciliados em ensaio. |
@@ -79,9 +91,9 @@ O dono aprovou o L01, integrado em `ba5e23c`. O L02 foi concluído e integrado �
 | L10 | Base dos conectores | L05, contratos das categorias | Fila | Plugins registrados por categoria, com configuração e credenciais no escopo correto: serviços da internet na API central e equipamentos na API local de acesso (ADR-002). Ordem: Acesso, Pagamentos, Mensagens e Fiscal. |
 | L11 | Ativação e ciclo da assinatura SaaS | L09, oferta e política de ativação | Fila | Ativação, atraso e encerramento seguem os estados comerciais aprovados. |
 | L12 | Primeiro gateway e webhooks da assinatura SaaS | L10–L11 | Fila | Aviso autenticado e repetido gera uma baixa no fluxo e na rede corretos, em sandbox. |
-| L13 | Ensaio da migração do banco | L05, modelo alvo (ADR-004) | Em revisão no bloco 1, por decisão do dono de 22/12/2026. Ensaio feito em PostgreSQL 16 local; falta o Supabase. | IDs, totais e isolamento reconciliados em PostgreSQL gerenciado (Supabase), trocando só a camada de banco, com smokes e Playwright aprovados e procedimento de reversão. |
+| L13 | Ensaio da migração do banco | L05, modelo alvo (ADR-004) | Integrado no bloco 1 (PR #24), por decisão do dono de 22/12/2026. Ensaio feito em PostgreSQL 16 local; falta o Supabase. | IDs, totais e isolamento reconciliados em PostgreSQL gerenciado (Supabase), trocando só a camada de banco, com smokes e Playwright aprovados e procedimento de reversão. |
 | L13.1 | TypeScript e NestJS por módulo | L13 (ADR-004) | Fila | Módulos migrados um a um com as rotas Express legadas rodando no NestJS durante a transição; smokes e Playwright inalterados aprovados a cada módulo. |
-| L14 | Exportação de dados, backup e restauração | L13 | Parte em revisão no bloco 1: cópia diária com restauração conferida, retenção 7/4/12 e segunda cópia cifrada. Falta a exportação e o backup da academia. | Rotinas agendadas de backup na central e na academia, retenção 7/4/12, cópia criptografada fora do provedor, teste periódico de restauração e alerta de falha (ADR-006). Exportação autorizada e restauração ensaiada em ambiente isolado. |
+| L14 | Exportação de dados, backup e restauração | L13 | Parte integrada no bloco 1 (PR #24): cópia diária com restauração conferida, retenção 7/4/12 e segunda cópia cifrada. Falta a exportação e o backup da academia. | Rotinas agendadas de backup na central e na academia, retenção 7/4/12, cópia criptografada fora do provedor, teste periódico de restauração e alerta de falha (ADR-006). Exportação autorizada e restauração ensaiada em ambiente isolado. |
 | L15 | Preparação da publicação e monitoramento | L12–L14 | Fila | Ambiente de homologação, publicação e reversão documentadas, com sinais de operação monitoráveis. |
 | L16 | Segundo conector de referência | L10, L12, fornecedor escolhido | Fila | Outra categoria, como mensagens ou ERP, usa o fluxo comum de conectores. |
 | L17 | Gestão de conectores por academia | L12, L16 | Fila | Duas redes ativam, trocam e desligam conexões. Cobranças novas e anteriores seguem a conexão adequada. |
@@ -89,7 +101,7 @@ O dono aprovou o L01, integrado em `ba5e23c`. O L02 foi concluído e integrado �
 | L19 | Conciliação, falhas e cancelamento da recorrência | L18 | Fila | Falha, reenvio, estorno e cancelamento têm efeitos financeiros e de cobertura verificáveis. |
 | L20 | API local de acesso e catraca piloto | L09, L17, equipamento definido (ADR-001, ADR-002) | Fila | API local na academia decide com a regra compartilhada, aplica o plugin da catraca e registra entradas em disco local, com credencial de dispositivo revogável. |
 | L21 | Indisponibilidade e conciliação das entradas | L20 (ADR-003) | Fila | Decisão pela cópia local por até 24 horas sem sincronizar, depois só liberação manual. Envio das entradas em lote à central, com reenvios gerando um único evento. |
-| L22 | Relatórios, impressão e aceite final | L15, L17, L19, L21 | Parte em revisão no bloco 1: oito relatórios com CSV e impressão | Tela, papel, PDF e planilha apresentam escopo e totais consistentes. Fluxos acordados homologados. |
+| L22 | Relatórios, impressão e aceite final | L15, L17, L19, L21 | Parte integrada no bloco 1 (PR #24): oito relatórios com CSV e impressão | Tela, papel, PDF e planilha apresentam escopo e totais consistentes. Fluxos acordados homologados. |
 
 ## L01 · Prompt pronto para execução
 
@@ -291,13 +303,13 @@ Para cada entrega, registre ID do lote, data, branch, commit-base, arquivos alte
 
 ### Bloco 1 · Operação completa (22/12/2026)
 
-- **Estado:** em revisão. Sobre a branch `menu-engrenagem` (`e90d4a5`).
+- **Estado:** integrado em 22/12/2026 (`49da9f8`, PR #24; ajustes em `3442c26`, PR #25).
 - **Achados do L05 resolvidos:** o achado 1 já estava corrigido (FIN-01). Achado 2: a entrada grava e mostra o operador; as liberações manuais antigas foram preenchidas pela auditoria. Achado 3: operador de acesso recebe `403` em vendas, produtos e planos. Achado 4: a tela recusa antes de chamar a API. Achado 5: rótulos ligados aos campos do cadastro.
 - **Listas rápidas:** na base do ano fictício, o Dashboard baixava 3,6 MB e passou a 4 KB. As janelas nativas do navegador (`prompt` e `confirm`) saíram das telas.
 - **Contas a pagar (FIN-09), relatórios, rotinas e backup:** regras em [requisitos](requisitos-base.md#bloco-1--operação-completa-22122026).
-- **Evidências (base descartável, Node 22):** 32 smokes sem falha, incluindo `smoke-fin-09-contas-pagar` 46/46, `smoke-relatorios` 29/29 (também sobre o ano fictício) e `smoke-rotinas` 39/39; os dois erros 500 são as falhas injetadas de propósito. Playwright completo 59 cenários: 57 passaram na rodada cheia e os dois de `vendas.spec.js` passaram depois de ajustados à regra nova e à tela carregada sob demanda. Build do frontend sem erro. Falta a rodada no Windows do dono e no CI.
+- **Evidências (base descartável, Node 22):** 32 smokes sem falha, incluindo `smoke-fin-09-contas-pagar` 46/46, `smoke-relatorios` 29/29 (também sobre o ano fictício) e `smoke-rotinas` 39/39; os dois erros 500 são as falhas injetadas de propósito. Playwright completo 59 cenários: 57 passaram na rodada cheia e os dois de `vendas.spec.js` passaram depois de ajustados à regra nova e à tela carregada sob demanda. Build do frontend sem erro. CI aprovado no PR #24.
 - **PostgreSQL (L13):** liga com `DATABASE_URL`; sem ela, o SQLite segue igual. Guia, cópia conferida, volta e evidências em [migracao-postgresql.md](migracao-postgresql.md).
-- **Falta no bloco:** medir no Supabase, rodada no Windows do dono, CI, PR e aceite.
+- **Falta:** medir no Supabase (passa para o bloco 2).
 
 ## L04 · Decisões aprovadas em 16/11/2026
 
