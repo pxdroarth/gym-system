@@ -197,7 +197,6 @@
 .app-shell .entity-toolbar__eyebrow { display: none; }
 .app-shell .entity-toolbar { background: white; }
 .app-shell .finance-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.app-shell .finance-tabs-card { box-shadow: none; }
 .gym-finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
 .gym-period-context { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--text-secondary); }
 .gym-ledger { display: grid; gap: 0 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
@@ -218,7 +217,6 @@
 @media (max-width: 760px) {
   .app-shell .gym-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell .profile-hero__content, .gym-ledger { grid-template-columns: minmax(0, 1fr); }
-  .app-shell .finance-tabs-card .ui-tabs { flex-wrap: wrap; }
 }
 @media (max-width: 420px) {
   .gym-filters > .ui-field { min-width: 0; flex: 1 1 120px; }

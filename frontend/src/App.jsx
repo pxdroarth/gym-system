@@ -78,7 +78,7 @@ function App() {
               <Route path="/platform/onboarding" element={<Restrita permission={UI_PERMISSIONS.PLATFORM_ONBOARDING_GERENCIAR} texto="O cadastro de redes é um fluxo interno da plataforma."><OnboardingTenantPage /></Restrita>} />
 
               <Route path="/financeiro" element={<FinanceiroLayout />}>
-                <Route index element={<FinanceiroDashboard />} />
+                <Route index element={<Navigate to="/financeiro/dashboardFinanceiro" replace />} />
                 <Route path="dashboardFinanceiro" element={<FinanceiroDashboard />} />
                 <Route path="contas-financeiras" element={<ContasFinanceirasPage />} />
                 <Route path="plano-contas" element={<PlanoContasPage />} />

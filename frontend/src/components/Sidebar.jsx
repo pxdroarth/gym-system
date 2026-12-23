@@ -106,6 +106,12 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
   const expanded = compacto || hovering || aberta;
   const visibleMenu = menuVisivel(user);
 
+  // Entrar numa tela do grupo por um link (Dashboard, busca) abre o submenu dela.
+  const grupoAtual = menu.find((item) => item.submenu && grupoAtivo(item, location.pathname))?.label;
+  useEffect(() => {
+    if (grupoAtual) setOpen((prev) => ({ ...prev, [grupoAtual]: true }));
+  }, [grupoAtual]);
+
   // Ao abrir a gaveta, o foco vai para o primeiro link.
   useEffect(() => {
     if (compacto && gavetaAberta) {
@@ -113,7 +119,13 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
     }
   }, [compacto, gavetaAberta]);
 
+  // Com o menu recolhido, clicar num grupo (toque ou teclado) expande o menu ja aberto nele.
   const handleToggle = (label) => {
+    if (!expanded) {
+      onAlternar?.();
+      setOpen((prev) => ({ ...prev, [label]: true }));
+      return;
+    }
     setOpen((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
@@ -156,7 +168,7 @@ export default function Sidebar({ aberta = true, compacto = false, gavetaAberta 
                 <button
                   type="button"
                   className={`app-sidebar__submenu-trigger ${grupoAtivo(item, location.pathname) ? "active" : ""}`}
-                  onClick={() => expanded && handleToggle(item.label)}
+                  onClick={() => handleToggle(item.label)}
                   aria-expanded={Boolean(open[item.label])}
                   aria-controls={`submenu-${item.label}`}
                 >
