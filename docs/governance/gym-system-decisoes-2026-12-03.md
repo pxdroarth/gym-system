@@ -56,6 +56,13 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - (22/12/2026) Fazer blocos com as partes que faltam e um checklist do que não foi decidido: ver [blocos-e-checklist.md](blocos-e-checklist.md). Ordem dos blocos aprovada: piloto no ar, livro-razão, Matriz e Filial, assinatura do SaaS, recorrência, catraca e fechamento. O piloto vai ao ar antes de cobrar pelo SaaS.
 - (22/12/2026) A segunda cópia do backup, criptografada, fica no Google Drive ou OneDrive. Rotina que falhar avisa na tela, ao entrar com a conta master, e por WhatsApp.
 - (22/12/2026) Aprovou as sugestões dos itens 1.1 a 1.3 e 1.6 a 1.10 do checklist: contas a pagar e relatórios como foram feitos; o Financeiro cria conta e dá baixa; restauração automática só em banco de teste, produção só com ordem dele; juros por dia de atraso (1/30 do mês); teto de 2% de multa e 1% ao mês; o estorno devolve também multa e juros; metas de desempenho e aparelho mínimo como metas a medir.
+- (22/12/2026) Não tem academia piloto, cliente, domínio nem e-mail. O bloco 2 vira uma demonstração no ar com dados fictícios.
+- (22/12/2026) A conta master informa o motivo antes de ver o dinheiro de uma academia. Segundo fator no login: depois. Gestor e recepção podem liberar a entrada na mão, com motivo.
+- (22/12/2026) O gestor vê só os relatórios de operação. O admin fica quase igual ao dono, como está. Só dono e master criam unidade.
+- (22/12/2026) Ideia nova vai para a lista de depois. Conferência diária do caixa e verificação de logs entram no bloco 2. Monitoramento: verificação simples com aviso.
+- (22/12/2026) TypeScript e NestJS: "só se ela tirar lags ou possíveis bugs, deixar código mais fácil de reutilizar, ler, comentar, descrever, se tiver ganho real".
+- (22/12/2026) "Separação de matrizes, de afazeres" quer dizer separar por academia e unidade, e tarefas por pessoa.
+- (22/12/2026) Tirar do Financeiro a barra de abas que repetia o menu lateral.
 - A fidelidade pode existir ou não, conforme a academia. Exemplo do dono: numa academia que ele frequenta não há fidelidade; a recorrência é cobrada automaticamente e só funciona via cartão, informado na hora da assinatura.
 
 ## 1.1. Notas e perguntas do Claude (não são decisões)
@@ -64,7 +71,8 @@ O dono acredita em usar `node-cron`. Algumas rotinas são necessárias para a fu
 - **Políticas da unidade, divisão do Claude (09/12/2026).** Entregues primeiro as políticas que só parametrizam regras que já existem, com padrão igual ao comportamento anterior. Ficam para um segundo lote, porque criam funções novas e pedem regras do dono: horário de acesso por plano, fidelidade e multa, trancamento, aviso prévio de cancelamento e pró-rata da 1ª matrícula (o que cobrar quando desligado). Campos obrigatórios cobrem telefone e e-mail; CPF e atestado não existem no cadastro.
 - **Relação com decisões anteriores.** O uso do SQLite no desenvolvimento e a migração depois do L05 estão no ADR-004. As APIs local e web estão no ADR-001. O ano de dados fictícios corresponde ao L07.1.
 - **Tríade.** A terceira ponta citada ("a outra") é a confidencialidade.
-- **Pergunta ao dono: o que significa "separação de matrizes, de afazeres"?** Separação por rede e unidade, por tipo de tarefa, ou outra coisa?
+- **Pendências do combinado, conferidas pelo Claude em 22/12/2026.** Paginação no servidor ainda falta em produtos, planos e plano de contas; as pendências para contatar param em 200. Faltam as rotinas de conferência diária do caixa e de logs (bloco 2), e os testes de carga, de peso do frontend e no aparelho mínimo. O aviso por WhatsApp espera o conector (bloco 5).
+- **TypeScript e NestJS, avaliação do Claude (proposta).** Não reduzem travamentos. O TypeScript acusa erros de tipo antes de rodar e facilita ler e reutilizar, e pode entrar aos poucos. O NestJS reescreve as rotas e traz menos ganho. Proposta: testar o TypeScript num módulo e decidir pelo resultado.
 - **Pergunta ao dono: escopo do offline.** As decisões de 20/11/2026 deixam vendas, caixa e financeiro só na API central, e o offline vale apenas para o acesso (ADR-003). Se a recepção também precisar vender e receber sem internet, é necessário um ADR próprio, cobrindo sincronização de caixa, estoque e pagamentos e o tratamento de conflitos.
 - **Diferenças entre as propostas abaixo e o que o dono disse.** A parte 2 propõe fila de jobs no PostgreSQL em vez de `node-cron` puro, e restauração automática só em ambiente isolado em vez de rollback programado na produção. São sugestões para o dono avaliar.
 

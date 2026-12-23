@@ -10,8 +10,8 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 
 | Bloco | O que entra | Lotes | Termina quando |
 | --- | --- | --- | --- |
-| **1 · Operação completa e PostgreSQL** (em andamento) | Listas rápidas, achados do L05, contas a pagar, relatórios com CSV e impressão, rotinas, backup e troca do banco | L13, partes de L05, L14 e L22, FIN-09 | As telas e os testes passam no SQLite e no PostgreSQL, e a cópia dos dados bate linha a linha e centavo a centavo |
-| **2 · Piloto no ar** | Aceite do L05, minha conta, sessões e recuperação de senha, publicação, homologação, monitoramento e suporte da conta master | L05, L14, L15, GS-04 a GS-06 | Uma academia real opera uma semana pela web, com backup restaurado e alerta funcionando |
+| **1 · Operação completa e PostgreSQL** (integrado: `49da9f8`, PR #24, e `3442c26`, PR #25; falta medir no Supabase) | Listas rápidas, achados do L05, contas a pagar, relatórios com CSV e impressão, rotinas, backup e troca do banco | L13, partes de L05, L14 e L22, FIN-09 | As telas e os testes passam no SQLite e no PostgreSQL, e a cópia dos dados bate linha a linha e centavo a centavo |
+| **2 · Demonstração no ar** (era "Piloto no ar") | Pacotes vulneráveis, minha conta e sessões, motivo no acesso da conta master, liberação manual por gestor e recepção, rotinas de caixa e de logs, publicação com dados fictícios e verificação de "no ar". Recuperação de senha por e-mail e segundo fator ficam para quando houver cliente. | L05, L14, L15, GS-04 a GS-06 | Um link com dados fictícios funciona no Supabase, com backup restaurado e aviso de queda. O piloto com academia real começa quando houver cliente. |
 | **3 · Livro-razão** | Um registro único de movimentos, separando caixa e competência, com todos os relatórios saindo dele; conciliação por extrato | FIN-02, FIN-04 a FIN-06, FIN-08 | Todas as telas de dinheiro leem a mesma fonte e batem com o gabarito do ano fictício |
 | **4 · Matriz e Filial** | Matrícula única na rede, unidades do plano, visita à filial | L06 a L09, GS-02 | Um aluno com uma matrícula entra nas unidades do plano, e a mensalidade cai no caixa da unidade do contrato |
 | **5 · Conectores e assinatura do SaaS** | Base de plugins, planos do SaaS, primeiro gateway, taxa e repasse do cartão | L10 a L12, L16, L17, FIN-07 | Uma academia assina, paga, atrasa e é suspensa em sandbox, sem mexer no dinheiro dos alunos |
@@ -30,10 +30,10 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 ### 0 · Ordem e escopo
 
 - [x] **0.1 Ordem dos blocos.** a) Como na tabela **(sugestão)** · b) Matriz e Filial antes do livro-razão · c) Outra ordem **→ a (22/12/2026)**
-- [ ] **0.2 Escopo congelado.** a) Ideia nova vai para a lista "Depois do piloto" e não entra no bloco em andamento **(sugestão)** · b) Pode entrar a qualquer momento
-- [ ] **0.3 TypeScript e NestJS (L13.1).** Já aprovado no ADR-004. a) Manter, mas só no bloco 8 **(sugestão)** · b) Tirar do plano · c) Fazer logo depois do bloco 1
+- [x] **0.2 Escopo congelado.** a) Ideia nova vai para a lista "Depois do piloto" e não entra no bloco em andamento **(sugestão)** · b) Pode entrar a qualquer momento **→ a (22/12/2026)**
+- [x] **0.3 TypeScript e NestJS (L13.1).** Já aprovado no ADR-004. a) Manter, mas só no bloco 8 **(sugestão)** · b) Tirar do plano · c) Fazer logo depois do bloco 1 **→ só se tiver ganho real: menos travamentos ou erros, código mais fácil de reutilizar, ler e descrever (22/12/2026)**
 
-### 1 · Operação completa e PostgreSQL (bloco atual)
+### 1 · Operação completa e PostgreSQL (integrado)
 
 - [x] **1.1 Contas a pagar, como já fiz:** fornecedor vale para a rede toda; cada parcela é lançada no mês do vencimento; conta mensal fica pronta até o fim do mês seguinte; atraso em 1–7, 8–30, 31–60 e mais de 60 dias. a) Confirmo · b) Mudar: ____ **→ a (22/12/2026)**
 - [x] **1.2 Quem vê os relatórios, como já fiz:** gestor vê inadimplência, ausentes, frequência e vendas; financeiro, admin e dono veem todos; recepção não vê nenhum. a) Confirmo · b) Mudar: ____ **→ a (22/12/2026)**
@@ -46,19 +46,19 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 - [x] **1.9 Estorno devolve também a multa e os juros?** a) Sim, como está **(sugestão)** · b) Não **→ a (22/12/2026)**
 - [x] **1.10 Metas de desempenho e aparelho mínimo (ADR-008).** a) Aprovar como metas a medir **(sugestão)** · b) Mudar: ____ **→ a (22/12/2026)**
 
-### 2 · Piloto no ar
+### 2 · Demonstração no ar
 
-- [ ] **2.1 Qual academia é o piloto e quem confere?** ____
+- [x] **2.1 Qual academia é o piloto e quem confere?** **→ sem cliente ainda; o bloco 2 entrega uma demonstração no ar com dados fictícios (22/12/2026)**
 - [ ] **2.2 Onde a API fica hospedada?** O banco já é Supabase. a) VPS com Docker **(sugestão, segue o que você já queria)** · b) Serviço gerenciado (Render, Railway, Fly) · c) Outro: ____
-- [ ] **2.3 Domínio e e-mail do sistema.** A recuperação de senha depende de e-mail. ____
-- [ ] **2.4 Conta master com segundo fator no login?** a) Sim, antes de ir ao ar **(sugestão)** · b) Depois
-- [ ] **2.5 A conta master vê o dinheiro de todas as academias em produção?** Hoje vê e altera tudo. a) Vê, com motivo informado e registrado **(sugestão)** · b) Livre, só com registro · c) Só com autorização do dono da academia
-- [ ] **2.6 Recepção e gestor podem liberar a entrada na mão?** Hoje só dono, admin e operador de acesso. a) Gestor sim, recepção sim com motivo **(sugestão)** · b) Só gestor · c) Ninguém a mais
-- [ ] **2.7 O gestor vê algum financeiro?** a) Só os relatórios do item 1.2 **(sugestão)** · b) Um resumo do mês · c) Tudo
-- [ ] **2.8 Admin cria unidade?** a) Não, só dono e master **(sugestão)** · b) Sim
-- [ ] **2.9 Admin tem o mesmo acesso financeiro do dono?** a) Quase: não reabre mês, não mexe no plano de contas da rede nem no consolidado integral, como está **(sugestão)** · b) Igual ao dono
-- [ ] **2.10 Monitoramento.** a) Verificação de "no ar" e de erros, com aviso **(sugestão)** · b) Grafana ou Zabbix desde o começo
-- [ ] **2.11 "Separação de matrizes, de afazeres".** O que você quis dizer? ____
+- [x] **2.3 Domínio e e-mail do sistema.** A recuperação de senha depende de e-mail. **→ não tem domínio nem e-mail; ficam para quando houver cliente (22/12/2026)**
+- [x] **2.4 Conta master com segundo fator no login?** a) Sim, antes de ir ao ar **(sugestão)** · b) Depois **→ b (22/12/2026)**
+- [x] **2.5 A conta master vê o dinheiro de todas as academias em produção?** Hoje vê e altera tudo. a) Vê, com motivo informado e registrado **(sugestão)** · b) Livre, só com registro · c) Só com autorização do dono da academia **→ a (22/12/2026)**
+- [x] **2.6 Recepção e gestor podem liberar a entrada na mão?** Hoje só dono, admin e operador de acesso. a) Gestor sim, recepção sim com motivo **(sugestão)** · b) Só gestor · c) Ninguém a mais **→ a (22/12/2026)**
+- [x] **2.7 O gestor vê algum financeiro?** a) Só os relatórios do item 1.2 **(sugestão)** · b) Um resumo do mês · c) Tudo **→ a (22/12/2026)**
+- [x] **2.8 Admin cria unidade?** a) Não, só dono e master **(sugestão)** · b) Sim **→ a (22/12/2026)**
+- [x] **2.9 Admin tem o mesmo acesso financeiro do dono?** a) Quase: não reabre mês, não mexe no plano de contas da rede nem no consolidado integral, como está **(sugestão)** · b) Igual ao dono **→ a (22/12/2026)**
+- [x] **2.10 Monitoramento.** a) Verificação de "no ar" e de erros, com aviso **(sugestão)** · b) Grafana ou Zabbix desde o começo **→ a (22/12/2026)**
+- [x] **2.11 "Separação de matrizes, de afazeres".** O que você quis dizer? **→ separar por academia e unidade, e tarefas por pessoa (22/12/2026)**
 
 ### 3 · Livro-razão
 
