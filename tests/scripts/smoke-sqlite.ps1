@@ -112,7 +112,7 @@ try {
       'smoke-l04-estorno-baixa', 'smoke-l04-fechamento',
       'smoke-l04-caixa', 'smoke-l04-correcao-meio', 'smoke-l04-estorno-baixa-ajuste',
       'smoke-fin-telas-batem', 'smoke-fin-09-contas-pagar',
-      'smoke-relatorios', 'smoke-rotinas', 'smoke-bloco2', 'smoke-integracoes', 'smoke-concorrencia'
+      'smoke-relatorios', 'smoke-rotinas', 'smoke-bloco2', 'smoke-integracoes', 'smoke-programa-local', 'smoke-concorrencia'
     )) {
       Invoke-Node "tests/scripts/$smoke.js" "--base-url=$baseUrl" '--db=backend/academia.sqlite'
     }

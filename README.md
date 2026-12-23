@@ -12,8 +12,7 @@ Este repositório está em fase de portfólio e evolução técnica. Os dados at
 - Autenticação: token opaco validado server-side, não JWT.
 - Refresh token: backend com cookie HttpOnly no Bloco 3A e consumo frontend com `withCredentials` no Bloco 3B.
 - Access token no frontend: mantido somente em memoria desde o Bloco 4; reload depende do refresh cookie HttpOnly.
-- Evolução planejada: PostgreSQL e deploy web antes de qualquer empacotamento desktop.
-- Electron: etapa final/opcional, não é o modo principal atual.
+- Electron: só no computador da recepção, com as mesmas telas da web e a entrada funcionando sem internet. Ver [aplicativo da recepção](docs/setup/aplicativo-recepcao.md).
 
 ## Estado atual
 
@@ -22,7 +21,7 @@ Este repositório está em fase de portfólio e evolução técnica. Os dados at
 - SQLite local com `ensureSchema`/bootstrap na inicialização do backend.
 - Bootstrap SQLite limpo já corrigido.
 - Governança documentada em requisitos, matriz de permissões e UML.
-- Integração Hikvision/catraca é futura; a fase atual considera webcam local/simulação.
+- Central de integrações com catraca simulada e equipamentos HTTP; conector de catraca física depende do modelo.
 - Hardening inicial do Bloco 5 documentado para CORS, cookies, HTTPS e headers.
 - Produção comercial real ainda não está declarada como pronta.
 
@@ -38,6 +37,7 @@ sistema-academia-main/
 ├── frontend/
 │   ├── src/
 │   └── package.json
+├── desktop/        # aplicativo da recepção (Windows)
 ├── docs/
 │   ├── governance/
 │   ├── uml/

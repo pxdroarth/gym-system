@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+  <title>Gym System</title>
+  <link rel="stylesheet" href="local.css" />
+</head>
+<body>
+  <section id="configurar" hidden>
+    <form id="form-endereco" class="cartao estreito">
+      <img src="/icone.png" alt="" width="56" height="56" />
+      <h1>Gym System</h1>
+      <p>Digite o endereço que a sua academia usa no navegador. É só na primeira vez.</p>
+      <label for="endereco">Endereço do sistema</label>
+      <input id="endereco" autocomplete="off" spellcheck="false" placeholder="academia.fly.dev" required />
+      <p id="erro-endereco" class="erro" role="alert"></p>
+      <button class="principal">Continuar</button>
+    </form>
+  </section>
+
+  <section id="faixa" hidden>
+    <p id="faixa-texto" role="status"></p>
+    <button id="abrir-entrada">Registrar entrada</button>
+  </section>
+
+  <section id="entrada" hidden>
+    <header>
+      <div>
+        <h1>Entrada sem internet</h1>
+        <p id="unidade"></p>
+      </div>
+      <div class="acoes">
+        <button id="tentar">Tentar conectar</button>
+        <button id="voltar" hidden>Voltar ao sistema</button>
+      </div>
+    </header>
+    <p id="aviso" class="aviso" role="status"></p>
+
+    <main id="operar">
+      <div class="cartao">
+        <div class="linha">
+          <div class="campo cresce">
+            <label for="busca">Aluno</label>
+            <input id="busca" type="search" autocomplete="off" spellcheck="false" placeholder="Nome, matrícula ou cartão" />
+          </div>
+          <div class="campo">
+            <label for="operador">Quem está atendendo</label>
+            <input id="operador" autocomplete="off" maxlength="80" />
+          </div>
+        </div>
+        <p id="resultado" class="resultado" role="status"></p>
+        <ul id="lista"></ul>
+      </div>
+      <div class="cartao">
+        <h2>Últimas entradas neste computador</h2>
+        <p id="fila"></p>
+        <ul id="ultimas"></ul>
+      </div>
+    </main>
+  </section>
+
+  <dialog id="liberar">
+    <form method="dialog" id="form-liberar">
+      <h2>Liberar com motivo</h2>
+      <p id="liberar-aluno"></p>
+      <label for="motivo">Motivo</label>
+      <textarea id="motivo" rows="3" maxlength="500" required minlength="5"></textarea>
+      <p id="erro-liberar" class="erro" role="alert"></p>
+      <div class="acoes fim">
+        <button type="button" id="cancelar">Cancelar</button>
+        <button class="principal">Liberar entrada</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="local.js"></script>
+</body>
+</html>

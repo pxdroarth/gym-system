@@ -24,16 +24,17 @@ import usePagina from "../../hooks/usePagina";
 import { API_BASE_URL, api, fetchPoliticas } from "../../services/Api";
 import getApiErrorMessage from "../../utils/getApiErrorMessage";
 import { UI_PERMISSIONS, podeConfigurarUnidade, userHasUiPermission } from "../../utils/permissions";
+import ComputadorRecepcao from "./ComputadorRecepcao";
 
 // Central de integracoes (22/12/2026): o que abre a porta da academia, quem
 // passou, quem ja tem facial, digital ou cartao e o que a academia aceita.
 const CONEXAO = {
   online: ["green", "Online"], fora_do_ar: ["red", "Sem sinal"], sem_sinal: ["amber", "Aguardando o primeiro sinal"],
-  desativado: ["gray", "Desativado"], aguardando_programa_local: ["amber", "Precisa do programa local"], sem_conector: ["gray", "Sem conector"],
+  desativado: ["gray", "Desativado"], aguardando_programa_local: ["amber", "Precisa do computador da recepção"], sem_conector: ["gray", "Sem conector"],
 };
 const MOTIVO = {
   metodo_desligado: "forma de entrada desligada", credencial_desconhecida: "não reconhecido", saida: "saída", erro_ao_decidir: "erro do sistema",
-  mensalidade_vencida: "mensalidade vencida", aluno_inativo: "aluno inativo", fora_do_horario_plano: "fora do horário do plano",
+  mensalidade_vencida: "mensalidade vencida", aluno_inativo: "aluno inativo", fora_do_horario_plano: "fora do horário do plano", copia_vencida: "computador sem dados há mais de 24 h", relogio_errado: "relógio do computador errado",
 };
 const motivo = (m) => (m ? MOTIVO[m] || String(m).replaceAll("_", " ") : "—");
 const enderecoDaApi = () => new URL(API_BASE_URL, window.location.origin).href.replace(/\/$/, "");
@@ -244,7 +245,7 @@ function Monitor({ podeSimular }) {
           <tr key={p.id}>
             <td className="whitespace-nowrap">{accessDateTime(p.recebida_em)}</td>
             <td>{p.aluno ? <StudentIdentity student={p.aluno} /> : "Não identificado"}</td>
-            <td>{p.equipamento || "—"}</td><td>{NOME_METODO[p.tipo] || p.tipo}{p.sentido === "saida" ? " · saída" : ""}</td>
+            <td>{p.equipamento || (p.sem_internet ? "Recepção, sem internet" : "—")}</td><td>{NOME_METODO[p.tipo] || { recepcao: "Recepção", manual: "Liberação com motivo" }[p.tipo] || p.tipo}{p.sentido === "saida" ? " · saída" : ""}</td>
             <td><Decisao valor={p.decisao} teste={p.teste} /></td><td>{motivo(p.motivo)}</td>
           </tr>
         )) : <tr><td colSpan={6}>{lista.carregando ? "Carregando…" : "Nenhuma passagem ainda."}</td></tr>}</tbody>
@@ -311,7 +312,7 @@ export default function IntegracoesPage() {
   const [params, setParams] = useSearchParams();
   const podeGerenciar = userHasUiPermission(user, UI_PERMISSIONS.INTEGRACOES_GERENCIAR);
   const podeCredenciais = userHasUiPermission(user, UI_PERMISSIONS.ACESSO_CREDENCIAIS_GERENCIAR);
-  const abas = [["equipamentos", "Equipamentos"], ["monitor", "Monitor"], ...(podeCredenciais ? [["alunos", "Alunos"]] : []), ["regras", "Regras"]];
+  const abas = [["equipamentos", "Equipamentos"], ["computador", "Computador da recepção"], ["monitor", "Monitor"], ...(podeCredenciais ? [["alunos", "Alunos"]] : []), ["regras", "Regras"]];
   const aba = abas.some(([id]) => id === params.get("aba")) ? params.get("aba") : "equipamentos";
   return (
     <div className="gym-module">
@@ -320,6 +321,7 @@ export default function IntegracoesPage() {
         <TabButton key={id} role="tab" aria-selected={aba === id} active={aba === id} onClick={() => setParams({ aba: id }, { replace: true })}>{rotulo}</TabButton>
       ))}</Tabs>
       {aba === "equipamentos" && <Equipamentos podeGerenciar={podeGerenciar} />}
+      {aba === "computador" && <ComputadorRecepcao podeGerenciar={podeGerenciar} />}
       {aba === "monitor" && <Monitor podeSimular={podeCredenciais} />}
       {aba === "alunos" && <Alunos />}
       {aba === "regras" && <Regras />}

@@ -29,8 +29,14 @@ function chaveDeCredencial() {
   return 'somente-para-desenvolvimento-local-gym-system';
 }
 const normalizar = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const digerir = (scope, tipo, valor) => crypto.createHmac('sha256', chaveDeCredencial())
-  .update([...escopo(scope), tipo, normalizar(valor)].join('|')).digest('hex');
+const hmac = (chave, texto) => crypto.createHmac('sha256', chave).update(texto).digest('hex');
+// Cada unidade tem a sua chave, derivada da geral: e a unica que o computador da
+// recepcao recebe, e ela nao serve para nenhuma outra unidade.
+const chaveDaUnidade = (scope) => hmac(chaveDeCredencial(), ['unidade', ...escopo(scope)].join('|'));
+const digerir = (scope, tipo, valor) => `u1:${hmac(chaveDaUnidade(scope), `${tipo}|${normalizar(valor)}`)}`;
+// Cadastros feitos ate 22/12/2026 usavam a chave geral. Continuam valendo e
+// passam para a forma nova na primeira passagem.
+const digerirAntigo = (scope, tipo, valor) => hmac(chaveDeCredencial(), [...escopo(scope), tipo, normalizar(valor)].join('|'));
 
 // ---------- Equipamentos ----------
 
@@ -40,7 +46,7 @@ function publicarEquipamento(d) {
   if (d.status !== 'ativo') conexao = 'desativado';
   else if (!conector) conexao = 'sem_conector';
   else if (conector.simulado) conexao = Number(d.simulado_fora) === 1 ? 'fora_do_ar' : 'online';
-  else if (conector.situacao !== 'pronto') conexao = 'aguardando_programa_local';
+  else if (conector.situacao === 'so_pelo_programa_local' && !Number(d.programas)) conexao = 'aguardando_programa_local';
   else if (d.last_seen_at) conexao = Date.now() - Date.parse(d.last_seen_at) < ONLINE_MS ? 'online' : 'fora_do_ar';
   return {
     id: d.id, nome: d.nome, conector: d.provider, conector_nome: conector?.nome || d.provider, simulado: Boolean(conector?.simulado),
@@ -67,8 +73,11 @@ function validarEquipamento(p = {}, atual = null) {
   return { nome, provider, tipo, sentido, modelo: String(p.modelo ?? atual?.modelo ?? '').trim().slice(0, 80) || null, ip: ip || null, porta: portaTexto ? Number(portaTexto) : null };
 }
 
+const SELECT_EQUIPAMENTO = `SELECT access_devices.*, (SELECT COUNT(*) FROM programa_local p
+  WHERE p.tenant_id = access_devices.tenant_id AND p.unit_id = access_devices.unit_id AND p.status = 'ativo') AS programas FROM access_devices`;
+
 async function obterEquipamento(id, scope, db = { get: runGet }) {
-  const d = await db.get('SELECT * FROM access_devices WHERE id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL', [Number(id) || 0, ...escopo(scope)]);
+  const d = await db.get(`${SELECT_EQUIPAMENTO} WHERE id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL`, [Number(id) || 0, ...escopo(scope)]);
   if (!d) throw erro('Equipamento nao encontrado', 404, 'EQUIPAMENTO_NAO_ENCONTRADO');
   return d;
 }
@@ -83,7 +92,7 @@ function novaChave() {
 }
 
 async function listarEquipamentos(scope) {
-  return (await runQuery('SELECT * FROM access_devices WHERE tenant_id = ? AND unit_id = ? AND deleted_at IS NULL ORDER BY nome COLLATE NOCASE, id', escopo(scope))).map(publicarEquipamento);
+  return (await runQuery(`${SELECT_EQUIPAMENTO} WHERE tenant_id = ? AND unit_id = ? AND deleted_at IS NULL ORDER BY nome COLLATE NOCASE, id`, escopo(scope))).map(publicarEquipamento);
 }
 
 async function criarEquipamento(payload, actor, scope) {
@@ -142,7 +151,7 @@ async function removerEquipamento(id, actor, scope) {
 function exigirEmOperacao(d) {
   const { conexao } = publicarEquipamento(d);
   if (conexao === 'desativado') throw erro('Equipamento desativado', 409, 'EQUIPAMENTO_DESATIVADO');
-  if (conexao === 'aguardando_programa_local') throw erro('Este equipamento precisa do programa local da academia, que ainda nao existe', 409, 'EQUIPAMENTO_AGUARDANDO_PROGRAMA');
+  if (conexao === 'aguardando_programa_local') throw erro('Este equipamento precisa do programa do computador da recepção. Conecte um na aba Computador da recepção.', 409, 'EQUIPAMENTO_AGUARDANDO_PROGRAMA');
   if (CONECTORES[d.provider]?.simulado && conexao === 'fora_do_ar') throw erro('Equipamento fora do ar', 409, 'EQUIPAMENTO_FORA_DO_AR');
 }
 
@@ -156,6 +165,7 @@ async function testarEquipamento(id, scope) {
   }
   const { conexao, ultima_comunicacao: ultima } = publicarEquipamento(d);
   if (conexao === 'online') return { ok: true, mensagem: 'O equipamento deu sinal nos últimos 2 minutos.' };
+  if (CONECTORES[d.provider].situacao === 'so_pelo_programa_local') return { ok: false, mensagem: ultima ? 'O computador da recepção não consegue mais falar com ele. Confira o cabo, o IP e a porta.' : 'O computador da recepção ainda não conseguiu falar com ele. Confira o IP e a porta; a conferência roda a cada minuto.' };
   return { ok: false, mensagem: ultima ? 'Sem sinal há mais de 2 minutos. Confira a rede e a chave.' : 'Ainda não recebemos nenhum sinal. Configure a chave no equipamento.' };
 }
 
@@ -215,7 +225,7 @@ async function cadastrarCredencial(alunoId, payload = {}, actor, scope) {
     const hash = digerir(scope, tipo, valor);
     const dono = await tx.get(
       `SELECT a.nome FROM access_credentials c JOIN aluno a ON a.id = c.aluno_id
-       WHERE c.tipo = ? AND c.identificador_hash = ? AND c.tenant_id = ? AND c.unit_id = ? AND c.deleted_at IS NULL AND c.revoked_at IS NULL`, [tipo, hash, ...escopo(scope)]
+       WHERE c.tipo = ? AND c.identificador_hash IN (?, ?) AND c.tenant_id = ? AND c.unit_id = ? AND c.deleted_at IS NULL AND c.revoked_at IS NULL`, [tipo, hash, digerirAntigo(scope, tipo, valor), ...escopo(scope)]
     );
     if (dono) throw erro(`Este cartao ja esta com ${dono.nome}`, 409, 'CREDENCIAL_EM_USO');
     const { lastID } = await tx.run(
@@ -314,14 +324,16 @@ async function receberPassagem(d, dados = {}, { teste = false } = {}) {
     if (!(await metodosPermitidos(scope)).includes(tipo)) resultado = { status: 'negado', motivo: 'metodo_desligado' };
     else {
       credencial = await runGet(
-        'SELECT * FROM access_credentials WHERE tipo = ? AND identificador_hash = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL AND revoked_at IS NULL',
-        [tipo, digerir(scope, tipo, valor), ...escopo(scope)]
+        'SELECT * FROM access_credentials WHERE tipo = ? AND identificador_hash IN (?, ?) AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL AND revoked_at IS NULL',
+        [tipo, digerir(scope, tipo, valor), digerirAntigo(scope, tipo, valor), ...escopo(scope)]
       );
       if (!credencial) resultado = { status: 'negado', motivo: 'credencial_desconhecida' };
       else {
         aluno = await runGet('SELECT id, nome, matricula FROM aluno WHERE id = ?', [credencial.aluno_id]);
         // O equipamento reconheceu a pessoa: o cadastro que estava pendente existe.
-        if (credencial.status === 'pendente') await runExecute("UPDATE access_credentials SET status = 'ativo', updated_at = datetime('now') WHERE id = ?", [credencial.id]);
+        if (credencial.status === 'pendente' || !String(credencial.identificador_hash).startsWith('u1:')) {
+          await runExecute("UPDATE access_credentials SET status = 'ativo', identificador_hash = ?, updated_at = datetime('now') WHERE id = ?", [digerir(scope, tipo, valor), credencial.id]);
+        }
         if (sentido === 'saida') resultado = { status: 'liberado', motivo: 'saida' };
         else if (teste) {
           const a = await AccessService.avaliarAcessoAluno(aluno.id, { scope });
@@ -393,7 +405,7 @@ async function listarPassagens(scope, filtros = {}) {
      ${where} ORDER BY e.id DESC LIMIT ? OFFSET ?`, [...params, pag.limite, pag.offset]
   );
   return {
-    data: linhas.map((e) => publicarPassagem(e, { equipamento: e.equipamento_nome, aluno: e.aluno_id ? { id: e.aluno_id, nome: e.aluno_nome, matricula: e.aluno_matricula } : null })),
+    data: linhas.map((e) => publicarPassagem(e, { equipamento: e.equipamento_nome, sem_internet: e.provider === 'programa_local', aluno: e.aluno_id ? { id: e.aluno_id, nome: e.aluno_nome, matricula: e.aluno_matricula } : null })),
     total: Number(total), pagina: pag.pagina, limite: pag.limite,
   };
 }
@@ -410,5 +422,5 @@ async function monitor(scope) {
 module.exports = {
   catalogo: publico, listarEquipamentos, criarEquipamento, atualizarEquipamento, trocarChave, removerEquipamento, testarEquipamento,
   credenciaisDoAluno, cadastrarCredencial, revogarCredencial, listarAlunos,
-  receberPassagem, porChave, darSinal, passarPelaTela, listarPassagens, monitor,
+  chaveDaUnidade, digerir, receberPassagem, porChave, darSinal, passarPelaTela, listarPassagens, monitor,
 };

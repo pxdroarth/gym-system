@@ -153,6 +153,10 @@ export function AuthProvider({ children }) {
     return () => setAuthFailureHandler(null);
   }, [clearSession]);
 
+  // No aplicativo da recepcao: quem esta atendendo, para a entrada sem internet.
+  const nomeDeQuemAtende = user?.nome || user?.login || null;
+  useEffect(() => { window.gymDesktop?.sessao(nomeDeQuemAtende).catch(() => {}); }, [nomeDeQuemAtende]);
+
   useEffect(() => {
     let active = true;
 

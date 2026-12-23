@@ -110,13 +110,19 @@ async function mensalidadesComEstornoExecutado(ids) {
 // Usado pelo AccessService antes de decidir o acesso. Mensalidades de pacote
 // com estorno executado e saldo em aberto passam a valer como pagas ate o fim
 // da cobertura proporcional; depois dele, ficam marcadas como encerradas.
-async function aplicarCoberturaProporcional(mensalidades, hoje = dataLocalISO(new Date())) {
-  const candidatas = mensalidades.filter((m) => [
-    MENSALIDADE_STATUS.PARCIAL, MENSALIDADE_STATUS.EM_ABERTO, MENSALIDADE_STATUS.VENCIDO,
-  ].includes(m.status) && mesesDaCobertura(m) >= 2);
+const podeTerCoberturaProporcional = (m) => [
+  MENSALIDADE_STATUS.PARCIAL, MENSALIDADE_STATUS.EM_ABERTO, MENSALIDADE_STATUS.VENCIDO,
+].includes(m.status) && mesesDaCobertura(m) >= 2;
+
+const dadosDaCobertura = (ids) => Promise.all([mensalidadesComEstornoExecutado(ids), pagoPorMensalidade(ids)]);
+
+// `dados` ([estornos, pagos]) evita consultar de novo quando a unidade inteira ja
+// foi carregada (copia do programa local).
+async function aplicarCoberturaProporcional(mensalidades, hoje = dataLocalISO(new Date()), dados = null) {
+  const candidatas = mensalidades.filter(podeTerCoberturaProporcional);
   if (!candidatas.length) return mensalidades;
   const ids = candidatas.map((m) => m.id);
-  const [estornos, pagos] = await Promise.all([mensalidadesComEstornoExecutado(ids), pagoPorMensalidade(ids)]);
+  const [estornos, pagos] = dados || await dadosDaCobertura(ids);
   return mensalidades.map((m) => {
     if (!ids.includes(m.id) || !estornos.has(m.id)) return m;
     const pagoCentavos = pagos.get(m.id) || 0;
@@ -323,6 +329,8 @@ module.exports = {
   CANAIS_CONTATO,
   calcularCoberturaProporcional,
   aplicarCoberturaProporcional,
+  podeTerCoberturaProporcional,
+  dadosDaCobertura,
   listarPendencias,
   resumo,
   registrarContato,

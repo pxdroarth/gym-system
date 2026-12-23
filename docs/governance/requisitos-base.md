@@ -4,7 +4,7 @@
 
 O Sistema Academia SA é um ERP/web app para gestão operacional e administrativa de academias. O produto centraliza a rotina de Rede, Matriz, Filiais e Unidades, com suporte a cadastro de alunos, planos, mensalidades, pagamentos, acessos, produtos, vendas, financeiro restrito, Auditoria técnica e governança multiunidade.
 
-O sistema atual usa backend Node.js + Express, frontend React + Vite e banco SQLite. A evolução planejada prioriza PostgreSQL e deploy web antes de qualquer empacotamento desktop. Electron fica como etapa final e opcional.
+O sistema atual usa backend Node.js + Express, frontend React + Vite e banco SQLite. O PostgreSQL já é aceito e o deploy web está preparado. O aplicativo Electron existe só para o computador da recepção (23/12/2026); o resto do sistema é web.
 
 O objetivo da fase final é consolidar um produto de portfólio premium, com requisitos claros, segurança de sessão, rastreabilidade, documentação versionada e arquitetura preparada para evolução SaaS. Os dados atuais do banco são fictícios/teste e não representam operação comercial real.
 
@@ -32,7 +32,7 @@ O sistema contempla atualmente:
 
 Estão fora do escopo atual:
 
-- Electron/build desktop.
+- Vender, receber e cadastrar sem internet (o aplicativo da recepção cobre só a entrada).
 - Billing/checkout público.
 - Trial comercial.
 - App mobile.
@@ -191,7 +191,7 @@ Visão consolidada da Rede, somente leitura, voltada a acompanhamento e governan
 
 **RF-027 [futuro]** O sistema deve operar sobre PostgreSQL em ambiente de deploy web.
 
-**RF-028 [futuro]** O sistema pode ser empacotado em Electron em etapa opcional posterior.
+**RF-028 [em revisão]** O computador da recepção deve ter um aplicativo Windows com as mesmas telas da web, que decide a entrada por até 24 horas sem internet e envia cada entrada uma única vez (`desktop/`, `smoke-programa-local`).
 
 ## 7. Regras de negócio
 

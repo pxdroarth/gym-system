@@ -483,6 +483,12 @@ Base descartável com a API no ar. Confere o limite de tentativas (inclusive 25 
 
 Base descartável com a API no ar. Confere permissões, chave do equipamento, credenciais e autorização do aluno, 12 reenvios ao mesmo tempo da mesma passagem, teste sem virar entrada, regras da unidade e isolamento. Com `--base-url-2=`, divide os pedidos entre duas APIs.
 
+## `smoke-programa-local.js` (Entrada sem internet)
+
+Base descartável com a API no ar. Usa o programa local de verdade (`desktop/local`), com internet e relógio simulados: queda, resposta perdida, reenvio sem duplicar, limite de 24 horas, relógio atrasado, banco local com defeito, chave cancelada, isolamento e o que não pode sair para a recepção.
+
+O aplicativo em si tem testes próprios: `npm --prefix desktop install`, `npm run build:frontend` e `npm run desktop:teste`.
+
 ## `carga.js` e `aparelho-minimo.js` (Metas do ADR-008)
 
 ```cmd

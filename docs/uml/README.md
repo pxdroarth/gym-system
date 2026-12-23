@@ -72,6 +72,6 @@ plantuml -tpng -o ../png docs/uml/sources/*.puml
 ## Avisos
 
 - PostgreSQL é evolução futura; SQLite é o banco atual.
-- Electron é etapa final/opcional, não o modo principal atual.
+- Electron existe só no computador da recepção; o modo principal é a web.
 - Hikvision/catraca é integração futura; a fase atual considera webcam local/simulação.
 - Diagramas não substituem `schema-freeze`, matriz de permissões, requisitos-base ou testes reais.

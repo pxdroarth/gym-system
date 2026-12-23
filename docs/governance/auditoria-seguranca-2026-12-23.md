@@ -42,6 +42,16 @@ Os itens 1 a 3 e 7 a 9 e o 11 têm teste no `smoke-bloco2.js`.
 - **O repositório é público, e o histórico guarda uma base antiga.** O arquivo `academia-backup-antes-limpeza-mensalidades-2026-03-30…sqlite` tem 19 alunos e 3 telefones. Ele sai da pasta neste commit, mas continua no histórico. **Deixe o repositório privado** (Settings > General > Danger Zone). Se algum desses dados for de gente real, o histórico precisa ser reescrito: me avise antes de fazer.
 - **Segundo fator da conta master.** Você decidiu deixar para depois. Continua sendo a proteção que mais falta antes do primeiro cliente, porque essa conta alcança todas as academias.
 
+## Aplicativo da recepção (23/12/2026)
+
+Revisão do código novo feita por quem o escreveu, com testes. Não é auditoria independente.
+
+- **Computador roubado ou curioso:** banco cifrado, chave no cofre do Windows, sem telefone nem valor. A chave pode ser cancelada, e a cópia vence em 24 horas mesmo sem internet. Quem entra no Windows daquele usuário continua vendo os nomes.
+- **Tela da internet com defeito:** alcança só quatro pedidos do aplicativo, sem arquivo, rede ou Node. Outro site abre no navegador, nunca na janela.
+- **Chave do computador:** só sincroniza e envia entradas da própria unidade. Com ela dá para inventar entradas daquela unidade, que ficam marcadas com o nome do computador.
+- **Chave de cartões:** cada unidade tem a sua. Antes, a mesma chave valia para todas.
+- **Atualização:** o instalador não é assinado. A proteção é a conta do GitHub que publica: ligue a verificação em duas etapas nela.
+
 ## Limites conhecidos, sem correção agora
 
 - O equipamento com a chave recebe o primeiro nome do aluno na mensagem de boas-vindas. Quem roubar a chave consegue testar códigos de aluno. A chave é por equipamento e pode ser trocada na hora.

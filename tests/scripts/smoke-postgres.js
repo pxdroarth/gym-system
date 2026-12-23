@@ -14,7 +14,7 @@ const ADMIN = process.env.PG_ADMIN_URL;
 const COM_API = ['smoke-identidade', 'smoke-s1-p0', 'smoke-p1-pagamentos', 'smoke-isolamento-transacao', 'smoke-a06-conta-fechamento', 'smoke-financeiro-isolamento',
   'smoke-l02', 'smoke-l02-ciclos', 'smoke-cobertura', 'smoke-f0-acesso-datas', 'smoke-acesso', 'smoke-l04-integridade', 'smoke-l04-estorno-venda', 'smoke-l04-venda-pagamento',
   'smoke-l04-estorno-pagamento', 'smoke-l04-pendencias', 'smoke-l04-estorno-baixa', 'smoke-l04-fechamento', 'smoke-l04-caixa', 'smoke-l04-correcao-meio',
-  'smoke-l04-estorno-baixa-ajuste', 'smoke-fin-telas-batem', 'smoke-fin-09-contas-pagar', 'smoke-relatorios', 'smoke-rotinas', 'smoke-bloco2', 'smoke-integracoes', 'smoke-concorrencia'];
+  'smoke-l04-estorno-baixa-ajuste', 'smoke-fin-telas-batem', 'smoke-fin-09-contas-pagar', 'smoke-relatorios', 'smoke-rotinas', 'smoke-bloco2', 'smoke-integracoes', 'smoke-programa-local', 'smoke-concorrencia'];
 const COM_RELOGIO = ['smoke-l04-estorno-venda-datas', 'smoke-fin-11-12-datas', 'smoke-fin-10-encargos-datas', 'smoke-politicas-datas', 'smoke-politicas-lote2-datas', 'smoke-politicas-lote2b-datas'];
 const pedidos = process.argv.slice(2);
 const usar = (lista) => (pedidos.length ? lista.filter((s) => pedidos.includes(s)) : lista);

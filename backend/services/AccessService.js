@@ -14,6 +14,20 @@ const { dataLocalISO, diaHoraLocal } = require('../utils/dataLocal');
 // Carregado sob demanda: PendenciaService depende de userRoles e AuditService.
 const aplicarCoberturaProporcional = (...args) => require('./PendenciaService').aplicarCoberturaProporcional(...args);
 
+// De onde a regra le os dados. O normal e o banco, a cada consulta. A copia do
+// programa local (23/12/2026) avalia a unidade inteira: carrega tudo de uma vez
+// e entrega aqui a mesma forma, para a regra continuar escrita uma vez so.
+const FONTE_BANCO = {
+  aluno: carregarAluno,
+  vinculo: carregarVinculo,
+  mensalidades: listarMensalidadesAcesso,
+  cobertura: (mensalidades, hoje) => aplicarCoberturaProporcional(mensalidades, hoje),
+  politica: (chave, scope) => require('./PoliticaService').obter(scope, chave),
+  horarioDoPlano: async (planoId, scope) => (await runGet('SELECT horario_acesso_json FROM plano WHERE id = ? AND tenant_id = ?', [planoId, scope.tenant_id]))?.horario_acesso_json,
+  // Contrato vencido: o aluno passa a inativo na primeira consulta.
+  encerrarContrato: (aluno, scope) => runExecute("UPDATE aluno SET status = 'inativo' WHERE id = ? AND tenant_id = ? AND unit_id = ?", [aluno.id, scope.tenant_id, scope.unit_id]),
+};
+
 function resultadoBancoPorStatus(status) {
   return [
     ACESSO_STATUS.LIBERADO,
@@ -129,8 +143,9 @@ async function avaliarAcessoAlunoBase(alunoId, options = {}) {
   if (!id) throw new AppError('aluno_id e obrigatorio', 400, 'ALUNO_ID_INVALIDO');
   // `options.agora` existe para testes; em operacao e o instante da requisicao.
   const hoje = hojeISO(options.agora || new Date());
+  const fonte = options.fonte || FONTE_BANCO;
 
-  const aluno = await carregarAluno(id, options.scope);
+  const aluno = await fonte.aluno(id, options.scope);
   if (!aluno) {
     return respostaBloqueada(ACESSO_STATUS.BLOQUEADO_INATIVO, 'aluno_inativo', null);
   }
@@ -144,7 +159,7 @@ async function avaliarAcessoAlunoBase(alunoId, options = {}) {
     );
   }
 
-  const vinculo = await carregarVinculo(id, options.scope);
+  const vinculo = await fonte.vinculo(id, options.scope);
   if (vinculo?.status === VINCULO_STATUS.PENDENTE_REGULARIZACAO) {
     return respostaBloqueada(
       ACESSO_STATUS.BLOQUEADO_PENDENTE_REGULARIZACAO,
@@ -155,7 +170,7 @@ async function avaliarAcessoAlunoBase(alunoId, options = {}) {
   }
 
   const idFinanceiro = vinculo ? vinculo.responsavel_id : id;
-  const responsavel = vinculo ? await carregarAluno(idFinanceiro, options.scope) : aluno;
+  const responsavel = vinculo ? await fonte.aluno(idFinanceiro, options.scope) : aluno;
 
   if (!responsavel) {
     return respostaBloqueada(
@@ -178,10 +193,7 @@ async function avaliarAcessoAlunoBase(alunoId, options = {}) {
 
   // L04 sublote B: pacote com pagamento estornado vale como pago ate o fim da
   // cobertura proporcional ao que continua pago.
-  const mensalidades = await aplicarCoberturaProporcional(
-    await listarMensalidadesAcesso(idFinanceiro, options.scope),
-    hoje
-  );
+  const mensalidades = await fonte.cobertura(await fonte.mensalidades(idFinanceiro, options.scope), hoje);
   const responsavel_id = vinculo ? vinculo.responsavel_id : null;
 
   if (!mensalidades.length) {
@@ -289,24 +301,18 @@ const MOTIVOS_INADIMPLENCIA = new Set([
 ]);
 const MOTIVOS_COM_TOLERANCIA = new Set(['mensalidade_vencida', 'responsavel_inadimplente', 'sem_cobertura_paga_vigente']);
 
-async function vencimentoMaisAntigoEmAberto(alunoId, hoje, scope) {
-  const row = await runGet(
-    `SELECT MIN(DATE(vencimento)) AS vencimento FROM mensalidade
-     WHERE aluno_id = ? AND tenant_id = ? AND unit_id = ? AND deleted_at IS NULL
-       AND status IN (?, ?, ?) AND DATE(vencimento) <= DATE(?)
-       AND COALESCE(politica_emissao, '') <> 'multa_cancelamento'`,
-    [alunoId, scope.tenant_id, scope.unit_id, MENSALIDADE_STATUS.EM_ABERTO, MENSALIDADE_STATUS.PARCIAL, MENSALIDADE_STATUS.VENCIDO, hoje]
-  );
-  return row?.vencimento || null;
+async function vencimentoMaisAntigoEmAberto(alunoId, hoje, scope, fonte) {
+  const emAberto = [MENSALIDADE_STATUS.EM_ABERTO, MENSALIDADE_STATUS.PARCIAL, MENSALIDADE_STATUS.VENCIDO];
+  return (await fonte.mensalidades(alunoId, scope))
+    .filter((m) => emAberto.includes(m.status)).map((m) => dataISO(m.vencimento)).filter((v) => v && v <= hoje).sort()[0] || null;
 }
 
 // Horario de acesso por plano (10/12/2026): fora das faixas do plano do
 // aluno, a entrada liberada vira barrada; a recepcao pode liberar manualmente.
 async function aplicarHorarioDoPlano(avaliacao, options = {}) {
   if (!avaliacao.ok || !avaliacao.aluno?.plano_id || !options.scope?.tenant_id) return avaliacao;
-  const plano = await runGet('SELECT horario_acesso_json FROM plano WHERE id = ? AND tenant_id = ?',
-    [avaliacao.aluno.plano_id, options.scope.tenant_id]);
-  const fora = require('./HorarioPlanoService').foraDoHorario(plano?.horario_acesso_json, options.agora || new Date());
+  const horario = await (options.fonte || FONTE_BANCO).horarioDoPlano(avaliacao.aluno.plano_id, options.scope);
+  const fora = require('./HorarioPlanoService').foraDoHorario(horario, options.agora || new Date());
   if (!fora) return avaliacao;
   return {
     ...respostaBloqueada(ACESSO_STATUS.BLOQUEADO_HORARIO, 'fora_do_horario_plano', avaliacao.aluno, avaliacao.responsavel_id || null),
@@ -319,13 +325,12 @@ async function aplicarHorarioDoPlano(avaliacao, options = {}) {
 async function situacaoDoContrato(alunoId, options = {}) {
   const scope = options.scope;
   if (!scope?.tenant_id || !scope?.unit_id) return null;
-  const aluno = await runGet('SELECT * FROM aluno WHERE id = ? AND tenant_id = ? AND unit_id = ?', [Number(alunoId), scope.tenant_id, scope.unit_id]);
+  const fonte = options.fonte || FONTE_BANCO;
+  const aluno = await fonte.aluno(Number(alunoId), scope);
   if (!aluno) return null;
   const hoje = hojeISO(options.agora || new Date());
   if (aluno.cancelamento_efetivo_em && aluno.cancelamento_efetivo_em < hoje) {
-    if (aluno.status === 'ativo') {
-      await runExecute("UPDATE aluno SET status = 'inativo' WHERE id = ? AND tenant_id = ? AND unit_id = ?", [aluno.id, scope.tenant_id, scope.unit_id]);
-    }
+    if (aluno.status === 'ativo') await fonte.encerrarContrato(aluno, scope);
     return { ...respostaBloqueada(ACESSO_STATUS.BLOQUEADO_INATIVO, 'contrato_cancelado', { ...aluno, status: 'inativo' }), pendencia: { cancelado_em: aluno.cancelamento_efetivo_em } };
   }
   if (aluno.trancado_inicio && aluno.trancado_fim && aluno.trancado_inicio <= hoje && hoje <= aluno.trancado_fim) {
@@ -335,9 +340,13 @@ async function situacaoDoContrato(alunoId, options = {}) {
 }
 
 async function avaliarAcessoAluno(alunoId, options = {}) {
-  const contrato = await situacaoDoContrato(alunoId, options);
-  if (contrato) return contrato;
-  return aplicarHorarioDoPlano(await avaliarAcessoAlunoComPoliticas(alunoId, options), options);
+  return aplicarHorarioDoPlano(await avaliarDia(alunoId, options), options);
+}
+
+// Tudo o que depende so do dia (contrato, cobertura, atraso e politicas), sem o
+// horario do plano.
+async function avaliarDia(alunoId, options = {}) {
+  return (await situacaoDoContrato(alunoId, options)) || avaliarAcessoAlunoComPoliticas(alunoId, options);
 }
 
 async function avaliarAcessoAlunoComPoliticas(alunoId, options = {}) {
@@ -348,15 +357,16 @@ async function avaliarAcessoAlunoComPoliticas(alunoId, options = {}) {
     return base;
   }
   const PoliticaService = require('./PoliticaService');
+  const fonte = options.fonte || FONTE_BANCO;
   const hoje = hojeISO(options.agora || new Date());
   const liberado = (motivo, pendencia) => ({
     ...base, ok: true, status: ACESSO_STATUS.LIBERADO_COM_RESTRICAO, resultado: ACESSO_RESULTADO.PERMITIDO,
     motivo, motivo_original: base.motivo, pendencia: { ...(base.pendencia || {}), ...pendencia },
   });
 
-  const tolerancia = await PoliticaService.obter(scope, 'acesso.tolerancia_dias');
+  const tolerancia = await fonte.politica('acesso.tolerancia_dias', scope);
   if (tolerancia > 0 && MOTIVOS_COM_TOLERANCIA.has(base.motivo)) {
-    const vencimento = await vencimentoMaisAntigoEmAberto(base.responsavel_id || Number(alunoId), hoje, scope);
+    const vencimento = await vencimentoMaisAntigoEmAberto(base.responsavel_id || Number(alunoId), hoje, scope, fonte);
     const atraso = vencimento ? PoliticaService.diasEntre(vencimento, hoje) : null;
     if (atraso !== null && atraso <= tolerancia) {
       return liberado('tolerancia_atraso', {
@@ -365,13 +375,13 @@ async function avaliarAcessoAlunoComPoliticas(alunoId, options = {}) {
       });
     }
   }
-  if (await PoliticaService.obter(scope, 'acesso.inadimplente_modo') === 'avisar') {
+  if (await fonte.politica('acesso.inadimplente_modo', scope) === 'avisar') {
     return liberado('inadimplente_com_aviso', {});
   }
   return base;
 }
 
-async function registrarAcesso(payload = {}, scope = null, actor = null) {
+async function registrarAcesso(payload = {}, scope = null, actor = null, db = { get: runGet, run: runExecute }) {
   const { aluno_id, data_hora, resultado, motivo_bloqueio } = payload;
   if (!aluno_id || !resultado) {
     throw new AppError('Campos obrigatorios: aluno_id e resultado', 400, 'ACESSO_PAYLOAD_INVALIDO');
@@ -386,7 +396,9 @@ async function registrarAcesso(payload = {}, scope = null, actor = null) {
     );
   }
 
-  const aluno = await carregarAluno(aluno_id, scope);
+  const comEscopo = scope?.tenant_id && scope?.unit_id;
+  const aluno = await db.get(`SELECT id FROM aluno WHERE id = ?${comEscopo ? ' AND tenant_id = ? AND unit_id = ?' : ''}`,
+    comEscopo ? [aluno_id, scope.tenant_id, scope.unit_id] : [aluno_id]);
   if (!aluno) {
     throw new AppError('Aluno nao encontrado na unidade atual', 404, 'ALUNO_NAO_ENCONTRADO_NO_ESCOPO');
   }
@@ -396,8 +408,8 @@ async function registrarAcesso(payload = {}, scope = null, actor = null) {
   // Entrada vinda de equipamento fica sem operador.
   const local = diaHoraLocal(dataHoraParaInserir);
   const operadorId = actor?.id !== undefined && actor?.id !== null ? String(actor.id) : null;
-  const operadorNome = operadorId ? (actor?.name || actor?.login || null) : null;
-  const result = await runExecute(
+  const operadorNome = operadorId ? (actor?.name || actor?.login || null) : (payload.operador_nome || null);
+  const result = await db.run(
     `INSERT INTO acesso (aluno_id, data_hora, resultado, motivo_bloqueio, tenant_id, unit_id, data_operacao, hora_operacao, operador_id, operador_nome)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [aluno_id, dataHoraParaInserir, resultadoNormalizado, motivo_bloqueio || null, scope?.tenant_id || null, scope?.unit_id || null,
@@ -515,7 +527,9 @@ async function registrarTentativaAcesso(alunoId, options = {}) {
 }
 
 module.exports = {
+  FONTE_BANCO,
   avaliarAcessoAluno,
+  avaliarDia,
   registrarAcesso,
   registrarTentativaAcesso,
   resultadoBancoPorStatus,

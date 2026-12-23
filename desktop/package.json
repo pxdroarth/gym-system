@@ -1,0 +1,26 @@
+{
+  "name": "gym-system-recepcao",
+  "productName": "Gym System",
+  "version": "0.1.0",
+  "description": "Gym System para o computador da recepção",
+  "author": "Pedro Arthur Maia Damasceno",
+  "private": true,
+  "main": "src/principal.js",
+  "scripts": {
+    "start": "electron .",
+    "instalador": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "minimatch@>=7": "11.0.22",
+    "plist": "6.0.1",
+    "semver@>=7": "7.8.6",
+    "tar": "8.0.2"
+  }
+}

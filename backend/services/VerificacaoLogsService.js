@@ -14,7 +14,7 @@ const SENSIVEIS = [
   'executar_estorno_pagamento', 'executar_estorno_venda', 'executar_estorno_baixa_conta', 'registrar_autorizacao_externa_estorno_pagamento',
   'registrar_autorizacao_externa_estorno_venda', 'registrar_autorizacao_externa_estorno_baixa_conta', 'reabrir_periodo',
   'conceder_desconto_excepcional', 'remover_mensalidade_logicamente', 'remover_conta_financeira_logicamente', 'alterar_politica_unidade',
-  'cadastrar_equipamento', 'trocar_chave_equipamento', 'criar_unidade',
+  'cadastrar_equipamento', 'trocar_chave_equipamento', 'conectar_computador_recepcao', 'desconectar_computador_recepcao', 'criar_unidade',
 ];
 
 async function verificar(referencia = Date.now()) {
@@ -38,6 +38,10 @@ async function verificar(referencia = Date.now()) {
 
   const erros = await runQuery('SELECT metodo, rota, COUNT(*) AS n FROM erro_sistema WHERE criado_em >= ? GROUP BY metodo, rota ORDER BY n DESC LIMIT 10', [desde]);
   achar('erros', 'Erros do sistema', 'alta', erros.reduce((t, e) => t + Number(e.n), 0), erros.map((e) => `${e.metodo} ${e.rota}: ${e.n}`).join('; '));
+
+  // Sem falar com o sistema ha um dia, o computador da recepcao ja nao decide nada.
+  const parados = await runQuery("SELECT u.nome AS unidade, p.nome, p.pendentes FROM programa_local p JOIN unit u ON u.id = p.unit_id WHERE p.status = 'ativo' AND COALESCE(p.visto_em, p.criado_em) < ? ORDER BY u.nome, p.nome LIMIT 20", [desde]);
+  achar('computador_parado', 'Computador da recepção sem sinal há mais de 24 horas', 'alta', parados.length, parados.map((p) => `${p.unidade}: ${p.nome}${Number(p.pendentes) ? ` (${p.pendentes} a enviar)` : ''}`).join('; '));
 
   const antigas = await runExecute('DELETE FROM login_tentativa WHERE criada_em < ?', [new Date(referencia - 30 * DIA_MS).toISOString()]);
   const velhos = await runExecute('DELETE FROM erro_sistema WHERE criado_em < ?', [new Date(referencia - 90 * DIA_MS).toISOString()]);

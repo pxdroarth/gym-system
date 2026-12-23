@@ -99,8 +99,8 @@ O dono aprovou o L01, integrado em `ba5e23c`. O L02 foi concluído e integrado �
 | L17 | Gestão de conectores por academia | L12, L16 | Fila | Duas redes ativam, trocam e desligam conexões. Cobranças novas e anteriores seguem a conexão adequada. |
 | L18 | Cobrança recorrente do aluno | L03, L12, L17 | Fila | Pagamento confirmado atualiza uma vez a mensalidade e a cobertura do aluno no escopo do contrato. |
 | L19 | Conciliação, falhas e cancelamento da recorrência | L18 | Fila | Falha, reenvio, estorno e cancelamento têm efeitos financeiros e de cobertura verificáveis. |
-| L20 | API local de acesso e catraca piloto | L09, L17, equipamento definido (ADR-001, ADR-002) | Fila | API local na academia decide com a regra compartilhada, aplica o plugin da catraca e registra entradas em disco local, com credencial de dispositivo revogável. |
-| L21 | Indisponibilidade e conciliação das entradas | L20 (ADR-003) | Fila | Decisão pela cópia local por até 24 horas sem sincronizar, depois só liberação manual. Envio das entradas em lote à central, com reenvios gerando um único evento. |
+| L20 | API local de acesso e catraca piloto | L09, L17, equipamento definido (ADR-001, ADR-002) | Parte pronta em 23/12/2026, em revisão: programa local no aplicativo da recepção, chave cancelável e porta HTTP. Falta o conector da catraca física. | API local na academia decide com a regra compartilhada, aplica o plugin da catraca e registra entradas em disco local, com credencial de dispositivo revogável. |
+| L21 | Indisponibilidade e conciliação das entradas | L20 (ADR-003) | Pronto em 23/12/2026, em revisão (`smoke-programa-local`); falta homologar num Windows. | Decisão pela cópia local por até 24 horas sem sincronizar, depois só liberação manual. Envio das entradas em lote à central, com reenvios gerando um único evento. |
 | L22 | Relatórios, impressão e aceite final | L15, L17, L19, L21 | Parte integrada no bloco 1 (PR #24): oito relatórios com CSV e impressão | Tela, papel, PDF e planilha apresentam escopo e totais consistentes. Fluxos acordados homologados. |
 
 ## L01 · Prompt pronto para execução
@@ -310,6 +310,14 @@ Para cada entrega, registre ID do lote, data, branch, commit-base, arquivos alte
 - **Evidências (base descartável, Node 22):** 32 smokes sem falha, incluindo `smoke-fin-09-contas-pagar` 46/46, `smoke-relatorios` 29/29 (também sobre o ano fictício) e `smoke-rotinas` 39/39; os dois erros 500 são as falhas injetadas de propósito. Playwright completo 59 cenários: 57 passaram na rodada cheia e os dois de `vendas.spec.js` passaram depois de ajustados à regra nova e à tela carregada sob demanda. Build do frontend sem erro. CI aprovado no PR #24.
 - **PostgreSQL (L13):** liga com `DATABASE_URL`; sem ela, o SQLite segue igual. Guia, cópia conferida, volta e evidências em [migracao-postgresql.md](migracao-postgresql.md).
 - **Falta:** medir no Supabase (passa para o bloco 2).
+
+### Aplicativo da recepção · partes do L20 e do L21 (23/12/2026)
+
+- **Pedido do dono:** empacotar em Electron só o que precisa, com o sistema hospedado.
+- **Entregue:** pasta `desktop` (aplicativo e programa local), rotas `/integracoes/programa/*` e `/integracoes/computadores`, migração `005`, aba Computador da recepção e aviso na rotina de logs quando um computador passa 24 horas sem sinal.
+- **Regra única:** a cópia usa o próprio `AccessService`. No ano fictício, 3.570 decisões da cópia foram comparadas com as da API, sem diferença.
+- **Evidências:** `smoke-programa-local` no SQLite e no PostgreSQL 16, 7 testes do aplicativo, e o mesmo fluxo com o aplicativo empacotado no Linux.
+- **Pendente:** Windows de verdade, atualização automática, catraca física. Detalhes em [aplicativo-recepcao.md](../setup/aplicativo-recepcao.md).
 
 ## L04 · Decisões aprovadas em 16/11/2026
 

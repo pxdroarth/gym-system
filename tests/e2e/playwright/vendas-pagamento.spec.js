@@ -207,7 +207,8 @@ test.describe('Venda com pagamento dividido e devolução por meio', () => {
     const antes = await estoque(request, recepcao, produto.id);
     await signIn(page, 'recepcao');
     const menu = page.getByRole('button', { name: /menu/i });
-    if (await menu.count() && !(await page.getByRole('link', { name: 'Vendas', exact: true }).isVisible())) await menu.first().click();
+    await menu.first().waitFor(); // o menu so aparece depois do login
+    if (!(await page.getByRole('link', { name: 'Vendas', exact: true }).isVisible())) await menu.first().click();
     const dialog = await abrirEstorno(page, venda.id);
     await dialog.getByRole('button', { name: 'Remover linha 1' }).click();
     await expect(dialog.getByLabel('Meio 1')).toHaveValue('pix');

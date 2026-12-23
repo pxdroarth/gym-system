@@ -9,6 +9,7 @@ backend/anexos
 backend/uploads
 backups
 .claude
+desktop
 docs
 frontend/dist
 tests

@@ -1,0 +1,35 @@
+# Instalador do Windows. Gerar: npm run instalador (sai em desktop/dist).
+appId: br.com.gymsystem.recepcao
+productName: Gym System
+copyright: Copyright © 2026 Pedro Arthur Maia Damasceno
+files: [src/**, local/**, icone/**, package.json]
+directories: { output: dist, buildResources: icone }
+asar: true
+electronLanguages: [pt-BR, en-US]
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: icone/icone.ico
+  artifactName: Gym-System-Recepcao-${version}.${ext}
+nsis:
+  # Instala no usuario do Windows, sem pedir administrador; assim a atualizacao
+  # tambem entra sem ninguem precisar digitar senha.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  shortcutName: Gym System
+  uninstallDisplayName: Gym System
+  # LGPD: ao desinstalar, a copia de alunos sai junto.
+  deleteAppDataOnUninstall: true
+# Trava o executavel: nao serve de Node avulso, nao aceita depurador nem codigo
+# de fora do pacote, e os cookies ficam cifrados no disco.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+# Repositorio publico so com os instaladores: o aplicativo procura versao nova sem
+# senha, e o codigo do sistema pode ficar privado.
+publish: { provider: github, owner: pxdroarth, repo: gym-system-instalador }

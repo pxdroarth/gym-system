@@ -4,6 +4,7 @@ const ensureConsultas = require('./ensureConsultas');
 const ensureContasPagar = require('./ensureContasPagar');
 const ensureRotinas = require('./ensureRotinas');
 const ensureBloco2 = require('./ensureBloco2');
+const ensureProgramaLocal = require('./ensureProgramaLocal');
 const { dataLocalDeTimestampUtc } = require('../utils/dataLocal');
 const { USER_ROLES, USER_STATUS } = require('../constants/userRoles');
 const { hashPassword } = require('../utils/passwordHash');
@@ -1515,6 +1516,7 @@ async function ensureSchema() {
   await ensureContasPagar();
   await ensureRotinas();
   await ensureBloco2();
+  await ensureProgramaLocal();
   await ensureConsultas();
 }
 

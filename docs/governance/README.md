@@ -37,7 +37,7 @@ Esta pasta concentra os documentos que orientam decisões de produto, permissõe
 - Feito: token opaco server-side, refresh por cookie HttpOnly, access token em memória no frontend, bootstrap SQLite limpo e smokes automatizados em SQLite descartável com Node 24.22.3.
 - Parcial: escopo Rede/Unidade, validação de sessão no deploy, auditoria B1/B2/B3, permissões finais por perfil e UML.
 - Pendente: aceites restantes do L04, homologação do piloto, schema-freeze, migrations e hardening de produção. Veja o [Kanban](gym-system-contexto-e-kanban.md).
-- Futuro: PostgreSQL, deploy web, integração real com catraca/Hikvision, Electron opcional.
+- Futuro: PostgreSQL, deploy web, conector de catraca física.
 
 ## Princípios
 

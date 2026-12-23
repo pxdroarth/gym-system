@@ -16,8 +16,8 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 | **4 · Matriz e Filial** | Matrícula única na rede, unidades do plano, visita à filial | L06 a L09, GS-02 | Um aluno com uma matrícula entra nas unidades do plano, e a mensalidade cai no caixa da unidade do contrato |
 | **5 · Conectores e assinatura do SaaS** | Base de plugins, planos do SaaS, primeiro gateway, taxa e repasse do cartão | L10 a L12, L16, L17, FIN-07 | Uma academia assina, paga, atrasa e é suspensa em sandbox, sem mexer no dinheiro dos alunos |
 | **6 · Recorrência do aluno** | Cobrança automática, falha, reenvio e cancelamento | L18, L19 | Um pagamento confirmado baixa uma mensalidade, uma vez só |
-| **7 · Catraca e academia sem internet** | API local, primeiro equipamento, 24 h sem internet | L20, L21 | A catraca decide sem internet, e as entradas sobem uma única vez quando a conexão volta |
-| **8 · Fechamento do produto** | Aceite final, casca desktop e o que sobrar da troca de tecnologia | L13.1, L22 | Todos os fluxos combinados homologados |
+| **7 · Catraca e academia sem internet** (adiantado em 23/12/2026: o programa local decide sem internet por 24 h e envia as entradas; falta o conector da catraca física) | API local, primeiro equipamento, 24 h sem internet | L20, L21 | A catraca decide sem internet, e as entradas sobem uma única vez quando a conexão volta |
+| **8 · Fechamento do produto** | Aceite final e o que sobrar da troca de tecnologia (a casca desktop foi adiantada em 23/12/2026) | L13.1, L22 | Todos os fluxos combinados homologados |
 
 **Mudanças em relação ao Kanban, confirmadas pelo dono em 22/12/2026 (item 0.1):**
 
@@ -104,8 +104,8 @@ Um bloco por vez. Cada um termina com testes completos, PR e aceite do dono.
 
 - [ ] **7.1 Marca e modelo da catraca do piloto.** Sem isso o bloco não começa. ____
 - [x] **7.2 Identificação.** **→ todas: a academia escolhe na central de integrações o que aceita (22/12/2026).** A central, o cadastro por aluno e a catraca simulada ficaram prontos no bloco 2.
-- [ ] **7.3 O que funciona sem internet?** a) Só a entrada, como decidido em 20/11 **(sugestão)** · b) Também vender e receber. A opção b exige regras novas de caixa e estoque.
-- [ ] **7.4 Computador da API local.** a) O da recepção **(sugestão para o piloto)** · b) Um dedicado, sempre ligado
+- [ ] **7.3 O que funciona sem internet?** Feito como a, por ser o que você decidiu em 20/11; confirme. a) Só a entrada **(sugestão)** · b) Também vender e receber. A opção b exige regras novas de caixa e estoque.
+- [ ] **7.4 Computador da API local.** O aplicativo serve para os dois. a) O da recepção **(sugestão para o piloto)** · b) Um dedicado, sempre ligado
 
 ### 8 · Fechamento e lista "Depois do piloto"
 
@@ -118,5 +118,7 @@ Itens já citados nos documentos, sem regra definida. Sugestão: ficam todos for
 - [ ] 8.5 Estorno de parte de uma venda
 - [ ] 8.6 Planos exclusivos de uma unidade
 - [ ] 8.7 Aplicativo do aluno
-- [ ] 8.8 Casca desktop (Electron)
+- [x] 8.8 Casca desktop (Electron) **→ adiantada a pedido do dono; código pronto em 23/12/2026, falta testar num Windows. Ver [aplicativo-recepcao.md](../setup/aplicativo-recepcao.md)**
 - [ ] 8.9 Exportar todos os dados da academia
+- [ ] 8.10 Atualizações do aplicativo: a) repositório público só com os instaladores, `gym-system-instalador` **(sugestão, já configurada; falta criar)** · b) no próprio `gym-system`, que então não pode ficar privado
+- [ ] 8.11 Assinatura digital do instalador (paga). a) Quando houver cliente **(sugestão)** · b) Já

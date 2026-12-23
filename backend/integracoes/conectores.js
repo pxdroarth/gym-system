@@ -4,8 +4,10 @@
 //   simulador  demonstracao e testes; tudo acontece aqui dentro.
 //   http       equipamento, ou programa ligado a ele, que chama a API com a
 //              propria chave (POST /integracoes/equipamento/passagens).
-//   tcp        equipamento so com TCP/IP. Precisa do programa local da academia
-//              (bloco 7): a API na nuvem nunca abre conexao para o IP informado.
+//   tcp        equipamento so com TCP/IP. Quem fala com ele e o programa local da
+//              recepcao (pasta desktop); a API na nuvem nunca abre conexao para o
+//              IP informado. Hoje confere se ele responde; a leitura entra com o
+//              conector do modelo.
 //
 // Marca nova: uma entrada aqui e, se o protocolo pedir, um tradutor em `ler`.
 const METODOS = Object.freeze({ facial: 'Facial', digital: 'Digital', cartao: 'Cartão', qrcode: 'QR Code' });
@@ -33,8 +35,8 @@ const CONECTORES = Object.freeze({
   },
   tcp: {
     nome: 'Equipamento por TCP/IP',
-    descricao: 'Guarda o endereço e o modelo. Só funciona com o programa local da academia, que ainda não existe.',
-    metodos: Object.keys(METODOS), situacao: 'aguardando_programa_local', simulado: false, usa_chave: false, usa_endereco: true,
+    descricao: 'O programa do computador da recepção confere se ele responde na rede. Ler cartão e digital depende do conector do modelo.',
+    metodos: Object.keys(METODOS), situacao: 'so_pelo_programa_local', simulado: false, usa_chave: false, usa_endereco: true,
   },
 });
 

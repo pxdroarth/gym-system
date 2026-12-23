@@ -47,8 +47,11 @@ Mapear como as rotas de negócio do backend estão protegidas hoje, sem alterar 
 | `POST`, `PATCH`, `DELETE /integracoes/equipamentos*`, `/chave` | `integracoes:gerenciar` | Admin, dono e conta master |
 | `/integracoes/alunos*`, `/credenciais/:id`, `/teste-de-leitura`, `/passagem-simulada` | `acesso:credenciais_gerenciar` | Recepção, gestor, admin, dono e conta master |
 | `/integracoes/equipamento/passagens`, `/sinal` | Cabeçalho `X-Equipamento-Chave` | O equipamento, só na própria unidade |
+| `GET /integracoes/computadores` | `integracoes:monitorar` | Todos, menos financeiro |
+| `POST`, `DELETE /integracoes/computadores*` | `integracoes:gerenciar` | Admin, dono e conta master |
+| `/integracoes/programa/sincronizar`, `/entradas`, `/alunos/:id` | Cabeçalho `X-Programa-Chave` | O computador da recepção, só na própria unidade, até ser desconectado |
 
-Validação em [smoke-bloco2.js](../../tests/scripts/smoke-bloco2.js) e [smoke-integracoes.js](../../tests/scripts/smoke-integracoes.js).
+Validação em [smoke-bloco2.js](../../tests/scripts/smoke-bloco2.js), [smoke-integracoes.js](../../tests/scripts/smoke-integracoes.js) e [smoke-programa-local.js](../../tests/scripts/smoke-programa-local.js).
 
 ## L04 · Escritas de venda, produto e estoque
 
