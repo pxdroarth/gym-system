@@ -119,6 +119,28 @@ test.describe('Pendências por estorno e contato com o aluno', () => {
     await expect(linha).toContainText('Recepcao Matriz');
   });
 
+  test('o painel de pendências minimiza, continua minimizado ao recarregar e o aviso abre de novo', async ({ page, request }) => {
+    await pendencia(request, { nome: 'Minimizar' });
+    await signIn(page, 'recepcao');
+    const tabela = page.getByRole('table', { name: 'Pendências para contatar' });
+    const botao = (acao) => page.getByRole('button', { name: `${acao} pendências para contatar` });
+    await expect(tabela).toBeVisible();
+    await expect(botao('Minimizar')).toHaveAttribute('aria-expanded', 'true');
+    await botao('Minimizar').click();
+    await expect(tabela).toBeHidden();
+    await expect(page.getByRole('heading', { name: /^Pendências para contatar \d+$/ })).toBeVisible();
+
+    await page.reload();
+    await expect(botao('Mostrar')).toHaveAttribute('aria-expanded', 'false');
+    await expect(tabela).toBeHidden();
+    await page.getByTestId('aviso-pendencias').click();
+    await expect(tabela).toBeVisible();
+
+    await botao('Minimizar').click();
+    await botao('Mostrar').click();
+    await expect(tabela).toBeVisible();
+  });
+
   test('perfil do pacote mostra a cobertura proporcional, o teste de acesso libera com pendência e a quitação encerra', async ({ page, request }) => {
     const { aluno, mensalidade } = await pendencia(request, { pacote: true, nome: 'Pacote', email: 'pacote.e2e@exemplo.com' });
     await signIn(page, 'gestor');

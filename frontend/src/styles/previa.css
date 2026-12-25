@@ -131,6 +131,8 @@
 .gym-dashboard .ui-kpi-card__value { font-size: 34px; }
 .gym-panel { padding: 20px 22px; min-width: 0; }
 .gym-panel__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+/* So o cabecalho: painel minimizado. */
+.gym-panel__head:last-child { margin-bottom: 0; }
 .gym-panel__head p { color: var(--text-muted); margin-top: 3px; }
 .gym-panel__head a, .gym-entity a { color: var(--color-primary-strong); }
 .gym-entity { display: flex; align-items: center; gap: 9px; }

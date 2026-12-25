@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { AlertTriangle, Mail, MessageCircle, Phone } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Mail, MessageCircle, Phone } from "lucide-react";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
@@ -77,6 +77,30 @@ function mensagemContato(p, unidade) {
     + ". Podemos conversar para regularizar?";
 }
 
+// Painel do Dashboard minimizado: vale para a pessoa neste navegador. Sem acesso
+// ao armazenamento, vale so ate recarregar a pagina.
+const MINIMIZOU = "gym:pendencias-minimizadas";
+const chaveMinimizado = (userId) => `${MINIMIZOU}:${userId}`;
+function lerMinimizado(userId) {
+  try { return window.localStorage.getItem(chaveMinimizado(userId)) === "1"; } catch { return false; }
+}
+function guardarMinimizado(userId, valor) {
+  try {
+    if (valor) window.localStorage.setItem(chaveMinimizado(userId), "1");
+    else window.localStorage.removeItem(chaveMinimizado(userId));
+  } catch { /* navegador sem armazenamento */ }
+  window.dispatchEvent(new CustomEvent(MINIMIZOU, { detail: valor }));
+}
+function useMinimizado(userId) {
+  const [minimizado, setMinimizado] = useState(() => lerMinimizado(userId));
+  useEffect(() => {
+    const ouvir = (e) => setMinimizado(e.detail);
+    window.addEventListener(MINIMIZOU, ouvir);
+    return () => window.removeEventListener(MINIMIZOU, ouvir);
+  }, []);
+  return [minimizado, (valor) => guardarMinimizado(userId, valor)];
+}
+
 // Aviso ao entrar: toast de ~10 s uma vez por sessao e unidade enquanto
 // houver pendencias.
 const avisosMostrados = new Set();
@@ -94,7 +118,7 @@ export function AvisoPendencias() {
       const texto = `${r.total} ${r.total === 1 ? "aluno com pendência" : "alunos com pendência"} para contatar`
         + (r.bloqueados ? ` (${r.bloqueados} com acesso bloqueado)` : "") + ".";
       toast.warn(
-        <button type="button" className="text-left" data-testid="aviso-pendencias" onClick={() => navigate("/dashboard#pendencias")}>
+        <button type="button" className="text-left" data-testid="aviso-pendencias" onClick={() => { guardarMinimizado(user.id, false); navigate("/dashboard#pendencias"); }}>
           {texto} <span className="underline">Ver no Dashboard</span>
         </button>,
         { autoClose: 10000, toastId: `pendencias-${chave}` }
@@ -196,20 +220,29 @@ function UltimoContato({ contato }) {
 
 // Bloco do Dashboard.
 export function PendenciasPainel() {
+  const { user } = useAuth();
   const perm = usePermissoesPendencias();
   const lista = usePagina("/pendencias", {}, { limite: 10, ativo: perm.ver, semMotivo: true });
   const [contatar, setContatar] = useState(null);
+  const [minimizado, setMinimizado] = useMinimizado(user?.id);
   if (!perm.ver) return null;
 
+  // Erro e pedido de motivo aparecem sempre; minimizar esconde so a lista.
+  const fechado = minimizado && !lista.erro && !lista.precisaMotivo && (lista.carregando || lista.total > 0);
   return (
     <Card className="gym-panel" id="pendencias">
       <div className="gym-panel__head">
         <div>
-          <h2 className="ui-section-title inline-flex items-center gap-2"><AlertTriangle size={19} /> Pendências para contatar</h2>
-          <p>Mensalidades com pagamento estornado e saldo em aberto.</p>
+          <h2 className="ui-section-title inline-flex items-center gap-2"><AlertTriangle size={19} /> Pendências para contatar {fechado && lista.total > 0 && <Badge tone="amber">{lista.total}</Badge>}</h2>
+          {!fechado && <p>Mensalidades com pagamento estornado e saldo em aberto.</p>}
         </div>
+        {lista.total > 0 && (
+          <Button size="sm" variant="ghost" aria-expanded={!fechado} aria-label={`${fechado ? "Mostrar" : "Minimizar"} pendências para contatar`} onClick={() => setMinimizado(!fechado)}>
+            {fechado ? <><ChevronDown size={16} /> Mostrar</> : <><ChevronUp size={16} /> Minimizar</>}
+          </Button>
+        )}
       </div>
-      {lista.precisaMotivo ? (
+      {fechado ? null : lista.precisaMotivo ? (
         <p>Informe o motivo para ver o financeiro desta academia. <Button size="sm" variant="secondary" onClick={async () => { if (await pedirMotivo()) lista.recarregar(); }}>Informar motivo</Button></p>
       ) : lista.erro ? <p role="alert">{lista.erro}</p> : lista.carregando ? <p role="status">Carregando pendências…</p> : lista.itens.length === 0 ? (
         <p>Nenhuma pendência por estorno.</p>
@@ -239,7 +272,7 @@ export function PendenciasPainel() {
         </div>
       )}
       {contatar && <ContatarAlunoModal pendencia={contatar} onClose={() => setContatar(null)} onRegistrado={lista.recarregar} />}
-      <RodapeLista lista={lista} um="pendência" varios="pendências" />
+      {!fechado && <RodapeLista lista={lista} um="pendência" varios="pendências" />}
     </Card>
   );
 }
